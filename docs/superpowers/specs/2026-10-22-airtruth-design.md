@@ -105,7 +105,7 @@ Layout approved as "advice first":
 States:
 
 - **Loading.** Skeleton of the layout, not a spinner, while the handshake and station list load.
-- **Stale.** Reading older than 60 minutes: an amber banner "Last reading 2 h ago. The monitor may be down." The number stays visible.
+- **Stale.** Reading older than 90 minutes (owner decision, 23 October: CPCB publishes about an hour behind, so 60 would show on most reference stations): an amber banner "Last reading 2 h ago. The monitor may be down." The number stays visible.
 - **Offline.** No network: the last cached reading, greyed, with "Last seen at 7:14 am. You are offline." Pull to refresh retries.
 - **No monitor nearby.** Nothing valid within 25 km: a full-screen state with "No monitor within 25 km of you", the nearest city with coverage and its distance, and buttons to open that city or search.
 - **Location denied.** The place picker opens instead; the header offers "Use my location" which re-asks.
