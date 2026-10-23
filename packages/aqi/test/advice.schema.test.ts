@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'vitest';
+import { BANDS } from '../src';
+import { AdviceSchema, BAND_KEYS, checkAdviceFile, GROUPS } from '../src/advice/schema';
+
+interface Draft {
+  language: string;
+  disclaimer: string;
+  entries: Record<string, Record<string, Record<string, string>>>;
+}
+
+const ok = {
+  effects: 'x',
+  mask: 'x',
+  outdoors: 'x',
+  indoors: 'x',
+  watch_for: 'x',
+  source: 'CPCB National AQI',
+};
+
+/** A schema-valid file: every band × group present, every field 'x'. */
+function validFile(): Draft {
+  return {
+    language: 'en',
+    disclaimer: 'General guidance, not medical advice.',
+    entries: Object.fromEntries(
+      BANDS.map((b) => [b.band, Object.fromEntries(GROUPS.map((g) => [g, { ...ok }]))]),
+    ),
+  };
+}
+
+describe('advice keys', () => {
+  test('BAND_KEYS matches BANDS order', () => {
+    expect(BAND_KEYS).toEqual(BANDS.map((b) => b.band));
+  });
+
+  test('GROUPS are in the spec order', () => {
+    expect(GROUPS).toEqual(['general', 'children', 'asthma_copd', 'elderly', 'heart', 'pregnant']);
+  });
+});
+
+describe('checkAdviceFile', () => {
+  test('a valid file has no problems', () => {
+    expect(checkAdviceFile('en', validFile())).toEqual([]);
+  });
+
+  test('a file missing severe.heart fails with that path', () => {
+    const f = validFile();
+    delete f.entries.severe!.heart;
+    expect(checkAdviceFile('en', f)).toEqual([expect.stringMatching(/^entries\.severe\.heart: /)]);
+  });
+
+  test.each<[string, (f: Draft) => void]>([
+    ['unknown group', (f) => void (f.entries.good!.asthma = f.entries.good!.general!)],
+    ['unknown band', (f) => void (f.entries.Severe = f.entries.severe!)],
+    ['unknown field', (f) => void (f.entries.good!.general!.notes = 'x')],
+    ['blank field', (f) => void (f.entries.good!.general!.mask = '   ')],
+    ['mask over 140', (f) => void (f.entries.good!.general!.mask = 'a'.repeat(141))],
+    ['effects over 200', (f) => void (f.entries.good!.general!.effects = 'a'.repeat(201))],
+  ])('rejects %s', (_name, mutate) => {
+    const f = validFile();
+    mutate(f);
+    expect(checkAdviceFile('en', f)).not.toEqual([]);
+  });
+
+  test('accepts the longest allowed fields', () => {
+    const f = validFile();
+    f.entries.good!.general!.mask = 'a'.repeat(140);
+    f.entries.good!.general!.effects = 'a'.repeat(200);
+    expect(checkAdviceFile('en', f)).toEqual([]);
+  });
+
+  test('language must match the file name', () => {
+    expect(checkAdviceFile('hi', validFile())).toEqual(['language: expected "hi", got "en"']);
+  });
+
+  test('a non-object is reported at the root', () => {
+    expect(checkAdviceFile('en', null)).toEqual([expect.stringMatching(/^\(root\): /)]);
+  });
+});
+
+describe('advice source', () => {
+  test.each([
+    'CPCB',
+    'CPCB blog',
+    'see CPCB National AQI page',
+    'CPCB National AQI + CPCB National AQI',
+    'CPCB National AQI +',
+    ' (general advice)',
+    '',
+  ])('rejects source %j', (source) => {
+    expect(AdviceSchema.safeParse({ ...ok, source }).success).toBe(false);
+  });
+
+  test.each([
+    'WHO AQG 2021',
+    'CPCB National AQI + MoHFW air pollution advisory',
+    'MoHFW air pollution advisory (general advice)',
+    'CPCB National AQI + MoHFW air pollution advisory (general advice)',
+  ])('accepts source %j', (source) => {
+    expect(AdviceSchema.safeParse({ ...ok, source }).success).toBe(true);
+  });
+});
