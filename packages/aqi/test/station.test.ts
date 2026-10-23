@@ -5,10 +5,12 @@ import {
   computeAqi,
   concentrationsOf,
   hasLocation,
+  isReporting,
   isStale,
   isValidForNearest,
   kindOf,
   parseFeed,
+  parseTimestamp,
   validity,
   type Station,
 } from '../src';
@@ -16,7 +18,7 @@ import live from './fixtures/live-2026-10-23.json';
 
 describe('parseFeed', () => {
   test('parses every real record of each provider', () => {
-    for (const p of ['cpcb', 'airview', 'oaq', 'aurassure'] as const) {
+    for (const p of ['cpcb', 'airview', 'oaq', 'airnet', 'aurassure'] as const) {
       const f = parseFeed(live[p]);
       expect(f.provider).toBe(p);
       expect(f.rejected).toBe(0);
@@ -31,6 +33,14 @@ describe('parseFeed', () => {
     const f = parseFeed({ ...live.cpcb, stations: [...live.cpcb.stations, ...bad] });
     expect(f.rejected).toBe(2);
     expect(f.stations.map((s) => s.id)).toEqual(live.cpcb.stations.map((s) => s.id));
+  });
+  test('drops and counts a station whose last_seen is unreadable, so a format change is seen', () => {
+    const [first] = live.cpcb.stations;
+    const bad = ['2026-10-23T17:45:00', '23/10/2026 17:45', '2026-02-30T17:45:00+05:30'].map(
+      (last_seen, i) => ({ ...first, id: `bad${i}`, last_seen }),
+    );
+    const f = parseFeed({ ...live.cpcb, stations: [first, ...bad] });
+    expect(f).toMatchObject({ rejected: 3, stations: [{ id: '103' }] });
   });
   test('drops a station whose provider differs from the envelope', () => {
     const f = parseFeed({ ...live.cpcb, stations: [live.airview.stations[0]] });
@@ -62,9 +72,48 @@ test('hasLocation: null, (0,0) and out-of-range coordinates are not locations', 
   expect(hasLocation(at({ lon: -181 }))).toBe(false);
   expect(hasLocation(crri!)).toBe(true);
 });
+describe('parseTimestamp', () => {
+  const t = Date.parse('2026-10-23T17:45:00+05:30');
+  test('reads every ISO 8601 offset form as the same instant', () => {
+    for (const text of [
+      '2026-10-23T17:45:00+05:30',
+      '2026-10-23T17:45:00+0530',
+      '2026-10-23T17:45+05:30',
+      '2026-10-23 17:45:00+05:30',
+      '2026-10-23T12:15:00Z',
+      '2026-10-23t12:15:00z',
+      '2026-10-23T12:15:00.000Z',
+      '2026-10-23T07:15:00-05',
+    ]) {
+      expect(parseTimestamp(text), text).toBe(t);
+    }
+  });
+  test('keeps milliseconds and drops finer digits', () => {
+    expect(parseTimestamp('2026-10-23T12:15:00.5Z')).toBe(t + 500);
+    expect(parseTimestamp('2026-10-23T12:15:00.123456Z')).toBe(t + 123);
+  });
+  test('rejects a missing offset, an impossible date or time, and junk', () => {
+    for (const text of [
+      '2026-10-23T17:45:00',
+      '2026-10-23',
+      '2026-02-30T17:45:00+05:30',
+      '2026-13-01T17:45:00+05:30',
+      '2026-10-23T24:00:00+05:30',
+      '2026-10-23T17:45:00+24:00',
+      '2026-10-23T17:45:00+5:30',
+      ' 2026-10-23T17:45:00+05:30',
+      'not a date',
+      '',
+    ]) {
+      expect(parseTimestamp(text), text).toBeNull();
+    }
+  });
+});
+
 test('ageMinutes: 45 for the real record; unparsable or offset-less is null', () => {
   expect(ageMinutes(crri!, now)).toBe(45);
   expect(ageMinutes(at({ last_seen: '2026-10-23T13:00:00Z' }), now)).toBe(0);
+  expect(ageMinutes(at({ last_seen: '2026-10-23T17:45:00+0530' }), now)).toBe(45);
   expect(ageMinutes(at({ last_seen: 'not a date' }), now)).toBeNull();
   expect(ageMinutes(at({ last_seen: '2026-10-23T17:45:00' }), now)).toBeNull();
 });
@@ -106,7 +155,22 @@ test('concentrationsOf drops pm25 = 1500 as implausible and validity reports sus
   expect(validity(at({ pm25: 1500 }), now).suspect).toBe(true);
 });
 test('a negative value is missing but not suspect', () => {
-  expect(validity(at({ pm10: -1 }), now)).toEqual({ location: true, stale: false, suspect: false });
+  expect(validity(at({ pm10: -1 }), now)).toEqual({
+    location: true,
+    stale: false,
+    suspect: false,
+    concentrations: { pm25: 88.29, no2: 79.09, co: 1.94, o3: 10.28 },
+  });
+});
+test('validity returns the same usable values as concentrationsOf', () => {
+  expect(validity(ucan!, now).concentrations).toEqual(concentrationsOf(ucan!));
+});
+test('isReporting needs a fresh reading but not a location', () => {
+  expect(isReporting(at({ lat: null, lon: null }), now)).toBe(true);
+  expect(isReporting(at({ last_seen: '2026-10-23T16:00:00+05:30' }), now)).toBe(false);
+  expect(isReporting(at({ pm25: null, pm10: null, no2: null, co: null, o3: null }), now)).toBe(
+    false,
+  );
 });
 test('isValidForNearest rejects future, stale, location-less and reading-less stations', () => {
   expect(isValidForNearest(crri!, now)).toBe(true);

@@ -1,12 +1,5 @@
 import { bandFor, computeAqi, type AqiResult } from './aqi';
-import {
-  concentrationsOf,
-  hasLocation,
-  isStale,
-  isValidForNearest,
-  type Located,
-  type Station,
-} from './station';
+import { concentrationsOf, hasLocation, isReporting, type Located, type Station } from './station';
 
 export interface LatLon {
   lat: number;
@@ -26,7 +19,8 @@ export function haversineKm(a: LatLon, b: LatLon): number {
   const h =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_MEAN_RADIUS_KM * Math.asin(Math.sqrt(h));
+  // Rounding can put h just above 1 for near-antipodal points, and asin of that is NaN.
+  return 2 * EARTH_MEAN_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 export interface Nearest {
@@ -34,8 +28,15 @@ export interface Nearest {
   distanceKm: number;
 }
 
+export interface NearestOptions {
+  /** Default `NEAREST_MAX_KM`; `Infinity` finds the closest at any distance. */
+  maxKm?: number;
+  /** Which located stations may be chosen; default `isReporting` (fresh, with a usable reading). */
+  accept?: (s: Located, now: Date) => boolean;
+}
+
 /**
- * The closest station within `maxKm` that `isValidForNearest` accepts. No
+ * The closest located station within `maxKm` that `accept` takes. No
  * preference between sensors and reference stations (spec §8); on equal
  * distance the earlier station in `stations` wins.
  */
@@ -43,46 +44,112 @@ export function nearestStation(
   stations: readonly Station[],
   at: LatLon,
   now: Date,
-  maxKm = NEAREST_MAX_KM,
+  { maxKm = NEAREST_MAX_KM, accept = isReporting }: NearestOptions = {},
 ): Nearest | null {
   // A NaN position or radius makes every comparison false, which would accept
   // whichever valid station comes last, however far away.
-  if (!Number.isFinite(at.lat) || !Number.isFinite(at.lon) || !Number.isFinite(maxKm)) {
-    return null;
-  }
+  if (!Number.isFinite(at.lat) || !Number.isFinite(at.lon) || Number.isNaN(maxKm)) return null;
   let best: Nearest | null = null;
   for (const s of stations) {
     if (!hasLocation(s)) continue;
-    // Distance first: validity runs computeAqi, and the scheduler calls this once
-    // per saved place per cron run over ~1,500 stations.
+    // Distance first: `accept` usually runs computeAqi, and the scheduler calls
+    // this once per saved place per cron run over ~1,500 stations.
     const distanceKm = haversineKm(at, s);
     if (distanceKm > maxKm || (best !== null && distanceKm >= best.distanceKm)) continue;
-    if (isValidForNearest(s, now)) best = { station: s, distanceKm };
+    if (accept(s, now)) best = { station: s, distanceKm };
   }
   return best;
 }
 
+/**
+ * Same-name stations further apart than this are different places. The feeds
+ * carry no state, and live data has two Aurangabads 1,086 km apart.
+ */
+export const CITY_SPLIT_KM = 50;
+
+/** One city as search lists it and a city place averages it. */
+export interface CityGroup {
+  /** The name as the group's first station spells it, trimmed. */
+  city: string;
+  /** Mean position of `stations` (spec §7.3). */
+  centroid: LatLon;
+  /** Located and reporting (`isReporting`); never empty. */
+  stations: Located[];
+}
+
 /** Feed city names are not tidy (CPCB sends "Leh "), so compare trimmed and case-blind. */
-function sameCity(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+const cityKey = (city: string) => city.trim().toLowerCase();
+
+/** Splits same-name stations into groups linked by hops of at most CITY_SPLIT_KM. */
+function splitByDistance(members: readonly Located[]): CityGroup[] {
+  const groups: CityGroup[] = [];
+  const unassigned = new Set(members);
+  for (const first of members) {
+    if (!unassigned.delete(first)) continue;
+    const linked = new Set([first]);
+    for (const s of linked) {
+      for (const other of unassigned) {
+        if (haversineKm(s, other) <= CITY_SPLIT_KM) {
+          unassigned.delete(other);
+          linked.add(other);
+        }
+      }
+    }
+    // Feed order, so `first` names the group and ties in cityAverage follow the feed.
+    groups.push(
+      toGroup(
+        first.city.trim(),
+        members.filter((s) => linked.has(s)),
+      ),
+    );
+  }
+  return groups;
 }
 
-/** Located, non-stale stations of one city. */
-function liveStationsIn(stations: readonly Station[], city: string, now: Date): Located[] {
-  return stations.filter(
-    (s): s is Located => sameCity(s.city, city) && hasLocation(s) && !isStale(s, now),
-  );
+function toGroup(city: string, stations: Located[]): CityGroup {
+  const lat = stations.reduce((sum, s) => sum + s.lat, 0) / stations.length;
+  const lon = stations.reduce((sum, s) => sum + s.lon, 0) / stations.length;
+  return { city, centroid: { lat, lon }, stations };
 }
 
-/** Mean position of the city's located, non-stale stations (spec §7.3); null when none. */
-export function cityCentroid(stations: readonly Station[], city: string, now: Date): LatLon | null {
-  const live = liveStationsIn(stations, city, now);
-  if (live.length === 0) return null;
-  const sum = live.reduce((acc, s) => ({ lat: acc.lat + s.lat, lon: acc.lon + s.lon }), {
-    lat: 0,
-    lon: 0,
-  });
-  return { lat: sum.lat / live.length, lon: sum.lon / live.length };
+/**
+ * The located, reporting stations grouped by city name (trimmed, case-blind),
+ * each name split where its stations are more than CITY_SPLIT_KM from the rest.
+ * Build it once per feed refresh: search, nearest city and city places all read
+ * the same groups, so a city has a centroid exactly when it has an average.
+ */
+export function cityGroups(stations: readonly Station[], now: Date): CityGroup[] {
+  const byName = new Map<string, Located[]>();
+  for (const s of stations) {
+    if (!hasLocation(s) || !isReporting(s, now)) continue;
+    const key = cityKey(s.city);
+    const members = byName.get(key);
+    if (members) members.push(s);
+    else byName.set(key, [s]);
+  }
+  return [...byName.values()].flatMap(splitByDistance);
+}
+
+/**
+ * The group a saved city place means: the same name, with the centroid closest
+ * to `near` (the centroid saved with the place) and within CITY_SPLIT_KM of it.
+ * Null when that city has no reporting station there now.
+ */
+export function findCity(
+  groups: readonly CityGroup[],
+  city: string,
+  near: LatLon,
+): CityGroup | null {
+  if (!Number.isFinite(near.lat) || !Number.isFinite(near.lon)) return null;
+  const key = cityKey(city);
+  let best: { group: CityGroup; km: number } | null = null;
+  for (const group of groups) {
+    if (cityKey(group.city) !== key) continue;
+    const km = haversineKm(near, group.centroid);
+    if (km > CITY_SPLIT_KM || (best !== null && km >= best.km)) continue;
+    best = { group, km };
+  }
+  return best?.group ?? null;
 }
 
 export interface CityAverage {
@@ -90,20 +157,19 @@ export interface CityAverage {
   count: number;
   min: number;
   max: number;
+  /** The worst station is beyond the scale, so `max` reads "500+". */
+  maxCapped: boolean;
 }
 
 /**
- * Mean AQI of the city's located, non-stale stations that have a reading.
- * `dominant` comes from the worst station; `complete` only when every station is;
- * `capped` only when the mean itself is 500. A mean of stations has no
- * per-pollutant breakdown, so `subIndices` is empty.
+ * Mean AQI of the group's stations. `dominant` comes from the worst station;
+ * `complete` only when every station is; `capped` only when every station is,
+ * since only then is the true mean surely beyond 500. A mean of stations has no
+ * per-pollutant breakdown, so `subIndices` is empty. Null only for a group with
+ * no reading, which `cityGroups` never builds.
  */
-export function cityAverage(
-  stations: readonly Station[],
-  city: string,
-  now: Date,
-): CityAverage | null {
-  const results = liveStationsIn(stations, city, now)
+export function cityAverage(group: CityGroup): CityAverage | null {
+  const results = group.stations
     .map((s) => computeAqi(concentrationsOf(s)))
     .filter((r): r is AqiResult => r !== null);
   const [first] = results;
@@ -122,12 +188,14 @@ export function cityAverage(
       aqi,
       band: bandFor(aqi),
       dominant: worst.dominant,
-      capped: aqi === 500 && results.some((r) => r.capped),
+      capped: results.every((r) => r.capped),
       complete: results.every((r) => r.complete),
       subIndices: {},
     },
     count: results.length,
     min,
     max: worst.aqi,
+    // A capped station is at 500, the highest any AQI goes, so it is the max.
+    maxCapped: results.some((r) => r.capped),
   };
 }

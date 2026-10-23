@@ -19,9 +19,11 @@ export {
   FeedSchema,
   hasLocation,
   isStale,
+  isReporting,
   isValidForNearest,
   kindOf,
   parseFeed,
+  parseTimestamp,
   PLAUSIBLE_MAX,
   ProviderId,
   STALE_MINUTES,
@@ -29,5 +31,13 @@ export {
   validity,
 } from './station';
 export type { Located, ParsedFeed, Station, StationKind } from './station';
-export { cityAverage, cityCentroid, haversineKm, NEAREST_MAX_KM, nearestStation } from './geo';
-export type { CityAverage, LatLon, Nearest } from './geo';
+export {
+  CITY_SPLIT_KM,
+  cityAverage,
+  cityGroups,
+  findCity,
+  haversineKm,
+  NEAREST_MAX_KM,
+  nearestStation,
+} from './geo';
+export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions } from './geo';

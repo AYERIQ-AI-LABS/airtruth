@@ -1,5 +1,5 @@
 {
-  "_source": "OAQ live feeds, 2026-10-23 18:47 IST, CC BY-NC-SA 4.0",
+  "_source": "OAQ live feeds, 2026-10-23 18:47 IST (airnet 21:16 IST), CC BY-NC-SA 4.0",
   "cpcb": {
     "provider": "cpcb",
     "generated_at": "2026-10-23T18:31:12+05:30",
@@ -152,6 +152,36 @@
         "pm10": 53.706,
         "temp": 25.652,
         "humid": 67.215
+      }
+    ]
+  },
+  "airnet": {
+    "provider": "airnet",
+    "generated_at": "2026-10-23T21:16:32+05:30",
+    "stations": [
+      {
+        "id": "12031",
+        "name": "Rajanukunte",
+        "city": "Bengaluru",
+        "lat": 13.168038,
+        "lon": 77.558455,
+        "provider": "airnet",
+        "type": "Sensor",
+        "last_seen": "2026-10-23T20:30:00+05:30",
+        "pm25": 15.428,
+        "pm10": null
+      },
+      {
+        "id": "12032",
+        "name": "Kumarapark west",
+        "city": "Bengaluru",
+        "lat": 12.988765,
+        "lon": 77.575642,
+        "provider": "airnet",
+        "type": "Sensor",
+        "last_seen": "2026-10-23T20:30:00+05:30",
+        "pm25": 9.046,
+        "pm10": null
       }
     ]
   },
