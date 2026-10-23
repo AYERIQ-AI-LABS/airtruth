@@ -50,6 +50,34 @@ Data flow: the app gets a 24-hour, prefix-bound OAQ signature from the worker (f
 - `complete` is false unless at least three pollutants are present and one of them is PM2.5 or PM10. A partial result must be shown as partial.
 - Null or negative pollutant values count as missing. The app uses the latest 15-minute reading, not CPCB's 24-hour or 8-hour averages, and says so on screen (spec §9).
 
+## How code is written
+
+### Test-driven, always
+
+Use TDD for every code change unless the owner explicitly says to skip it for that change. The `superpowers:test-driven-development` skill has the full cycle.
+
+1. **Red.** Write one test for the next behaviour. Run it and watch it fail for the reason you expect: an assertion, not a typo or import error.
+2. **Green.** Write the least code that makes it pass. Run the workspace's tests.
+3. **Refactor.** Clean up with every test green, then go back to step 1.
+
+- A bug fix starts with a test that reproduces the bug.
+- Do not write production code before a failing test asks for it. Code written first and tested afterwards does not count.
+- Do not weaken or delete a test to make it pass. If the test is wrong, say so and fix it as its own step.
+- The Review Focus cases in the plan are the minimum. Use fast-check property tests where an input range matters, as `aqi.property.test.ts` does.
+- Docs-only and config-only changes need no test, but `pnpm check` must stay green.
+
+### SOLID
+
+These map onto a codebase that is mostly functions and modules, not classes:
+
+- **Single responsibility.** Each module has one reason to change. Domain rules live in `packages/aqi`. I/O stays in the worker's `session`, `oaq`, `db` and `push` modules and the app's `api/` and `store/`. Screens and components render and do not compute AQI or validity. If a function or file is hard to name, split it.
+- **Open/closed.** Extend through data and abstractions, not by editing callers. Breakpoints, bands and advice are tables, so a new pollutant or language is new data. A new map engine is a new `MapProvider` implementation, with no engine checks in screens.
+- **Liskov substitution.** Every implementation of an abstraction honours its full contract, including edge cases. The Google and MapLibre engines render the same features, with the same colours and stale opacity. A test double behaves like the real thing on the paths it stands in for.
+- **Interface segregation.** Functions and props take only what they use, for example `Pick<Station, 'lat' | 'lon'>` and not the whole record. Keep abstractions small and specific, not one wide interface.
+- **Dependency inversion.** Core logic depends on parameters and interfaces, not concrete I/O. Pass in the clock (`now`), `fetch`, storage and the D1 handle so the logic can be tested without a network or device. The `app/src/platform/` wrappers apply the same rule to Expo modules.
+
+Apply these where a seam pays for itself: at I/O boundaries, platform APIs, and places with more than one real implementation. Do not add an interface or factory around code that has one implementation and no I/O.
+
 ## Rules enforced beyond lint defaults
 
 - **Expo modules go through wrappers.** Every `expo-*` import except `expo-router` goes only through `app/src/platform/`. ESLint `no-restricted-imports` enforces this in `app/src/**` and `app/app/**`.
