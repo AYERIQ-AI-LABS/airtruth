@@ -36,7 +36,7 @@ A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) 
 - **Keep the app non-commercial: no ads, purchases or analytics SDKs.** The OAQ data licence is CC BY-NC-SA 4.0.
 - **Never let `OAQ_API_KEY` reach the app or the repo.** It lives only as a Worker secret, and the app gets short-lived signatures from the worker.
 - **Do not bump the ESLint (9.x) or TypeScript (5.x) majors.** The React Native ESLint plugins crash on ESLint 10, and typescript-eslint rejects TypeScript 7. Each pin has its own reason, so lift them separately (accepted-risks Q1).
-- **Never push to `main`; every change goes through a PR.** GitHub does not enforce this, because a private repo on this plan cannot have branch protection (#51). A PR is the only place CI and CodeQL run before the merge.
+- **Never push to `main`; every change goes through a PR.** GitHub cannot enforce this yet: the org is on the free plan, which has no rulesets for a private repo, so the ruleset in `docs/governance/branch-protection.md` waits until the repo goes public (#51). A PR is the only place CI and CodeQL run before the merge.
 
 ## Workflow
 
