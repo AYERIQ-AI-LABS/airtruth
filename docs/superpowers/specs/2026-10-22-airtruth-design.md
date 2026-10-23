@@ -275,7 +275,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 
 ## 15. Open source and repository
 
-- GitHub organisation `ayeriq`, repository `airtruth` (my call; the owner can rename before the first store build, after which the URLs are baked into the app).
+- GitHub organisation `AYERIQ-AI-LABS`, repository `airtruth` (the owner created the organisation under this name; the URLs are baked into the app from the first store build, so they must not change after it). The owner's user account is `ayeriq`.
 - Android package name and iOS bundle id: `in.ayeriq.airtruth` (my call, cannot change after the first Play upload).
 - Worker hostname: the free `airtruth.<account>.workers.dev` for 1.0. Registering airtruth.in and pointing the worker and privacy policy at it is recommended before iOS release; the app reads the worker URL from config so moving it later is a one-line change plus an app update.
 - Monorepo with `/app` (Expo) and `/worker` (Cloudflare), shared `/packages/aqi` for the AQI computation and advice content so the worker and the app use the same code.

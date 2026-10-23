@@ -11,7 +11,7 @@ Please **do not open a public issue** for security problems.
 Report privately by either:
 
 1. **GitHub private vulnerability reporting** on
-   `github.com/ayeriq/airtruth` (Security tab, "Report a vulnerability"), or
+   `github.com/AYERIQ-AI-LABS/airtruth` (Security tab, "Report a vulnerability"), or
 2. **Email** to airtruth@ayeriq.com with "Security" in the subject.
 
 Include what you found, how to reproduce it, the version (app build number or

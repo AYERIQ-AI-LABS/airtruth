@@ -1,22 +1,25 @@
 # Branch protection and repository settings
 
-These are the exact settings the owner applies to `github.com/ayeriq/airtruth`
+These are the exact settings the owner applies to `github.com/AYERIQ-AI-LABS/airtruth`
 once the repository is pushed. They are the GitHub side of the quality gates
 in CI; without them the gates are advisory.
 
-## Prerequisite: teams
+## Code owners
 
-`ayeriq` is an organisation account, which GitHub does not accept as a code
-owner. Before applying the ruleset, create two teams under the organisation
-(Settings → Teams), give each **Write** access to this repository, and add the
-owner to both:
+The repository belongs to the `AYERIQ-AI-LABS` organisation. The owner's
+GitHub user account is `ayeriq`, which has admin access to the repository.
+For 1.0, `.github/CODEOWNERS` names `@ayeriq` directly as the owner of every
+path, including the health-advice content. A user account with write access
+is a valid code owner, so nothing has to be created first.
 
-| Team                       | Purpose                                                        | Members for 1.0                           |
-| -------------------------- | -------------------------------------------------------------- | ----------------------------------------- |
-| `@ayeriq/maintainers`      | May approve and merge code changes                             | Owner                                     |
-| `@ayeriq/advice-reviewers` | Reviews health-advice content under `packages/aqi/src/advice/` | Owner, then a medical reviewer when found |
+When a second maintainer or a medical reviewer joins, create two teams under
+the organisation (Settings → Teams), give each **Write** access to this
+repository, and switch `.github/CODEOWNERS` to them:
 
-`.github/CODEOWNERS` refers to these teams.
+| Team                               | Purpose                                                        | Members                                   |
+| ---------------------------------- | -------------------------------------------------------------- | ----------------------------------------- |
+| `@AYERIQ-AI-LABS/maintainers`      | May approve and merge code changes                             | Owner and the second maintainer           |
+| `@AYERIQ-AI-LABS/advice-reviewers` | Reviews health-advice content under `packages/aqi/src/advice/` | Owner, then a medical reviewer when found |
 
 ## Prerequisite: labels
 
@@ -51,7 +54,7 @@ author approve their own PR. With a single maintainer, any review requirement
 would make every PR unmergeable without turning protection off, which is
 worse than not requiring review. So for 1.0 the gate is the status checks
 (`ci`, `codeql`), still required on every PR, and review is a process rule.
-The day a second maintainer joins `@ayeriq/maintainers`, set required
+The day a second maintainer joins, set required
 approvals to 1 and turn on code-owner review and most-recent-push approval;
 this is a checklist item in Task 24 and is recorded in
 [accepted-risks.md](accepted-risks.md).
@@ -121,12 +124,12 @@ published URL used in the store listing.
 
 ## Checklist for the owner
 
-- [ ] Teams `@ayeriq/maintainers` and `@ayeriq/advice-reviewers` created with write access; owner in both
-- [ ] Labels `triage`, `advice-content`, `translation`, `dependencies`, `ci` created
+- [ ] The CODEOWNERS file shows no errors (open `.github/CODEOWNERS` on GitHub; errors are flagged at the top)
+- [x] Labels `triage`, `advice-content`, `translation`, `dependencies`, `ci` created (23 October 2026)
 - [ ] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now)
 - [ ] Required checks `ci` and `codeql` selected after the first workflow runs
 - [ ] Actions policy includes `pnpm/action-setup@*`
 - [ ] Private vulnerability reporting enabled
 - [ ] Secret scanning and push protection enabled
 - [ ] All three merge methods allowed; head-branch deletion enabled
-- [ ] When a second maintainer joins: approvals 1, code-owner review on, most-recent-push approval on, medical reviewer added to `@ayeriq/advice-reviewers`
+- [ ] When a second maintainer joins: teams `@AYERIQ-AI-LABS/maintainers` and `@AYERIQ-AI-LABS/advice-reviewers` created and CODEOWNERS switched to them; approvals 1, code-owner review on, most-recent-push approval on; medical reviewer added to `@AYERIQ-AI-LABS/advice-reviewers`
