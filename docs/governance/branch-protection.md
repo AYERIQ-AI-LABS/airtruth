@@ -29,6 +29,12 @@ create by default. Create them under Issues → Labels: `triage`,
 
 ## Rulesets → New branch ruleset: `main`
 
+**Blocked for now (23 October 2026).** The `AYERIQ-AI-LABS` organisation is
+on the free plan, and GitHub rejects rulesets and branch protection on a
+private repository on that plan (the API returns 403). `main` is therefore
+unprotected, and "every change goes through a PR" is a process rule until the
+repository goes public with v1 (or the plan changes). Apply this table then.
+
 | Setting                                                            | Value                                                                                                                                           |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Enforcement status                                                 | Active                                                                                                                                          |
@@ -126,7 +132,7 @@ published URL used in the store listing.
 
 - [ ] The CODEOWNERS file shows no errors (open `.github/CODEOWNERS` on GitHub; errors are flagged at the top)
 - [x] Labels `triage`, `advice-content`, `translation`, `dependencies`, `ci` created (23 October 2026)
-- [ ] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now)
+- [ ] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now). Blocked until the repository is public or the plan changes; see the note under Rulesets
 - [ ] Required checks `ci` and `codeql` selected after the first workflow runs
 - [ ] Actions policy includes `pnpm/action-setup@*`
 - [ ] Private vulnerability reporting enabled
