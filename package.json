@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "description": "AirTruth: open-source Indian AQI app (Expo) with a Cloudflare Worker for alerts",
   "license": "MIT",
-  "repository": "github:ayeriq/airtruth",
+  "repository": "github:AYERIQ-AI-LABS/airtruth",
   "packageManager": "pnpm@12.15.0",
   "engines": {
     "node": ">=22"

@@ -3,25 +3,23 @@
 # docs/governance/branch-protection.md), must approve changes to the paths
 # they own.
 #
-# `ayeriq` is a GitHub organisation, and an organisation account cannot be a
-# code owner, so ownership is expressed through two teams the owner creates
-# in the org (Settings → Teams), each with write access to this repository:
-#   @ayeriq/maintainers       everyone who may approve code changes
-#   @ayeriq/advice-reviewers  the health-advice content reviewer(s)
-# For 1.0 the owner is the sole member of both (decided 22 October 2026).
-# Add a medical reviewer to @ayeriq/advice-reviewers when one is found.
+# The repository belongs to the AYERIQ-AI-LABS organisation. For 1.0 the
+# owner's user account, @ayeriq, is the sole code owner and the health-advice
+# content reviewer (decided 22 October 2026). When a second maintainer or a
+# medical reviewer joins, replace @ayeriq with the org teams
+# @AYERIQ-AI-LABS/maintainers and @AYERIQ-AI-LABS/advice-reviewers.
 
 # Default owner for everything not matched below.
-*                               @ayeriq/maintainers
+*                               @ayeriq
 
 # Health-advice content: content review plus code review.
-packages/aqi/src/advice/**      @ayeriq/advice-reviewers @ayeriq/maintainers
+packages/aqi/src/advice/**      @ayeriq
 
 # Backend and app.
-worker/**                       @ayeriq/maintainers
-app/**                          @ayeriq/maintainers
+worker/**                       @ayeriq
+app/**                          @ayeriq
 
 # Governance, CI and security policy.
-.github/**                      @ayeriq/maintainers
-SECURITY.md                     @ayeriq/maintainers
-docs/governance/**              @ayeriq/maintainers
+.github/**                      @ayeriq
+SECURITY.md                     @ayeriq
+docs/governance/**              @ayeriq
