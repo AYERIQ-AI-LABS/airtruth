@@ -1,0 +1,306 @@
+{
+  "language": "en",
+  "disclaimer": "General guidance, not medical advice.",
+  "entries": {
+    "good": {
+      "general": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory (general advice)"
+      },
+      "asthma_copd": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory (general advice)"
+      },
+      "elderly": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory (general advice)"
+      },
+      "heart": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory (general advice)"
+      },
+      "pregnant": {
+        "effects": "Low risk.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory (general advice)"
+      }
+    },
+    "satisfactory": {
+      "general": {
+        "effects": "Minor breathing discomfort in vulnerable people: children, older adults, pregnant women, and people with heart or lung disease.",
+        "mask": "Not needed.",
+        "outdoors": "No special precautions.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Minor breathing discomfort for vulnerable people, including this group.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "asthma_copd": {
+        "effects": "Minor breathing discomfort for vulnerable people, including this group.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "elderly": {
+        "effects": "Minor breathing discomfort for vulnerable people, including this group.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "heart": {
+        "effects": "Minor breathing discomfort for vulnerable people, including this group.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "pregnant": {
+        "effects": "Minor breathing discomfort for vulnerable people, including this group.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      }
+    },
+    "moderate": {
+      "general": {
+        "effects": "Breathing or other health related discomfort in vulnerable people: children, older adults, pregnant women, and people with heart or lung disease.",
+        "mask": "Not needed.",
+        "outdoors": "Do less prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "asthma_copd": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Symptoms getting worse. Keep your prescribed medicines with you, and get medical advice at once if symptoms worsen.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "elderly": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "heart": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Chest discomfort or pain, giddiness, or other symptoms getting worse: get medical advice at once. Keep your prescribed medicines with you.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "pregnant": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group. Exposure during pregnancy may affect the unborn child.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
+        "indoors": "No special precautions.",
+        "watch_for": "Nothing specific at this level.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      }
+    },
+    "poor": {
+      "general": {
+        "effects": "Breathing discomfort in healthy people on prolonged exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical exertion. Stay indoors where you can.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical activities. Restrict time outdoors as far as possible.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "asthma_copd": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical activities.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Symptoms getting worse. Keep your prescribed medicines with you, and get medical advice at once if symptoms worsen.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "elderly": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical activities. Restrict time outdoors as far as possible.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "heart": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical activities.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Chest discomfort or pain, giddiness, or other symptoms getting worse: get medical advice at once. Keep your prescribed medicines with you.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "pregnant": {
+        "effects": "Breathing or other health related discomfort for vulnerable people, including this group, on short exposure. Exposure during pregnancy may affect the unborn child.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors.",
+        "outdoors": "Avoid outdoor physical activities. Restrict time outdoors as far as possible.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      }
+    },
+    "very_poor": {
+      "general": {
+        "effects": "Respiratory illness in healthy people on prolonged exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Avoid outdoor physical activities, especially in the morning and late evening. Stay indoors where you can.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Pronounced respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "asthma_copd": {
+        "effects": "Pronounced respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Symptoms getting worse. Keep your prescribed medicines with you, and get medical advice at once if symptoms worsen.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "elderly": {
+        "effects": "Pronounced respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "heart": {
+        "effects": "Pronounced respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Chest discomfort or pain, giddiness, or other symptoms getting worse: get medical advice at once. Keep your prescribed medicines with you.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "pregnant": {
+        "effects": "Pronounced respiratory or other illness for vulnerable people, including this group, on short exposure. Exposure during pregnancy may affect the unborn child.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      }
+    },
+    "severe": {
+      "general": {
+        "effects": "Respiratory illness in healthy people on prolonged exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Avoid outdoor physical activities. Stay indoors where you can.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "children": {
+        "effects": "Serious respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "asthma_copd": {
+        "effects": "Serious respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Symptoms getting worse. Keep your prescribed medicines with you, and get medical advice at once if symptoms worsen.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "elderly": {
+        "effects": "Serious respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "heart": {
+        "effects": "Serious respiratory or other illness for vulnerable people, including this group, on short exposure.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Chest discomfort or pain, giddiness, or other symptoms getting worse: get medical advice at once. Keep your prescribed medicines with you.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      },
+      "pregnant": {
+        "effects": "Serious respiratory or other illness for vulnerable people, including this group, on short exposure. Exposure during pregnancy may affect the unborn child.",
+        "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
+        "outdoors": "Stay indoors and keep activity levels low.",
+        "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
+        "watch_for": "Breathlessness, giddiness, cough, chest discomfort or pain, or red, watery eyes: see the nearest doctor.",
+        "source": "CPCB National AQI + MoHFW air pollution advisory"
+      }
+    }
+  }
+}

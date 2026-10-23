@@ -41,3 +41,13 @@ export {
   nearestStation,
 } from './geo';
 export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions, StationFilter } from './geo';
+export {
+  AdviceFileSchema,
+  BAND_KEYS,
+  checkAdviceFile,
+  GENERAL_ADVICE_SUFFIX,
+  GROUPS,
+  SOURCE_NAMES,
+} from './advice/schema';
+export type { Advice, AdviceFile, Group } from './advice/schema';
+export { DISCLAIMER_EN, getAdvice } from './advice';
