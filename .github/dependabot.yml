@@ -11,6 +11,13 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
     labels: ['dependencies']
+    ignore:
+      # ESLint stays on 9.x until eslint-plugin-react, eslint-plugin-react-native
+      # and eslint-plugin-jsx-a11y support ESLint 10. Remove when they do.
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: ['minor', 'patch']

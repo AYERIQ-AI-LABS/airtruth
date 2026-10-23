@@ -39,6 +39,9 @@ jobs:
 
       - run: pnpm lint
 
+      - name: Lint config behaves on app, worker and package file shapes
+        run: pnpm lint:smoke
+
       - run: pnpm format:check
 
       - run: pnpm test

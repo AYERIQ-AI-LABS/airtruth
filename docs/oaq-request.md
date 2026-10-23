@@ -52,9 +52,9 @@ ask for an API key and to check that our usage pattern is acceptable to you.
    public client with this pattern? We can lower the foreground refresh
    interval cap, add jitter, or cache more aggressively if you prefer.
 3. If you would rather all client traffic came through our worker instead of
-   the app calling OAQ directly, we are happy to do that; the app already
-   supports a proxied data path behind a remote-config switch, and we can turn
-   it on without a store release.
+   the app calling OAQ directly, we are happy to do that; the app will ship
+   with a proxied data path behind a remote-config switch, so we can turn it
+   on at any time without a store release.
 4. Is there anything in how we attribute OAQ and the networks that you would
    like changed?
 

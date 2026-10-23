@@ -1,20 +1,27 @@
-# Code owners are requested for review automatically and, with branch
-# protection on, must approve changes to the paths they own.
-# See docs/governance/branch-protection.md.
+# Code owners are requested for review automatically and, once the owner
+# enables "Require review from Code Owners" (see
+# docs/governance/branch-protection.md), must approve changes to the paths
+# they own.
+#
+# `ayeriq` is a GitHub organisation, and an organisation account cannot be a
+# code owner, so ownership is expressed through two teams the owner creates
+# in the org (Settings → Teams), each with write access to this repository:
+#   @ayeriq/maintainers       everyone who may approve code changes
+#   @ayeriq/advice-reviewers  the health-advice content reviewer(s)
+# For 1.0 the owner is the sole member of both (decided 22 October 2026).
+# Add a medical reviewer to @ayeriq/advice-reviewers when one is found.
 
 # Default owner for everything not matched below.
-*                               @ayeriq
+*                               @ayeriq/maintainers
 
-# Health-advice content: the owner is the advice reviewer for 1.0
-# (decided 22 October 2026). Replace with a medical reviewer's handle when
-# one is found; keep @ayeriq as a second owner so reviews never stall.
-packages/aqi/src/advice/**      @ayeriq
+# Health-advice content: content review plus code review.
+packages/aqi/src/advice/**      @ayeriq/advice-reviewers @ayeriq/maintainers
 
 # Backend and app.
-worker/**                       @ayeriq
-app/**                          @ayeriq
+worker/**                       @ayeriq/maintainers
+app/**                          @ayeriq/maintainers
 
 # Governance, CI and security policy.
-.github/**                      @ayeriq
-SECURITY.md                     @ayeriq
-docs/governance/**              @ayeriq
+.github/**                      @ayeriq/maintainers
+SECURITY.md                     @ayeriq/maintainers
+docs/governance/**              @ayeriq/maintainers

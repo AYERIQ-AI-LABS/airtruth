@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  codeql:
-    name: codeql
+  analyze:
+    name: analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -35,3 +35,19 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: '/language:${{ matrix.language }}'
+
+  # Single check named "codeql" for branch protection to require; it fails
+  # unless every matrix analysis succeeded.
+  codeql:
+    name: codeql
+    needs: [analyze]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All CodeQL analyses succeeded
+        env:
+          ANALYZE_RESULT: ${{ needs.analyze.result }}
+        run: |
+          echo "analyze result: $ANALYZE_RESULT"
+          test "$ANALYZE_RESULT" = "success"

@@ -3,6 +3,10 @@
 // - app: the same, plus react, react-hooks, react-native and jsx-a11y.
 // - app/src/** and app/app/**: every expo-* module except expo-router is
 //   imported only through app/src/platform/ (Global Constraints).
+// ESLint is pinned to 9.x until eslint-plugin-react, eslint-plugin-react-native
+// and eslint-plugin-jsx-a11y publish ESLint 10 support (they call
+// context.getFilename / getSourceCode, removed in 10). scripts/lint-smoke.mjs
+// proves this config on app-, worker- and package-shaped files.
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
@@ -53,10 +57,17 @@ export default tseslint.config(
     },
   },
 
-  // Node-flavoured config files at the repo root.
+  // Tooling config files and scripts run under Node, in every workspace
+  // (root eslint/commitlint configs, app/babel|metro|jest.config.js, vitest configs).
   {
-    files: ['*.config.{js,mjs,cjs,ts}', '.husky/**'],
+    files: ['**/*.config.{js,cjs,mjs,ts}', '**/babel.config.js', 'scripts/**/*.{js,mjs,cjs}'],
     languageOptions: { globals: { ...globals.node } },
+  },
+
+  // The Expo app's root-level .js config files are CommonJS (no "type": "module" there).
+  {
+    files: ['app/*.{js,cjs}'],
+    languageOptions: { sourceType: 'commonjs' },
   },
 
   // Shared domain package: no platform globals, no React.
@@ -99,6 +110,7 @@ export default tseslint.config(
   },
 
   // Expo modules go through the platform wrappers, never imported directly.
+  // Both the bare module and any subpath are covered; expo-router is the exception.
   {
     files: ['app/src/**/*.{ts,tsx}', 'app/app/**/*.{ts,tsx}'],
     ignores: ['app/src/platform/**'],
@@ -108,7 +120,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['expo-*', '!expo-router', '!expo-router/*'],
+              group: ['expo-*', 'expo-*/**', '!expo-router', '!expo-router/**'],
               message:
                 'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates). expo-router is the one exception.',
             },
