@@ -45,6 +45,11 @@ export function nearestStation(
   now: Date,
   maxKm = NEAREST_MAX_KM,
 ): Nearest | null {
+  // A NaN position or radius makes every comparison false, which would accept
+  // whichever valid station comes last, however far away.
+  if (!Number.isFinite(at.lat) || !Number.isFinite(at.lon) || !Number.isFinite(maxKm)) {
+    return null;
+  }
   let best: Nearest | null = null;
   for (const s of stations) {
     if (!hasLocation(s)) continue;

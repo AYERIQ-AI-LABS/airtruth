@@ -90,3 +90,23 @@ test('cityAverage is capped only when the mean is 500 and a station was capped',
   });
   expect(cityAverage([hot, burari!], 'Delhi', now)?.aqi.capped).toBe(false);
 });
+
+test('nearestStation returns null for a non-finite position or radius', () => {
+  expect(nearestStation(cpcb, { lat: NaN, lon: NaN }, now)).toBeNull();
+  expect(nearestStation(cpcb, { lat: Number(undefined), lon: 77.27 }, now)).toBeNull();
+  expect(nearestStation(cpcb, atCrri, now, NaN)).toBeNull();
+});
+
+test('cityAverage leaves out stale, location-less and reading-less stations', () => {
+  const others = [
+    stale({ ...burari!, pm25: 900 }),
+    { ...burari!, id: 'nowhere', lat: null, lon: null, pm25: 900 },
+    { ...burari!, id: 'empty', pm25: null, pm10: null, no2: null, co: null, o3: null },
+  ];
+  expect(cityAverage([crri!, ...others], 'Delhi', now)).toMatchObject({
+    count: 1,
+    min: 195,
+    max: 195,
+    aqi: { aqi: 195 },
+  });
+});
