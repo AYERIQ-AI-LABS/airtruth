@@ -1,7 +1,7 @@
 name: Wrong or misleading health advice
 description: An advice card says something inaccurate, unsourced or unsafe.
-title: "[advice]: "
-labels: ["advice-content", "triage"]
+title: '[advice]: '
+labels: ['advice-content', 'triage']
 body:
   - type: markdown
     attributes:

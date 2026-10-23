@@ -1,7 +1,7 @@
 name: Translation
 description: Offer a translation or report a problem in one.
-title: "[i18n]: "
-labels: ["translation"]
+title: '[i18n]: '
+labels: ['translation']
 body:
   - type: markdown
     attributes:
@@ -12,7 +12,7 @@ body:
     id: language
     attributes:
       label: Language and locale code
-      placeholder: "Hindi (hi-IN), Kannada (kn-IN), Odia (or-IN)"
+      placeholder: 'Hindi (hi-IN), Kannada (kn-IN), Odia (or-IN)'
     validations:
       required: true
   - type: dropdown

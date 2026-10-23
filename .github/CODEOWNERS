@@ -1,0 +1,20 @@
+# Code owners are requested for review automatically and, with branch
+# protection on, must approve changes to the paths they own.
+# See docs/governance/branch-protection.md.
+
+# Default owner for everything not matched below.
+*                               @ayeriq
+
+# Health-advice content: the owner is the advice reviewer for 1.0
+# (decided 22 October 2026). Replace with a medical reviewer's handle when
+# one is found; keep @ayeriq as a second owner so reviews never stall.
+packages/aqi/src/advice/**      @ayeriq
+
+# Backend and app.
+worker/**                       @ayeriq
+app/**                          @ayeriq
+
+# Governance, CI and security policy.
+.github/**                      @ayeriq
+SECURITY.md                     @ayeriq
+docs/governance/**              @ayeriq

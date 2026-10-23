@@ -1,7 +1,7 @@
 name: Bug report
 description: Something in the app or worker does not work as described.
-title: "[bug]: "
-labels: ["bug", "triage"]
+title: '[bug]: '
+labels: ['bug', 'triage']
 body:
   - type: markdown
     attributes:
@@ -14,21 +14,21 @@ body:
     attributes:
       label: AirTruth version
       description: Settings → About shows it (for example 1.0.2 (14)).
-      placeholder: "1.0.0 (1)"
+      placeholder: '1.0.0 (1)'
     validations:
       required: true
   - type: input
     id: device
     attributes:
       label: Device
-      placeholder: "Pixel 7a, Samsung Galaxy M34, iPhone 13"
+      placeholder: 'Pixel 7a, Samsung Galaxy M34, iPhone 13'
     validations:
       required: true
   - type: input
     id: os
     attributes:
       label: Android or iOS version
-      placeholder: "Android 15, One UI 7"
+      placeholder: 'Android 15, One UI 7'
     validations:
       required: true
   - type: dropdown

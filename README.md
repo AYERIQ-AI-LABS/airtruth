@@ -19,13 +19,13 @@ Every reading in AirTruth comes from [OAQ](https://oaq.notf.in), India's Open
 Air Quality Platform, built by the Rainmatter Foundation and Aurassure. OAQ
 aggregates five monitoring networks:
 
-| Network | Type |
-|---|---|
-| CPCB regulatory stations | Reference-grade monitors across India |
-| Google AirView+ | Community sensors in metros |
-| OAQ Bengaluru | Hyperlocal sensors |
-| CSTEP Airnet | Hyperlocal sensors |
-| Aurassure University Clean Air Network | Campus sensors |
+| Network                                | Type                                  |
+| -------------------------------------- | ------------------------------------- |
+| CPCB regulatory stations               | Reference-grade monitors across India |
+| Google AirView+                        | Community sensors in metros           |
+| OAQ Bengaluru                          | Hyperlocal sensors                    |
+| CSTEP Airnet                           | Hyperlocal sensors                    |
+| Aurassure University Clean Air Network | Campus sensors                        |
 
 The official attribution strings are fetched live from OAQ's providers
 endpoint and shown on the Welcome screen, the About screen and the share
@@ -33,9 +33,9 @@ image. AirTruth is a client for this data, not a data source of its own.
 
 ## Licences
 
-| What | Licence |
-|---|---|
-| Code in this repository | [MIT](LICENSE) |
+| What                                  | Licence                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Code in this repository               | [MIT](LICENSE)                                                                                                |
 | Air quality data displayed by the app | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [DATA-LICENSE.md](DATA-LICENSE.md) |
 
 The data licence is why AirTruth is non-commercial, and why forks that keep
