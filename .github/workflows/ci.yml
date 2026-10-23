@@ -20,7 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      # v6.1.0 or later is required for pnpm 12 (native binary with a postinstall step).
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v5
         with:

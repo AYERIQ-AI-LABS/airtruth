@@ -12,7 +12,7 @@ Report privately by either:
 
 1. **GitHub private vulnerability reporting** on
    `github.com/ayeriq/airtruth` (Security tab, "Report a vulnerability"), or
-2. **Email** to security@ayeriq.com.
+2. **Email** to airtruth@ayeriq.com with "Security" in the subject.
 
 Include what you found, how to reproduce it, the version (app build number or
 worker deployment) and what you think the impact is. Proof-of-concept code is
@@ -61,4 +61,5 @@ but we do say thank you publicly and promptly.
 - Nothing else. There are no accounts, no analytics and no third-party SDKs
   beyond Expo, the map engines and the crash reporter (opt-in, off by default).
 
-See `docs/privacy-policy.md` for the user-facing statement.
+The user-facing privacy policy is published from this repository before the
+store release (plan Task 21) and linked from the app's About screen.

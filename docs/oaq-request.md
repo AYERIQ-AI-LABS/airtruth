@@ -23,7 +23,8 @@ ask for an API key and to check that our usage pattern is acceptable to you.
   and a threshold warning).
 - Free, non-commercial, no ads, no purchases, no analytics. Source code is MIT
   on GitHub (github.com/ayeriq/airtruth); the data licence (CC BY-NC-SA 4.0)
-  is explained in the repository and enforced on forks.
+  is explained in the repository, which tells forks they must keep the
+  attribution and stay non-commercial.
 - Android launch planned for **15 November 2026**, iOS later.
 - OAQ, the Rainmatter Foundation and Aurassure are credited on the Welcome
   screen, the About screen and on every shared image, with each network's
@@ -49,8 +50,8 @@ ask for an API key and to check that our usage pattern is acceptable to you.
 
 1. Could you issue an API key for the AirTruth worker?
 2. Are there rate limits or fair-use expectations we should design to for a
-   public client with this pattern? We can lower the foreground refresh
-   interval cap, add jitter, or cache more aggressively if you prefer.
+   public client with this pattern? We can raise the minimum interval between
+   foreground refreshes, add jitter, or cache more aggressively if you prefer.
 3. If you would rather all client traffic came through our worker instead of
    the app calling OAQ directly, we are happy to do that; the app will ship
    with a proxied data path behind a remote-config switch, so we can turn it

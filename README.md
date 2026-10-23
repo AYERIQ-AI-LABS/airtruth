@@ -57,7 +57,8 @@ docs/           Design spec, technology ADRs, production-readiness review,
 
 ## Running it
 
-Requirements: Node 22 or newer and pnpm (via `corepack enable`).
+Requirements: Node 22 or 24 and pnpm. On Node 22 and 24, `corepack enable`
+installs the pinned pnpm; on newer Node without corepack, use `npm i -g pnpm`.
 
 ```bash
 pnpm install
@@ -80,7 +81,7 @@ obtains with an OAQ API key. If you deploy your own worker:
 
 1. Write to OAQ (<https://oaq.notf.in>) and ask for an API key for a
    non-commercial client. [docs/oaq-request.md](docs/oaq-request.md) is the
-   email we sent and is a fair template.
+   email AirTruth sends to OAQ and is a fair template.
 2. Store the key as a Cloudflare Worker secret (`OAQ_API_KEY`). It is never
    committed and never shipped in the app.
 3. Point the app at your worker URL in its config.

@@ -24,8 +24,8 @@ In short, anyone who uses the data must:
   underlying monitoring networks named in the app;
 - **Not use the data commercially**, which includes advertising, paid
   features, or selling access to the readings;
-- **Share alike**: any derived dataset must be published under the same
-  licence.
+- **Share alike**: if you share a dataset derived from the data, it must be
+  under the same licence.
 
 ## What this means for AirTruth
 
@@ -50,5 +50,5 @@ instead, and you must remove the OAQ attribution so it is not misleading.
 
 ## Questions
 
-Open an issue in this repository or contact the maintainers at the address in
-[SECURITY.md](SECURITY.md) and [README.md](README.md).
+Open an issue in this repository or email the maintainers at
+airtruth@ayeriq.com.

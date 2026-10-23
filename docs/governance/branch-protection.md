@@ -18,6 +18,12 @@ owner to both:
 
 `.github/CODEOWNERS` refers to these teams.
 
+## Prerequisite: labels
+
+The issue templates and Dependabot config apply labels that GitHub does not
+create by default. Create them under Issues → Labels: `triage`,
+`advice-content`, `translation`, `dependencies`, `ci`.
+
 ## Rulesets → New branch ruleset: `main`
 
 | Setting                                                            | Value                                                                                                                                           |
@@ -30,7 +36,7 @@ owner to both:
 | → Required approvals                                               | **0 while there is one maintainer** (see note). 1 once a second maintainer joins.                                                               |
 | → Dismiss stale pull request approvals when new commits are pushed | On                                                                                                                                              |
 | → Require review from Code Owners                                  | **Off while there is one maintainer** (see note). On once a second maintainer joins.                                                            |
-| → Require approval of the most recent reviewable push              | On                                                                                                                                              |
+| → Require approval of the most recent reviewable push              | **Off while there is one maintainer** (it demands approval by someone other than the pusher). On once a second maintainer joins.                |
 | → Require conversation resolution before merging                   | On                                                                                                                                              |
 | → Allowed merge methods                                            | Squash only (keeps Conventional Commit titles as the history)                                                                                   |
 | Require status checks to pass                                      | On                                                                                                                                              |
@@ -41,13 +47,14 @@ owner to both:
 | Bypass list                                                        | Empty. The owner follows the same rules.                                                                                                        |
 
 **Note on approvals (23 October 2026).** GitHub does not let a pull request
-author approve their own PR. With a single maintainer, "Required approvals 1"
-or "Require review from Code Owners" would make every PR unmergeable without
-turning protection off, which is worse than not requiring review. So for 1.0
-the gate is the status checks (`ci`, `codeql`), still required on every PR,
-and review is a process rule. The day a second maintainer joins
-`@ayeriq/maintainers`, set required approvals to 1 and turn on code-owner
-review; this is a checklist item in Task 24.
+author approve their own PR. With a single maintainer, any review requirement
+would make every PR unmergeable without turning protection off, which is
+worse than not requiring review. So for 1.0 the gate is the status checks
+(`ci`, `codeql`), still required on every PR, and review is a process rule.
+The day a second maintainer joins `@ayeriq/maintainers`, set required
+approvals to 1 and turn on code-owner review and most-recent-push approval;
+this is a checklist item in Task 24 and is recorded in
+[accepted-risks.md](accepted-risks.md).
 
 Repository admins are **not** exempted from the ruleset. An emergency hotfix
 still goes through a PR with green checks; do not toggle protection off.
@@ -81,12 +88,15 @@ still goes through a PR with green checks; do not toggle protection off.
 
 ## Settings → Actions
 
-| Setting                                                  | Value                                                                                               |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Actions permissions                                      | Allow `ayeriq` actions and reusable workflows, plus actions created by GitHub and verified creators |
-| Workflow permissions                                     | Read repository contents and packages permissions                                                   |
-| Allow GitHub Actions to create and approve pull requests | Off                                                                                                 |
-| Require approval for all outside collaborators           | On                                                                                                  |
+| Setting                                                  | Value                                                                                                                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions permissions                                      | Allow `ayeriq` actions and reusable workflows, actions created by GitHub, actions by Marketplace verified creators, **and the specified action `pnpm/action-setup@*`** (pnpm's action is not from a verified creator and CI needs it) |
+| Workflow permissions                                     | Read repository contents and packages permissions                                                                                                                                                                                     |
+| Allow GitHub Actions to create and approve pull requests | Off                                                                                                                                                                                                                                   |
+| Require approval for all outside collaborators           | On                                                                                                                                                                                                                                    |
+
+When a workflow adds another third-party action, add it to the specified
+list in the same PR.
 
 ## Settings → Environments (from Task 22)
 
@@ -96,15 +106,17 @@ and EAS secrets for that deployment. `production` has a required reviewer
 
 ## Settings → Pages
 
-Source: GitHub Actions, serving `docs/privacy-policy.md` as the published
-privacy policy URL used in the store listing (Task 21).
+Source: GitHub Actions, serving the privacy policy (written at Task 21) as the
+published URL used in the store listing.
 
 ## Checklist for the owner
 
 - [ ] Teams `@ayeriq/maintainers` and `@ayeriq/advice-reviewers` created with write access; owner in both
-- [ ] Ruleset `main` created with the table above (approvals 0, code-owner review off, for now)
+- [ ] Labels `triage`, `advice-content`, `translation`, `dependencies`, `ci` created
+- [ ] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now)
 - [ ] Required checks `ci` and `codeql` selected after the first workflow runs
+- [ ] Actions policy includes `pnpm/action-setup@*`
 - [ ] Private vulnerability reporting enabled
 - [ ] Secret scanning and push protection enabled
 - [ ] Squash-only merging and head-branch deletion enabled
-- [ ] When a second maintainer joins: approvals 1, code-owner review on, medical reviewer added to `@ayeriq/advice-reviewers`
+- [ ] When a second maintainer joins: approvals 1, code-owner review on, most-recent-push approval on, medical reviewer added to `@ayeriq/advice-reviewers`

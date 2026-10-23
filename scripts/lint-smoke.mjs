@@ -6,7 +6,7 @@ import { ESLint } from 'eslint';
 
 const cases = [
   {
-    name: 'app component: expo-* restricted, react-native rules active, expo-router allowed',
+    name: 'app component: expo-* restricted (bare and subpath), react-native rules active, expo-router allowed',
     filePath: 'app/src/components/Smoke.tsx',
     code: `import { Link } from 'expo-router';
 import * as Location from 'expo-location';
@@ -27,10 +27,25 @@ export function Smoke() {
 const styles = StyleSheet.create({ used: { flex: 1 }, unused: { flex: 2 } });
 `,
     expectRules: {
-      'no-restricted-imports': 2, // expo-location and its subpath; not expo-router
+      'no-restricted-imports': 2,
       'react-native/no-unused-styles': 1,
       'react-native/no-inline-styles': 1,
     },
+  },
+  {
+    name: 'app component: react-hooks rules active (conditional hook call)',
+    filePath: 'app/src/components/Hooks.tsx',
+    code: `import { useState } from 'react';
+
+export function Hooks({ on }: { on: boolean }) {
+  if (on) {
+    const [a] = useState(0);
+    return a;
+  }
+  return 0;
+}
+`,
+    expectRules: { 'react-hooks/rules-of-hooks': 1 },
   },
   {
     name: 'app platform wrapper: may import expo-* directly',
@@ -51,7 +66,25 @@ export const getPosition = () => Location.getCurrentPositionAsync({});
     expectRules: {},
   },
   {
-    name: 'worker: unused variable fails, service-worker globals known',
+    name: 'app metro config: require() allowed in CommonJS config files',
+    filePath: 'app/metro.config.js',
+    code: `const { getDefaultConfig } = require('expo/metro-config');
+const config = getDefaultConfig(__dirname);
+module.exports = config;
+`,
+    expectRules: {},
+  },
+  {
+    name: 'app test file: non-null assertion and any allowed',
+    filePath: 'app/__tests__/smoke.test.tsx',
+    code: `const first = [1][0]!;
+const loose: any = first;
+export { loose };
+`,
+    expectRules: {},
+  },
+  {
+    name: 'worker: unused variable fails',
     filePath: 'worker/src/index.ts',
     code: `const unused = 1;
 export default {
@@ -67,6 +100,13 @@ export default {
     filePath: 'packages/aqi/src/smoke.ts',
     code: `export const clamp = (n: number, lo: number, hi: number): number =>
   Math.min(hi, Math.max(lo, n));
+`,
+    expectRules: {},
+  },
+  {
+    name: 'shared package test file: non-null assertion allowed',
+    filePath: 'packages/aqi/test/smoke.test.ts',
+    code: `export const first = [1][0]!;
 `,
     expectRules: {},
   },

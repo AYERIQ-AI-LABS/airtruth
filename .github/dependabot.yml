@@ -18,13 +18,18 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@eslint/js'
         update-types: ['version-update:semver-major']
+      # TypeScript stays on 5.x until typescript-eslint supports TypeScript 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    # A dependency joins the first group whose patterns match it, so the
+    # specific groups come before the catch-all.
     groups:
-      minor-and-patch:
-        update-types: ['minor', 'patch']
       expo:
         patterns: ['expo', 'expo-*', '@expo/*', 'react-native', 'react-native-*', '@react-native/*']
       eslint:
         patterns: ['eslint', 'eslint-*', '@eslint/*', 'typescript-eslint', '@typescript-eslint/*']
+      minor-and-patch:
+        update-types: ['minor', 'patch']
 
   - package-ecosystem: github-actions
     directory: /

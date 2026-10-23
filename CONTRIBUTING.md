@@ -6,7 +6,8 @@ below exist to keep it correct, honest and easy to build.
 ## Setting up
 
 ```bash
-corepack enable          # installs the pnpm version pinned in package.json
+corepack enable          # Node 22 or 24: installs the pnpm pinned in package.json
+                         # (newer Node without corepack: npm i -g pnpm)
 pnpm install
 pnpm -r typecheck
 pnpm -r test
@@ -28,7 +29,8 @@ Run one workspace's tests with `pnpm --filter <name> test`, for example
 
 ## Rules that apply to every change
 
-- **TypeScript strict.** No `any`, no `@ts-ignore` without a comment saying why.
+- **TypeScript strict.** No `any`. `@ts-ignore` is banned by lint; where a
+  suppression is unavoidable use `@ts-expect-error` with a description.
 - **Tests first.** Behaviour changes come with a test that failed before the
   change. `pnpm -r typecheck`, `pnpm lint` and `pnpm -r test` must be green.
 - **Cross-platform.** App code builds for Android and iOS. Nothing is guarded
@@ -57,8 +59,10 @@ is the most sensitive content in the app. Changes to it must be:
    `source` field, not only in the pull request.
 3. **Schema-checked.** `pnpm --filter @airtruth/aqi test` validates the file
    against the zod schema. The build fails on a missing group, band or source.
-4. **Reviewed by the content owner.** `CODEOWNERS` requires approval from the
-   advice reviewer for anything under `packages/aqi/src/advice/`.
+4. **Reviewed by the content owner.** `CODEOWNERS` requests review from the
+   advice reviewers for anything under `packages/aqi/src/advice/`; a
+   maintainer does not merge such a change without that review (enforced by
+   GitHub once a second maintainer joins, see `docs/governance/`).
 5. **Not medical advice.** Every card shows "General guidance, not medical
    advice." Do not word entries as diagnoses or prescriptions.
 
@@ -69,8 +73,10 @@ the group, what is wrong and the source you are relying on.
 ## Pull requests
 
 - One topic per PR. Small is good.
-- Commit messages follow Conventional Commits: `feat`, `fix`, `chore`,
-  `docs`, `test`, `refactor`, with an optional scope `aqi`, `worker` or `app`.
+- Commit messages follow Conventional Commits. Types: `feat`, `fix`, `chore`,
+  `docs`, `test`, `refactor`, `ci`, `perf`, `revert`. Optional scopes: `aqi`,
+  `worker`, `app`, `deps`, `ci`, `docs`, `ops`, `release`. The commit-msg hook
+  and the PR-title check enforce this (`commitlint.config.js`).
   Example: `fix(aqi): treat future last_seen as stale`.
 - The PR template asks what changed, why, how you tested it and whether any
   user-visible string, advice entry or privacy behaviour changed.
