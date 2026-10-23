@@ -29,3 +29,5 @@ export {
   validity,
 } from './station';
 export type { Located, ParsedFeed, Station, StationKind } from './station';
+export { cityAverage, cityCentroid, haversineKm, NEAREST_MAX_KM, nearestStation } from './geo';
+export type { CityAverage, LatLon, Nearest } from './geo';
