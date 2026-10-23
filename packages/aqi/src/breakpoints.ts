@@ -28,6 +28,9 @@ export interface Breakpoint {
 // CPCB publishes no upper bound for the top (401-500) row. The row-6 cHi values
 // here are this app's chosen caps; anything above them is reported as 500.
 function rows(ranges: readonly (readonly [number, number])[]): Breakpoint[] {
+  if (ranges.length !== BANDS.length) {
+    throw new Error(`Expected ${BANDS.length} breakpoint rows, got ${ranges.length}`);
+  }
   return ranges.map(([cLo, cHi], k) => {
     const band = BANDS[k];
     if (!band) throw new Error(`Breakpoint row ${k} has no matching band`);

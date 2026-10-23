@@ -45,6 +45,22 @@ test('subIndices lists only the pollutants used', () => {
   expect(computeAqi({ pm25: 30, no2: null })?.subIndices).toEqual({ pm25: 50 });
 });
 
+test('bandFor rejects NaN, negative and non-finite input', () => {
+  expect(() => bandFor(Number.NaN)).toThrow(RangeError);
+  expect(() => bandFor(-1)).toThrow(RangeError);
+  expect(() => bandFor(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+});
+test('PM2.5 exactly at its cap is 500 and not capped', () => {
+  expect(computeAqi({ pm25: 500 })).toMatchObject({ aqi: 500, capped: false });
+});
+test('a tie at 500 with one pollutant over its cap resolves to pm25 and is capped', () => {
+  expect(computeAqi({ pm25: 500, pm10: 700 })).toMatchObject({
+    aqi: 500,
+    dominant: 'pm25',
+    capped: true,
+  });
+});
+
 test('band boundaries', () => {
   expect(bandFor(50)).toBe('good');
   expect(bandFor(51)).toBe('satisfactory');

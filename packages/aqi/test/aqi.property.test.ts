@@ -47,6 +47,11 @@ test('computeAqi.aqi equals max of its subIndices', () => {
         expect(Object.values(r).every((v) => v === undefined)).toBe(true);
         return;
       }
+      const defined = POLLUTANTS.filter((p) => r[p] !== undefined);
+      expect(Object.keys(result.subIndices).sort()).toEqual([...defined].sort());
+      for (const p of defined) {
+        expect(result.subIndices[p]).toBe(subIndex(p, r[p]!));
+      }
       const subs = Object.values(result.subIndices);
       expect(result.aqi).toBe(Math.max(...subs));
       expect(result.subIndices[result.dominant]).toBe(result.aqi);

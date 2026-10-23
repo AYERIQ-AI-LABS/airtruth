@@ -14,6 +14,9 @@ const POLLUTANT_ORDER: readonly Pollutant[] = ['pm25', 'pm10', 'no2', 'so2', 'co
 const MAX_AQI = 500;
 
 export function bandFor(aqi: number): Band {
+  if (!Number.isFinite(aqi) || aqi < 0) {
+    throw new RangeError(`Invalid AQI: ${aqi}`);
+  }
   for (const b of BANDS) {
     if (aqi <= b.max) return b.band;
   }
