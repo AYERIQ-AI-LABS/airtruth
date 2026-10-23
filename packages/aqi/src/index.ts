@@ -12,5 +12,20 @@ export {
 export type { Band, Breakpoint, BreakpointTable, Pollutant } from './breakpoints';
 export { bandFor, bandIndex, computeAqi, subIndex } from './aqi';
 export type { AqiResult, Concentrations } from './aqi';
-export { FeedSchema, kindOf, parseFeed, ProviderId, StationSchema } from './station';
-export type { ParsedFeed, Station, StationKind } from './station';
+export {
+  ageMinutes,
+  CLOCK_SKEW_MINUTES,
+  concentrationsOf,
+  FeedSchema,
+  hasLocation,
+  isStale,
+  isValidForNearest,
+  kindOf,
+  parseFeed,
+  PLAUSIBLE_MAX,
+  ProviderId,
+  STALE_MINUTES,
+  StationSchema,
+  validity,
+} from './station';
+export type { Located, ParsedFeed, Station, StationKind } from './station';

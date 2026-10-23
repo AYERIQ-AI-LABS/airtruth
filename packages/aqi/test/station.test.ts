@@ -1,6 +1,17 @@
 import { describe, expect, test } from 'vitest';
 import { ZodError } from 'zod';
-import { kindOf, parseFeed } from '../src';
+import {
+  ageMinutes,
+  computeAqi,
+  concentrationsOf,
+  hasLocation,
+  isStale,
+  isValidForNearest,
+  kindOf,
+  parseFeed,
+  validity,
+  type Station,
+} from '../src';
 import live from './fixtures/live-2026-10-23.json';
 
 describe('parseFeed', () => {
@@ -37,4 +48,72 @@ describe('parseFeed', () => {
 test('kindOf: Reference Station is reference, Sensor is sensor', () => {
   expect(kindOf(parseFeed(live.cpcb).stations[0]!)).toBe('reference');
   expect(kindOf(parseFeed(live.airview).stations[0]!)).toBe('sensor');
+});
+
+const now = new Date('2026-10-23T18:30:00+05:30');
+const [crri] = parseFeed(live.cpcb).stations; // id 103, last_seen 17:45
+const at = (over: Partial<Station>): Station => ({ ...crri!, ...over });
+const [ucan] = parseFeed(live.aurassure).stations; // id 13505, so2 6277.97
+
+test('hasLocation: null, (0,0) and out-of-range coordinates are not locations', () => {
+  expect(hasLocation(at({ lat: null, lon: null }))).toBe(false);
+  expect(hasLocation(parseFeed(live.oaq).stations.find((s) => s.id === '44130')!)).toBe(false);
+  expect(hasLocation(at({ lat: 91 }))).toBe(false);
+  expect(hasLocation(at({ lon: -181 }))).toBe(false);
+  expect(hasLocation(crri!)).toBe(true);
+});
+test('ageMinutes: 45 for the real record; unparsable or offset-less is null', () => {
+  expect(ageMinutes(crri!, now)).toBe(45);
+  expect(ageMinutes(at({ last_seen: '2026-10-23T13:00:00Z' }), now)).toBe(0);
+  expect(ageMinutes(at({ last_seen: 'not a date' }), now)).toBeNull();
+  expect(ageMinutes(at({ last_seen: '2026-10-23T17:45:00' }), now)).toBeNull();
+});
+test('ageMinutes tolerates 10 minutes of clock skew, then is Infinity', () => {
+  expect(ageMinutes(at({ last_seen: '2026-10-23T18:35:00+05:30' }), now)).toBe(0);
+  expect(ageMinutes(at({ last_seen: '2026-10-23T18:40:00+05:30' }), now)).toBe(0);
+  expect(ageMinutes(at({ last_seen: '2026-10-23T18:45:00+05:30' }), now)).toBe(Infinity);
+});
+test('isStale at 120 minutes false, at 121 true; null and future are stale', () => {
+  expect(isStale(at({ last_seen: '2026-10-23T16:30:00+05:30' }), now)).toBe(false);
+  expect(isStale(at({ last_seen: '2026-10-23T16:29:00+05:30' }), now)).toBe(true);
+  expect(isStale(at({ last_seen: 'garbage' }), now)).toBe(true);
+  expect(isStale(at({ last_seen: '2027-01-01T00:00:00+05:30' }), now)).toBe(true);
+  expect(isStale(crri!, now, 30)).toBe(true);
+});
+test('concentrationsOf keeps only usable pollutant values', () => {
+  expect(concentrationsOf(crri!)).toEqual({
+    pm25: 88.29,
+    pm10: 242.83,
+    no2: 79.09,
+    co: 1.94,
+    o3: 10.28,
+  });
+  expect(concentrationsOf(at({ pm10: -1 })).pm10).toBeUndefined();
+  expect(concentrationsOf(at({ pm25: 1000 })).pm25).toBe(1000);
+  expect(concentrationsOf(at({ pm25: 1000.1 })).pm25).toBeUndefined();
+});
+test('the live Aurassure SO2 of 6278 is dropped, marks the station suspect, and the AQI comes from NO2', () => {
+  expect(concentrationsOf(ucan!).so2).toBeUndefined();
+  expect(validity(ucan!, now).suspect).toBe(true);
+  expect(computeAqi(concentrationsOf(ucan!))).toMatchObject({
+    aqi: 165,
+    dominant: 'no2',
+    capped: false,
+  });
+});
+test('concentrationsOf drops pm25 = 1500 as implausible and validity reports suspect', () => {
+  expect(concentrationsOf(at({ pm25: 1500 })).pm25).toBeUndefined();
+  expect(validity(at({ pm25: 1500 }), now).suspect).toBe(true);
+});
+test('a negative value is missing but not suspect', () => {
+  expect(validity(at({ pm10: -1 }), now)).toEqual({ location: true, stale: false, suspect: false });
+});
+test('isValidForNearest rejects future, stale, location-less and reading-less stations', () => {
+  expect(isValidForNearest(crri!, now)).toBe(true);
+  expect(isValidForNearest(at({ last_seen: '2027-01-01T00:00:00+05:30' }), now)).toBe(false);
+  expect(isValidForNearest(at({ last_seen: '2026-10-23T16:00:00+05:30' }), now)).toBe(false);
+  expect(isValidForNearest(at({ lat: null }), now)).toBe(false);
+  expect(
+    isValidForNearest(at({ pm25: null, pm10: null, no2: null, co: null, o3: null }), now),
+  ).toBe(false);
 });
