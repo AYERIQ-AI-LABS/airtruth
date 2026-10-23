@@ -358,5 +358,24 @@ test('cityAverage is capped only when the mean is 500 and a station was capped',
 - **X2 — `meta/providers.json` lists only cpcb, airnet, aurassure (Task 21, attribution).** Google AirView+ and OAQ Bengaluru have no attribution string in the live endpoint, so the bundled fallback must carry them and must merge with, not be replaced by, the live list.
 - **X3 — Sensors report PM2.5 only (Task 14 copy).** All 782 AirView stations lack the three pollutants CPCB requires, so `complete` is false for them and for any city average that includes one. "Partial" labelling will be common in metros; the copy should be calm.
 - **X4 — OAQ Bengaluru is mostly unusable today.** 25/30 stations have no coordinates and 26/30 are stale; expect it to contribute little. Worth mentioning in the OAQ email (#50).
-- **X6 — Same-name cities (Task 15 search, city places).** Found in the final review and confirmed on live data: "Aurangabad" stations span 1,086 km (Maharashtra and Bihar); "Kolaghat" spans 169 km and "Nayagarh" 196 km. Neither the feeds nor `hierarchy.json` carry a state, so `cityCentroid`/`cityAverage` by name alone average them together. Suggested fix in Task 15: group same-name stations into spatial clusters (stations within ~50 km), list each cluster as its own search result, and store a city place with an anchor so the average only uses stations near it.
+- **X6 — Same-name cities (Task 15 search, city places).** Found in the final review and confirmed on live data: "Aurangabad" stations span 1,086 km (Maharashtra and Bihar); "Kolaghat" spans 169 km and "Nayagarh" 196 km. Neither the feeds nor `hierarchy.json` carry a state, so `cityCentroid`/`cityAverage` by name alone average them together. Suggested fix in Task 15: group same-name stations into spatial clusters (stations within ~50 km), list each cluster as its own search result, and store a city place with an anchor so the average only uses stations near it. **Done in the PR #53 review** (below): `cityGroups` does the clustering and `findCity` the anchoring; Task 15 still lists each group as its own row.
 - **X5 — "Delhi" vs "New Delhi" (Task 15 search).** Both are city strings in the data (CPCB uses both; AirView uses "New Delhi"). Search should surface both; whether to merge them is a product call.
+
+---
+
+## PR #53 review fixes (23 October)
+
+All ten review findings fixed on the branch; checked against all five live feeds (1,504 stations, 0 rejected, 390 city groups built in about 15 ms, only Aurangabad, Kolaghat and Nayagarh split, every group has an average) and by mutation: undoing each fix fails at least one test.
+
+1. The `nearestStation` guard against a NaN radius also rejected `Infinity`; now only `NaN` is refused and `Infinity` means any distance.
+2. `haversineKm` clamps `sqrt(h)` to 1. Near-antipodal pairs can round to `h = 1 + 4.4e-16`, where `asin` is NaN and `nearestStation` would accept the station.
+3. A city could have a centroid but no average (centroid counted stations with no reading). Both now come from the same `CityGroup`, whose stations are all `isReporting`.
+4. An unreadable `last_seen` made a station silently stale and left `rejected` at 0. `StationSchema` now requires `parseTimestamp` to succeed, which reads all ISO 8601 offset forms by hand, so a format change shows up in `feed_rejected_stations`.
+5. X6: `cityGroups` splits same-name stations more than `CITY_SPLIT_KM` (50) apart; `findCity` resolves a saved city place by name and saved centroid.
+6. `cityAverage.aqi.capped` now needs every station capped (500 capped + 499 rounded to a "500+" mean before); new `maxCapped` marks a capped worst station.
+7. The real-record parse test now covers airnet (two live records added to the fixture, captured 21:16 IST).
+8. City lookups were O(cities × stations); `cityGroups` is one pass, built once per refresh.
+9. `nearestStation` takes `{ maxKm, accept }`, so Task 13's `no_reading` lookup and `useStaleAlternative` reuse it instead of their own scans.
+10. `validity()` returns `concentrations`, so a map marker screens once; `isReporting` drops the repeated `hasLocation` check inside `nearestStation`.
+
+Breaking for later tasks (master plan synced, marked ‡): `cityCentroid` removed; `cityAverage(group)`; `nearestStation`'s fourth argument is an options object.
