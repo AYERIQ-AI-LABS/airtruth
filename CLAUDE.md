@@ -104,4 +104,11 @@ When implementation changes an interface or a behaviour the plan or spec describ
 
 ## Commits
 
-Every commit written with Claude ends with a `Co-Authored-By:` trailer naming the model that wrote it in that session. Never copy the trailer from an earlier commit. Work on a branch off `main` and open a PR; CI and CodeQL are required checks.
+Every commit written with Claude ends with a `Co-Authored-By:` trailer naming the model that wrote it in that session. Never copy the trailer from an earlier commit. Every change goes through a PR; CI and CodeQL are required checks. The pre-commit hook runs Prettier on staged files, so it may rewrite what you staged.
+
+## Branches and worktrees
+
+- The main checkout stays on `main`. Never switch it to another branch unless the owner asks.
+- New branch: `git worktree add --no-track -b <branch> .claude/worktrees/<name> origin/main`, then enter it. `--no-track` stops the branch tracking `main`; set its upstream on the first `git push -u origin <branch>`.
+- Existing branch: `git worktree add .claude/worktrees/<name> <branch>`.
+- A new worktree has no `node_modules`. Run `pnpm install --frozen-lockfile` before testing.
