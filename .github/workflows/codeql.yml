@@ -32,9 +32,32 @@ jobs:
           languages: ${{ matrix.language }}
           queries: security-and-quality
 
+      # The repository is private without GitHub Advanced Security, so GitHub
+      # rejects result uploads ("Advanced Security must be enabled"). Until the
+      # repository goes public with v1, the SARIF is written to disk and gated
+      # by scripts/codeql-gate.mjs instead (docs/governance/accepted-risks.md,
+      # S4). To restore the dashboard later: remove `upload`, `output` and the
+      # two steps after this one.
       - uses: github/codeql-action/analyze@v4
         with:
           category: '/language:${{ matrix.language }}'
+          upload: never
+          output: sarif-results
+
+      - name: Gate script self-test
+        run: node --test scripts/codeql-gate.test.mjs
+
+      - name: Fail on security or error-level findings
+        run: node scripts/codeql-gate.mjs sarif-results
+
+      - name: Keep SARIF for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: sarif-results/*.sarif
+          retention-days: 30
+          if-no-files-found: warn
 
   # Single check named "codeql" for branch protection to require; it fails
   # unless every matrix analysis succeeded.
