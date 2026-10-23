@@ -51,6 +51,8 @@ test('nearestStation picks the closest valid station and reports distance', () =
   const n = nearestStation([burari!, northCampus!, rkPuram!, crri!], atCrri, now);
   expect(n?.station.id).toBe('103');
   expect(n?.distanceKm).toBeCloseTo(0, 6);
+  // `station` is `Located`, so its coordinates need no null check.
+  expect(n?.station.lat.toFixed(2)).toBe('28.55');
 });
 test('nearestStation ignores stale and location-less stations even if closer', () => {
   expect(nearestStation([stale(crri!), rkPuram!], atCrri, now)).toMatchObject({
@@ -134,6 +136,16 @@ test('cityGroups splits same-name stations over 50 km apart and keeps a chain to
   const gap = cityGroups([crri!, north(crri!, 'c51', 51)], now);
   expect(gap).toHaveLength(2);
 });
+test('cityGroups with an accept-all filter places a city whose monitors are all stale', () => {
+  const allStale = cpcb.map(stale);
+  expect(cityGroups(allStale, now)).toEqual([]);
+  const placed = cityGroups(allStale, now, () => true);
+  expect(placed.map((g) => [g.city, g.stations.length])).toEqual([
+    ['Delhi', 3],
+    ['Leh', 1],
+  ]);
+  expect(placed[0]!.centroid.lat).toBeCloseTo(28.6555916, 6);
+});
 
 test('findCity picks the same-name group nearest the saved centroid, within 50 km', () => {
   const far = north(crri!, 'far', 1000);
@@ -144,6 +156,12 @@ test('findCity picks the same-name group nearest the saved centroid, within 50 k
   expect(findCity(groups, 'Delhi', { lat: home.lat + 60 / 111.195, lon: home.lon })).toBeNull();
   expect(findCity(groups, 'Atlantis', home)).toBeNull();
   expect(findCity(groups, 'Delhi', { lat: NaN, lon: home.lon })).toBeNull();
+});
+test('findCity takes the closer of two same-name groups that are both within 50 km', () => {
+  // 70 km apart, so two groups; the farther one comes first in the feed.
+  const groups = cityGroups([north(crri!, 's40', -40), north(crri!, 'n30', 30)], now);
+  expect(groups).toHaveLength(2);
+  expect(findCity(groups, 'Delhi', atCrri)?.stations[0]!.id).toBe('n30');
 });
 
 const averageOf = (stations: Station[]) => cityAverage(cityGroups(stations, now)[0]!);
@@ -186,6 +204,13 @@ test('cityAverage is capped only when every station is; maxCapped marks a capped
     max: 500,
     maxCapped: true,
   });
+});
+test('cityAverage names dominant from the earlier station when the worst AQI ties', () => {
+  const a = { ...empty(crri!), id: 'a', pm25: 30 };
+  const b = { ...empty(burari!), id: 'b', pm10: 50 };
+  expect([computeAqi({ pm25: 30 })?.aqi, computeAqi({ pm10: 50 })?.aqi]).toEqual([50, 50]);
+  expect(averageOf([a, b])?.aqi.dominant).toBe('pm25');
+  expect(averageOf([b, a])?.aqi.dominant).toBe('pm10');
 });
 test('cityAverage is null for a hand-built group with no reading', () => {
   const s = empty(crri!) as Located;

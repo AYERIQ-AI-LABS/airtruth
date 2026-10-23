@@ -23,8 +23,11 @@ export function haversineKm(a: LatLon, b: LatLon): number {
   return 2 * EARTH_MEAN_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Which located stations a query may use; the default everywhere is `isReporting`. */
+export type StationFilter = (s: Located, now: Date) => boolean;
+
 export interface Nearest {
-  station: Station;
+  station: Located;
   distanceKm: number;
 }
 
@@ -32,7 +35,7 @@ export interface NearestOptions {
   /** Default `NEAREST_MAX_KM`; `Infinity` finds the closest at any distance. */
   maxKm?: number;
   /** Which located stations may be chosen; default `isReporting` (fresh, with a usable reading). */
-  accept?: (s: Located, now: Date) => boolean;
+  accept?: StationFilter;
 }
 
 /**
@@ -73,7 +76,7 @@ export interface CityGroup {
   city: string;
   /** Mean position of `stations` (spec §7.3). */
   centroid: LatLon;
-  /** Located and reporting (`isReporting`); never empty. */
+  /** Located and taken by the `accept` that built the group (default `isReporting`); never empty. */
   stations: Located[];
 }
 
@@ -113,15 +116,21 @@ function toGroup(city: string, stations: Located[]): CityGroup {
 }
 
 /**
- * The located, reporting stations grouped by city name (trimmed, case-blind),
- * each name split where its stations are more than CITY_SPLIT_KM from the rest.
- * Build it once per feed refresh: search, nearest city and city places all read
- * the same groups, so a city has a centroid exactly when it has an average.
+ * The located stations that `accept` takes, grouped by city name (trimmed,
+ * case-blind), each name split where its stations are more than CITY_SPLIT_KM
+ * from the rest. Build it once per feed refresh: with the default `accept`,
+ * search, nearest city and city places all read the same groups, so a city has
+ * a centroid exactly when it has an average. Search also builds a second set
+ * with `() => true` to place cities whose monitors are all stale (Task 15).
  */
-export function cityGroups(stations: readonly Station[], now: Date): CityGroup[] {
+export function cityGroups(
+  stations: readonly Station[],
+  now: Date,
+  accept: StationFilter = isReporting,
+): CityGroup[] {
   const byName = new Map<string, Located[]>();
   for (const s of stations) {
-    if (!hasLocation(s) || !isReporting(s, now)) continue;
+    if (!hasLocation(s) || !accept(s, now)) continue;
     const key = cityKey(s.city);
     const members = byName.get(key);
     if (members) members.push(s);
@@ -165,8 +174,10 @@ export interface CityAverage {
  * Mean AQI of the group's stations. `dominant` comes from the worst station;
  * `complete` only when every station is; `capped` only when every station is,
  * since only then is the true mean surely beyond 500. A mean of stations has no
- * per-pollutant breakdown, so `subIndices` is empty. Null only for a group with
- * no reading, which `cityGroups` never builds.
+ * per-pollutant breakdown, so `subIndices` is empty. It does not check
+ * freshness, so average only groups built with the default `accept`; null when
+ * no station has a reading, which those groups never are.
+ * When two stations tie on the worst AQI, the earlier one names `dominant`.
  */
 export function cityAverage(group: CityGroup): CityAverage | null {
   const results = group.stations

@@ -40,4 +40,4 @@ export {
   NEAREST_MAX_KM,
   nearestStation,
 } from './geo';
-export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions } from './geo';
+export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions, StationFilter } from './geo';

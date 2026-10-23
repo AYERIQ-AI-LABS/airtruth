@@ -84,9 +84,15 @@ describe('parseTimestamp', () => {
       '2026-10-23t12:15:00z',
       '2026-10-23T12:15:00.000Z',
       '2026-10-23T07:15:00-05',
+      '2026-10-23T06:45:00-05:30',
     ]) {
       expect(parseTimestamp(text), text).toBe(t);
     }
+  });
+  test('accepts 29 February in a leap year', () => {
+    expect(parseTimestamp('2024-02-29T00:00:00+05:30')).toBe(
+      Date.parse('2024-02-29T00:00:00+05:30'),
+    );
   });
   test('keeps milliseconds and drops finer digits', () => {
     expect(parseTimestamp('2026-10-23T12:15:00.5Z')).toBe(t + 500);
@@ -97,6 +103,7 @@ describe('parseTimestamp', () => {
       '2026-10-23T17:45:00',
       '2026-10-23',
       '2026-02-30T17:45:00+05:30',
+      '2026-02-29T17:45:00+05:30',
       '2026-13-01T17:45:00+05:30',
       '2026-10-23T24:00:00+05:30',
       '2026-10-23T17:45:00+24:00',
