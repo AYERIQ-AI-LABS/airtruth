@@ -31,14 +31,14 @@ create by default. Create them under Issues → Labels: `triage`,
 | Enforcement status                                                 | Active                                                                                                                                          |
 | Target branches                                                    | Include default branch (`main`)                                                                                                                 |
 | Restrict deletions                                                 | On                                                                                                                                              |
-| Require linear history                                             | On                                                                                                                                              |
+| Require linear history                                             | Off (merge method is the maintainer's choice, see note)                                                                                         |
 | Require a pull request before merging                              | On                                                                                                                                              |
 | → Required approvals                                               | **0 while there is one maintainer** (see note). 1 once a second maintainer joins.                                                               |
 | → Dismiss stale pull request approvals when new commits are pushed | On                                                                                                                                              |
 | → Require review from Code Owners                                  | **Off while there is one maintainer** (see note). On once a second maintainer joins.                                                            |
 | → Require approval of the most recent reviewable push              | **Off while there is one maintainer** (it demands approval by someone other than the pusher). On once a second maintainer joins.                |
 | → Require conversation resolution before merging                   | On                                                                                                                                              |
-| → Allowed merge methods                                            | Squash only (keeps Conventional Commit titles as the history)                                                                                   |
+| → Allowed merge methods                                            | Merge, squash and rebase all allowed (see note on merge method)                                                                                 |
 | Require status checks to pass                                      | On                                                                                                                                              |
 | → Require branches to be up to date before merging                 | On                                                                                                                                              |
 | → Required checks                                                  | `ci` and `codeql` (job names; `codeql` is the aggregate job that fails unless every CodeQL analysis succeeded; add `ios-prebuild` from Task 22) |
@@ -56,6 +56,16 @@ approvals to 1 and turn on code-owner review and most-recent-push approval;
 this is a checklist item in Task 24 and is recorded in
 [accepted-risks.md](accepted-risks.md).
 
+**Note on merge method (owner decision, 23 October 2026).** There is no hard
+rule on how a PR lands: merge commit, squash or rebase are all allowed, and
+the maintainer picks per PR. Commit conventions are still enforced where
+they already are: the commit-msg hook checks every commit a contributor
+makes, and CI checks the PR title, so `main` reads cleanly whichever method
+is used. A rough guide, not a rule: squash a PR whose branch is
+work-in-progress noise; merge a PR whose individual commits are meaningful
+and you want to keep them; rebase when the branch is already clean and you
+want a straight line.
+
 Repository admins are **not** exempted from the ruleset. An emergency hotfix
 still goes through a PR with green checks; do not toggle protection off.
 
@@ -64,9 +74,9 @@ still goes through a PR with green checks; do not toggle protection off.
 | Setting                            | Value                                                          |
 | ---------------------------------- | -------------------------------------------------------------- |
 | Default branch                     | `main`                                                         |
-| Allow merge commits                | Off                                                            |
+| Allow merge commits                | On                                                             |
 | Allow squash merging               | On, default commit message: pull request title and description |
-| Allow rebase merging               | Off                                                            |
+| Allow rebase merging               | On                                                             |
 | Automatically delete head branches | On                                                             |
 | Allow auto-merge                   | On                                                             |
 | Issues                             | On, with the templates in `.github/ISSUE_TEMPLATE/`            |
@@ -118,5 +128,5 @@ published URL used in the store listing.
 - [ ] Actions policy includes `pnpm/action-setup@*`
 - [ ] Private vulnerability reporting enabled
 - [ ] Secret scanning and push protection enabled
-- [ ] Squash-only merging and head-branch deletion enabled
+- [ ] All three merge methods allowed; head-branch deletion enabled
 - [ ] When a second maintainer joins: approvals 1, code-owner review on, most-recent-push approval on, medical reviewer added to `@ayeriq/advice-reviewers`
