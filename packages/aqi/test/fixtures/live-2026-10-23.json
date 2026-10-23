@@ -1,0 +1,180 @@
+{
+  "_source": "OAQ live feeds, 2026-10-23 18:47 IST, CC BY-NC-SA 4.0",
+  "cpcb": {
+    "provider": "cpcb",
+    "generated_at": "2026-10-23T18:31:12+05:30",
+    "stations": [
+      {
+        "id": "103",
+        "name": "CRRI Mathura Road, Delhi - IITM",
+        "city": "Delhi",
+        "lat": 28.5512005,
+        "lon": 77.2735737,
+        "provider": "cpcb",
+        "type": "Reference Station",
+        "last_seen": "2026-10-23T17:45:00+05:30",
+        "pm25": 88.29,
+        "pm10": 242.83,
+        "no2": 79.09,
+        "so2": null,
+        "co": 1.94,
+        "o3": 10.28,
+        "temp": null,
+        "humid": null,
+        "ws": null,
+        "wd": null,
+        "rf": null,
+        "sr": null,
+        "nh3": null,
+        "nox": null
+      },
+      {
+        "id": "104",
+        "name": "Burari Crossing, Delhi - IITM",
+        "city": "Delhi",
+        "lat": 28.7256504,
+        "lon": 77.2011573,
+        "provider": "cpcb",
+        "type": "Reference Station",
+        "last_seen": "2026-10-23T17:45:00+05:30",
+        "pm25": 91.05,
+        "pm10": 209.88,
+        "no2": 22.84,
+        "so2": null,
+        "co": 0.65,
+        "o3": 42.04,
+        "temp": null,
+        "humid": null,
+        "ws": null,
+        "wd": null,
+        "rf": null,
+        "sr": null,
+        "nh3": null,
+        "nox": null
+      },
+      {
+        "id": "105",
+        "name": "North Campus, DU, Delhi - IITM",
+        "city": "Delhi",
+        "lat": 28.689924,
+        "lon": 77.214261,
+        "provider": "cpcb",
+        "type": "Reference Station",
+        "last_seen": "2026-10-23T17:45:00+05:30",
+        "pm25": 80.7,
+        "pm10": 218.3,
+        "no2": 70.65,
+        "so2": null,
+        "co": 1.06,
+        "o3": 55.22,
+        "temp": null,
+        "humid": null,
+        "ws": null,
+        "wd": null,
+        "rf": null,
+        "sr": null,
+        "nh3": null,
+        "nox": null
+      },
+      {
+        "id": "100397",
+        "name": "Skara Yokma, Leh - LPCC",
+        "city": "Leh ",
+        "lat": 34.147096,
+        "lon": 77.55709,
+        "provider": "cpcb",
+        "type": "Reference Station",
+        "last_seen": "2026-10-23T17:45:00+05:30",
+        "pm25": 24.6,
+        "pm10": 107.3,
+        "no2": null,
+        "so2": 11.89,
+        "co": 0.01,
+        "o3": 45.66,
+        "temp": 10.27,
+        "humid": 22.02,
+        "ws": 2.01,
+        "wd": 210.43,
+        "rf": null,
+        "sr": 0,
+        "nh3": null,
+        "nox": null
+      }
+    ]
+  },
+  "airview": {
+    "provider": "airview",
+    "generated_at": "2026-10-23T18:45:30+05:30",
+    "stations": [
+      {
+        "id": "11978",
+        "name": "Rama Krishna Puram Sector 3",
+        "city": "New Delhi",
+        "lat": 28.554978976026177,
+        "lon": 77.18292390927672,
+        "provider": "airview",
+        "type": "Sensor",
+        "last_seen": "2026-10-23T18:00:00+05:30",
+        "pm25": 44.41,
+        "temp": 28.16,
+        "humid": 60.87
+      }
+    ]
+  },
+  "oaq": {
+    "provider": "oaq",
+    "generated_at": "2026-10-23T18:45:34+05:30",
+    "stations": [
+      {
+        "id": "45428",
+        "name": "RZOAJ6AH_LOT2",
+        "city": "Regional",
+        "lat": null,
+        "lon": null,
+        "provider": "oaq",
+        "type": "Sensor",
+        "last_seen": "2026-10-14T08:15:00+05:30",
+        "pm25": 64.368,
+        "pm10": 135.176,
+        "temp": 25.204,
+        "humid": 62.95
+      },
+      {
+        "id": "44130",
+        "name": "DS Max - Sangam KRPuram - 2",
+        "city": "Regional",
+        "lat": 0,
+        "lon": 0,
+        "provider": "oaq",
+        "type": "Sensor",
+        "last_seen": "2026-10-23T18:15:00+05:30",
+        "pm25": 25.575,
+        "pm10": 53.706,
+        "temp": 25.652,
+        "humid": 67.215
+      }
+    ]
+  },
+  "aurassure": {
+    "provider": "aurassure",
+    "generated_at": "2026-10-23T18:45:26+05:30",
+    "stations": [
+      {
+        "id": "13505",
+        "name": "Singanallur - CCMC",
+        "city": "Singanallur",
+        "lat": 11.000922443345189,
+        "lon": 77.03323451802135,
+        "provider": "aurassure",
+        "type": "Sensor",
+        "last_seen": "2026-10-16T06:30:00+05:30",
+        "pm25": 9.061,
+        "pm10": 19.025,
+        "no2": 144.7807,
+        "so2": 6277.9654,
+        "temp": 23.137,
+        "humid": 100
+      }
+    ]
+  }
+}
