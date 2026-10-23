@@ -15,7 +15,7 @@ pnpm --filter @airtruth/aqi exec vitest run -t "PM2.5 900 caps"    # by test nam
 pnpm format       # Prettier owns formatting; CI fails on format:check
 ```
 
-Run `pnpm check` before calling any change done. Passing `pnpm test` alone is not enough, because CI also runs lint:smoke, format:check and the audit.
+Run `pnpm check` before calling any change done. Passing `pnpm test` alone is not enough, because CI also runs lint:smoke, format:check and the audit. CI also runs commitlint on the PR title, which `pnpm check` does not, so write the title as a Conventional Commit too.
 
 ## Layout
 
@@ -35,21 +35,21 @@ A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) 
 
 - **Keep the app non-commercial: no ads, purchases or analytics SDKs.** The OAQ data licence is CC BY-NC-SA 4.0.
 - **Never let `OAQ_API_KEY` reach the app or the repo.** It lives only as a Worker secret, and the app gets short-lived signatures from the worker.
-- **Do not bump the ESLint (9.x) or TypeScript (5.x) majors.** The React Native ESLint plugins break on ESLint 10 (see `docs/governance/accepted-risks.md`).
-- **Never push to `main`.** Every change goes through a PR, because CI and CodeQL are required checks on `main`.
+- **Do not bump the ESLint (9.x) or TypeScript (5.x) majors.** The React Native ESLint plugins crash on ESLint 10, and typescript-eslint rejects TypeScript 7. Each pin has its own reason, so lift them separately (accepted-risks Q1).
+- **Never push to `main`; every change goes through a PR.** GitHub does not enforce this, because a private repo on this plan cannot have branch protection (#51). A PR is the only place CI and CodeQL run before the merge.
 
 ## Workflow
 
 - **Keep the main checkout on `main`.** Do all branch work in a worktree under `.claude/worktrees/`. Other sessions use the main checkout, and switching its branch breaks them.
-  - New branch: `git worktree add --no-track -b <branch> .claude/worktrees/<name> origin/main`, then `git push -u origin <branch>` on the first push. `--no-track` stops the branch from tracking `main`.
+  - New branch: run `git fetch origin`, then `git worktree add --no-track -b <branch> .claude/worktrees/<name> origin/main`, then `git push -u origin <branch>` on the first push. Without the fetch, the branch starts from a stale `origin/main`. `--no-track` stops the branch from tracking `main`.
   - Existing branch: `git worktree add .claude/worktrees/<name> <branch>`.
 - **Write commits and PR titles as Conventional Commits.** The types and scopes are in `commitlint.config.js`, and CI also checks the PR title.
 - **End every commit with a `Co-Authored-By:` trailer naming the model in this session.** Never copy the trailer from an earlier commit, because it would credit the wrong model.
-- **Treat GitHub issues #3 to #51 on `AYERIQ-AI-LABS/airtruth` as the tracker**, mapped to plan Tasks 1 to 24 in `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`. Its Global Constraints and Review Focus are binding.
+- **Use the GitHub issues on `AYERIQ-AI-LABS/airtruth` as the tracker.** Read each issue's title for its plan task, its milestone (1.0, 1.1 or Later) and its label (P0, P1 or P2). Issues do not map one-to-one to tasks: some are gap items or owner actions. The plan is `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, and its Global Constraints and Review Focus are binding.
 
 ## Gotchas
 
 - A new worktree has no `node_modules`. Run `pnpm install --frozen-lockfile` before testing.
-- The pre-commit hook runs ESLint and Prettier on staged files and may rewrite them. Check `git diff` after committing.
+- The pre-commit hook runs ESLint and Prettier on staged files and folds its rewrites into the commit. Check them with `git show HEAD`, not `git diff`, which shows nothing afterwards.
 - After you edit `eslint.config.js`, run `pnpm lint:smoke`. It proves the config on app-, worker- and package-shaped files that do not exist in the repo yet.
 - pnpm skips a workspace directory that has no `package.json`, so a README-only `app/` or `worker/` is still a placeholder.
