@@ -1,8 +1,15 @@
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { BANDS, BREAKPOINTS, bandFor, capFor, computeAqi, subIndex, type Pollutant } from '../src';
-
-const POLLUTANTS = Object.keys(BREAKPOINTS) as Pollutant[];
+import {
+  BANDS,
+  BREAKPOINTS,
+  bandFor,
+  capFor,
+  computeAqi,
+  POLLUTANTS,
+  subIndex,
+  type Pollutant,
+} from '../src';
 
 // Each pollutant's range runs a bit beyond its top cap so the 500 cap path is exercised.
 function concentration(p: Pollutant): fc.Arbitrary<number> {
@@ -55,6 +62,8 @@ test('computeAqi.aqi equals max of its subIndices', () => {
       const subs = Object.values(result.subIndices);
       expect(result.aqi).toBe(Math.max(...subs));
       expect(result.subIndices[result.dominant]).toBe(result.aqi);
+      const hasPm = defined.includes('pm25') || defined.includes('pm10');
+      expect(result.complete).toBe(defined.length >= 3 && hasPm);
     }),
   );
 });

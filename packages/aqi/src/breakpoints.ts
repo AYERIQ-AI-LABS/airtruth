@@ -1,4 +1,7 @@
-export type Pollutant = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3';
+/** Every pollutant the AQI uses, in tie-break order. `Pollutant` is derived from it. */
+export const POLLUTANTS = ['pm25', 'pm10', 'no2', 'so2', 'co', 'o3', 'nh3'] as const;
+
+export type Pollutant = (typeof POLLUTANTS)[number];
 
 export type Band = 'good' | 'satisfactory' | 'moderate' | 'poor' | 'very_poor' | 'severe';
 
@@ -27,18 +30,22 @@ export interface Breakpoint {
 // Rows map to index ranges 0-50, 51-100, 101-200, 201-300, 301-400, 401-500.
 // CPCB publishes no upper bound for the top (401-500) row. The row-6 cHi values
 // here are this app's chosen caps; anything above them is reported as 500.
-function rows(ranges: readonly (readonly [number, number])[]): Breakpoint[] {
+function rows(ranges: readonly (readonly [number, number])[]): readonly Readonly<Breakpoint>[] {
   if (ranges.length !== BANDS.length) {
     throw new Error(`Expected ${BANDS.length} breakpoint rows, got ${ranges.length}`);
   }
-  return ranges.map(([cLo, cHi], k) => {
-    const band = BANDS[k];
-    if (!band) throw new Error(`Breakpoint row ${k} has no matching band`);
-    return { cLo, cHi, iLo: band.min, iHi: band.max };
-  });
+  return Object.freeze(
+    ranges.map(([cLo, cHi], k) => {
+      const band = BANDS[k];
+      if (!band) throw new Error(`Breakpoint row ${k} has no matching band`);
+      return Object.freeze({ cLo, cHi, iLo: band.min, iHi: band.max });
+    }),
+  );
 }
 
-export const BREAKPOINTS: Record<Pollutant, Breakpoint[]> = {
+export type BreakpointTable = Readonly<Record<Pollutant, readonly Readonly<Breakpoint>[]>>;
+
+export const BREAKPOINTS: BreakpointTable = Object.freeze({
   pm25: rows([
     [0, 30],
     [31, 60],
@@ -95,9 +102,30 @@ export const BREAKPOINTS: Record<Pollutant, Breakpoint[]> = {
     [1201, 1800],
     [1801, 2400],
   ]),
-};
+});
 
-/** The top row's cHi: the concentration at and above which the sub-index is 500. */
+/**
+ * Decimal places the table is written in: whole numbers, except CO in tenths.
+ * A reading is rounded to this to pick its row, so every reading lands inside a
+ * row (rows are exactly one step apart, e.g. PM2.5 30 then 31).
+ */
+export const PRECISION: Readonly<Record<Pollutant, number>> = Object.freeze({
+  pm25: 0,
+  pm10: 0,
+  no2: 0,
+  so2: 0,
+  co: 1,
+  o3: 0,
+  nh3: 0,
+});
+
+/** The top row's cHi per pollutant: the concentration at and above which the sub-index is 500. */
+export const CAPS: Readonly<Record<Pollutant, number>> = Object.freeze(
+  Object.fromEntries(
+    POLLUTANTS.map((p) => [p, BREAKPOINTS[p].reduce((max, r) => Math.max(max, r.cHi), 0)]),
+  ) as Record<Pollutant, number>,
+);
+
 export function capFor(pollutant: Pollutant): number {
-  return BREAKPOINTS[pollutant].reduce((max, r) => Math.max(max, r.cHi), 0);
+  return CAPS[pollutant];
 }
