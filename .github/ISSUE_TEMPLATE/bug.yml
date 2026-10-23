@@ -1,0 +1,89 @@
+name: Bug report
+description: Something in the app or worker does not work as described.
+title: "[bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not include your location or any
+        personal data; a city name is enough. Security problems go to
+        SECURITY.md, not here.
+  - type: input
+    id: version
+    attributes:
+      label: AirTruth version
+      description: Settings → About shows it (for example 1.0.2 (14)).
+      placeholder: "1.0.0 (1)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: "Pixel 7a, Samsung Galaxy M34, iPhone 13"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Android or iOS version
+      placeholder: "Android 15, One UI 7"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Now screen
+        - Places
+        - Search
+        - Map (Google Maps)
+        - Map (MapLibre)
+        - Trend
+        - Alerts / notifications
+        - First run / onboarding
+        - Settings
+        - Share image
+        - Worker / API
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Screenshots help. Blur anything personal.
+    validations:
+      required: true
+  - type: input
+    id: city
+    attributes:
+      label: City (optional)
+      description: Helps when the bug depends on which monitors are nearby.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This report contains no personal data (no precise location, no token, no email).
+          required: true

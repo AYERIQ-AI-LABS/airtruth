@@ -1,0 +1,313 @@
+# AirTruth: design document
+
+Date: 2026-10-22
+Status: draft for approval
+Owner: AYERIQ AI LABS (Ayeriq)
+Target: Android on Google Play by 15 November 2026. iOS follows when the Apple Developer account exists.
+
+## 1. Intent
+
+AirTruth is a free, open-source mobile app for Android and iOS that tells people in India how bad the air is where they are right now, what that level does to their health, and what to do about it. It exists for the winter smog season, when someone opens their phone on a December morning and needs to decide in five seconds whether to wear a mask, cancel the walk, or keep the children in.
+
+The data comes from OAQ, India's Open Air Quality Platform (<https://oaq.notf.in>), built by Rainmatter Foundation and Aurassure. OAQ aggregates five monitoring networks into one API: CPCB regulatory stations across India, Google AirView+ community sensors in metros, OAQ Bengaluru, CSTEP Airnet, and Aurassure's University Clean Air Network. AirTruth is a client for that data, not a data source of its own.
+
+The app is published under the banner of AYERIQ AI LABS. It will always be open source.
+
+## 2. Goals
+
+- A person with location on gets a readable, honest answer within two seconds of opening the app: Indian AQI, band name, what it does to them, and what to do.
+- Health advice is specific to the band and to the person's group: general, children, asthma/COPD, elderly, heart conditions, pregnant.
+- Saved places (home, school, office, family in another city) each get their own alerts.
+- One morning digest notification covering all saved places, plus a push when any place crosses into Very Poor or Severe.
+- Last 24 hours and longer history, with the least-bad window of the day called out.
+- A map of every monitor with its current colour.
+- Works in light and dark theme. English in version 1; Hindi in version 2 (owner's decision, 22 October), with the string infrastructure in place from the start.
+- Attribution to OAQ and all five networks is visible, correct, and never hidden.
+- The codebase is clean enough that a stranger can build it from the README in under an hour and send a pull request.
+
+## 3. Non-goals
+
+- No forecasting. The API does not provide one and the app must not fake one.
+- No indoor air quality, no hardware pairing.
+- No user accounts, no social features beyond sharing an image.
+- No chatbot.
+- No analytics or advertising SDKs.
+
+## 4. Anti-goals
+
+Things that would make this a failure even if it technically works:
+
+- Showing a confident number from a monitor that is 40 km away or three days stale, without saying so.
+- Health advice that reads as medical diagnosis, or that was invented rather than sourced.
+- Any monetisation. The data licence forbids commercial use, and the app's trust depends on having nothing to sell.
+- Attribution buried or dropped by a fork.
+- Draining the battery or the OAQ API with aggressive polling.
+
+## 5. Constraints
+
+- **Data licence.** OAQ data is CC BY-NC-SA 4.0. The app must be non-commercial, must attribute OAQ, Rainmatter Foundation, Aurassure, and each of the five networks by their official attribution strings from the providers endpoint, and must state that derived data carries the same licence.
+- **Code licence.** MIT. The README states both licences and that the MIT code licence does not extend to the data.
+- **API access.** The handshake endpoint accepts an API key. It also works without one today. For a public app the key will be requested from OAQ. The key must not ship inside the app binary or the public repo (see section 11).
+- **Store policies.** Health-adjacent content needs a disclaimer. Location and notification permissions need plain-language justification. Both stores require a privacy policy URL.
+- **Coverage.** Hyperlocal sensors exist mainly in Bengaluru, Bhubaneswar, Rourkela, Delhi NCR, and a handful of other cities. Elsewhere, CPCB reference stations are the only source, and many cities have none within 25 km. The app must handle "no monitor nearby" as a normal state, not an error.
+
+## 5a. Release plan
+
+The owner wants the first release on Google Play by 15 November 2026, before Delhi's smog peak. That is about three and a half weeks from this document, so version 1 is split into two releases. Everything listed is still version 1 scope; the split is only about what ships on the 15th.
+
+**1.0, Android, 15 November:**
+
+- Now with all its states (loading, stale, offline, no monitor nearby, location denied)
+- Places, Search, first run, Settings
+- Map with clustering and the detail sheet
+- Trend, 24-hour view only, with the best-window card
+- Alerts: the worker, morning digest, threshold pushes
+- About with full attribution, the AQI explainer, share image
+- Light and dark theme, English
+- The GitHub repository public with README, licences, CONTRIBUTING, privacy policy
+
+**1.1, Android, within four weeks of 1.0:**
+
+- Home screen widget
+- Trend 7-day and month views
+- US EPA scale toggle
+
+**iOS, when the Apple Developer account exists:** the same code, released via TestFlight first. Nothing in 1.0 is Android-only in code; only the store release is.
+
+**2.0:** Hindi (UI strings and reviewed health advice), then regional languages.
+
+Google Play note: the owner's Play account is personal and was created before November 2023, so the mandatory 14-day closed test for new personal accounts does not apply. The plan still puts an installable build on the internal test track in week one and updates it continuously, so review and device testing happen throughout rather than at the end.
+
+## 6. The people and the moments
+
+- **The winter morning.** Delhi NCR resident, 7:30 am, December. Wants: how bad, mask or not, send the kid to school sports or not. Opens the app or reads the morning notification without opening it.
+- **The parent.** Has home and the child's school saved. Wants a push when the school crosses into Very Poor.
+- **The patient or carer.** Asthma, COPD, heart condition, or caring for an elderly parent. Wants advice tuned to that, set once as a default, not toggled each visit.
+- **The family group forwarder.** Wants to share today's reading as an image to a WhatsApp group.
+- **The sceptic.** Has seen three apps show three numbers. Wants to know which monitor, how far, how old, and what scale.
+- **The Bengaluru or Bhubaneswar resident.** Has a community sensor within a kilometre. Gets genuinely hyperlocal data and should see that it is a sensor, not a reference station.
+
+## 7. Screens
+
+Five tabs: Now, Places, Map, Trend, About. Plus first-run, search, settings, and the AQI explainer as pushed screens. The approved mockups are in `.superpowers/brainstorm/<session>/content/` of the ayeriq-web repo. The authoritative file is `all-screens-both-themes.html` (every screen and state, dark and light, approved 22 October); `now-screen.html` and `other-screens.html` are the earlier drafts. They are references, not pixel specs. The plan's first task copies the approved file into this repo under `docs/mockups/`.
+
+### 7.1 Now
+
+Layout approved as "advice first":
+
+- Header: place name (saved place name or "Current location"), monitor name, distance to monitor, monitor type (reference station or community sensor), reading age.
+- Compact AQI block: the number, band name, dominant pollutant, CPCB colour as background, the six-band colour bar with a marker. Tapping the bar or the band name opens the AQI explainer.
+- Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines. Below it, one line: "General guidance, not medical advice. Source: [name]."
+- Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow versus three hours ago.
+- Pull to refresh. An "updated at" line in the header.
+- Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.
+
+States:
+
+- **Loading.** Skeleton of the layout, not a spinner, while the handshake and station list load.
+- **Stale.** Reading older than 60 minutes: an amber banner "Last reading 2 h ago. The monitor may be down." The number stays visible.
+- **Offline.** No network: the last cached reading, greyed, with "Last seen at 7:14 am. You are offline." Pull to refresh retries.
+- **No monitor nearby.** Nothing valid within 25 km: a full-screen state with "No monitor within 25 km of you", the nearest city with coverage and its distance, and buttons to open that city or search.
+- **Location denied.** The place picker opens instead; the header offers "Use my location" which re-asks.
+
+### 7.2 Places
+
+- List of saved places. Each row: colour square with the AQI, place name, band, distance to monitor, reading age. The current location is pinned at the top when permission is on.
+- Tap a row to open it in Now. Swipe to delete. Long-press to reorder.
+- "Add a place" opens Search.
+- Each place has an alerts toggle in its row's detail (see Settings).
+
+### 7.3 Search
+
+- Text field searching city names and station names from the hierarchy endpoints across all providers, matched case-insensitively with simple prefix and contains matching.
+- Results grouped by city, then stations within it. Selecting a city saves the city centroid as the place (computed as the mean of its valid stations); selecting a station saves that station.
+- A "Use my current location" row at the top.
+- Also used as the fallback on first run when location is denied.
+
+### 7.4 Map
+
+- Full-screen map with one marker per valid station across all providers, coloured by band. Circle markers for reference stations, square for sensors. Stale stations (over 2 hours) drawn at 40% opacity. Rendered by Google Maps or MapLibre (OpenStreetMap) per the Settings "Map engine" choice; see section 12.
+- Marker clustering below city zoom.
+- Legend overlay. "You are here" dot when permission is on.
+- Tapping a marker opens a bottom sheet: name, type, band and number, reading age, available pollutant values, and "Save as place".
+- Parameter switch (PM2.5 default, PM10, NO2, O3 where available) that recolours markers by that pollutant's sub-index.
+
+### 7.5 Trend
+
+- For the place currently selected in Now.
+- Segments: 24 h, 7 days, this month. 24 h uses the last24h endpoint. 7 days and month use the daily history files.
+- Line chart of AQI coloured by band, band thresholds as faint horizontal lines, touch to scrub.
+- "Best window today" card: the contiguous span of at least two hours with the lowest average, and a sentence about when it climbs.
+- Peak, low, average for the range.
+
+### 7.6 About
+
+- Data: the OAQ description, Rainmatter Foundation and Aurassure, the five networks with their official attribution strings fetched live from the providers endpoint (with a bundled fallback), the CC BY-NC-SA 4.0 badge linking to the licence.
+- A paragraph on sensor versus reference station accuracy.
+- AQI scale: the six CPCB bands with ranges and colours, and a note that the app computes AQI from concentrations.
+- Health advice sources.
+- Made by AYERIQ AI LABS, MIT licence, GitHub link, version, "Report a problem" (opens a GitHub issue template), privacy policy link.
+- "Host a monitor in your area" linking to OAQ's page.
+
+### 7.7 First run
+
+Three screens, skippable after the first:
+
+1. What AirTruth is, in two lines, with the OAQ attribution.
+2. Location: why it is needed, "Allow" and "Pick a city instead". A one-line tip: the number comes from the nearest monitor, not your exact street.
+3. Notifications: what the morning digest is, time picker defaulting to 7:30, "Turn on" and "Not now".
+
+Then a single question: "Who is this advice for?" with the group chips, defaulting to General.
+
+On finishing first run, the app saves one place automatically so the digest has something to report: the current location as "Home" if location was allowed (the user can rename or delete it), or the picked city otherwise. Without this, a user who turns on the digest but never saves a place would get nothing. Section 14 reflects that this saved place is what leaves the device if alerts are on.
+
+### 7.8 Settings
+
+Reached from About or a gear in Places:
+
+- Advice group default.
+- Morning digest: on/off, time.
+- Threshold alerts: on/off, threshold band (Poor, Very Poor, Severe; default Very Poor), per-place toggles.
+- Language: System, English, Hindi.
+- Theme: System, Light, Dark.
+- Map engine: Google, OpenStreetMap. Shown only when the build has a Google Maps key; otherwise OpenStreetMap is used silently.
+- AQI scale: Indian (CPCB), US EPA. Indian is the default and the band names and advice always follow the Indian scale; the US toggle only changes the number and colour shown, with a label "US AQI".
+- Units: fixed to µg/m³ and mg/m³ as the API provides; no toggle.
+- Clear cached data. Delete my alert registration (see section 11).
+
+### 7.9 AQI explainer
+
+A pushed sheet: the six bands as rows with range, colour, name, one-line health meaning. A short "What is PM2.5" paragraph and one line each for the other pollutants.
+
+### 7.10 Home screen widget
+
+- Android: a small widget showing the AQI, band and place name for the first saved place (or current location), refreshed on the OS schedule and whenever the app refreshes.
+- iOS: a small and medium WidgetKit widget with the same content.
+- Tapping opens Now for that place.
+- Data path (my call): the app writes the latest value for the widget place to shared storage (App Group on iOS, SharedPreferences on Android) every time it refreshes, so the widget always has something to show. For refreshes while the app is closed, both widgets call the worker's `GET /aqi/{provider}/{stationId}` endpoint (section 11), which returns the computed AQI, band and reading age. WidgetKit cannot run the TypeScript AQI package, and porting it to Swift would duplicate it, so the worker is the single place AQI is computed for widgets.
+
+## 8. Data and API
+
+See the OAQ API reference. Summary of what the app uses:
+
+- `brokerData?action=api_session` returns a 24-hour signature. Obtained through the AirTruth worker (section 11), cached on device until 30 minutes before expiry.
+- `meta/providers.json` for attribution strings.
+- `provider={p}/meta/hierarchy.json` for each provider, for search and for city centroids. Fetched once per day.
+- `provider={p}/live/global/all_stations_latest.json` for each of the five providers, merged into one station list. This is the main feed. Fetched on app open, on pull to refresh, and at most once per 15 minutes in the foreground.
+- `provider={p}/live/sensors/{id}/last24h.json` for the Trend 24 h view.
+- `provider={p}/history/daily/{id}/{y}/{m}/{d}.json` for 7-day and month views.
+
+Station record fields: id, name, city, lat, lon, provider, type, last_seen, and pollutant values where present: pm25, pm10, no2, so2, co, o3, nh3, temp, humid, ws, wd.
+
+Validity rules, applied before any "nearest" logic:
+
+- Discard stations where lat or lon is null, or both are 0.
+- Treat last_seen older than 2 hours as stale: still shown on the map at reduced opacity, never chosen as nearest, excluded from city centroids.
+- Treat a pollutant value as missing if null or negative.
+
+Nearest monitor: the closest valid station within 25 km by great-circle distance. No preference between sensors and reference stations; the type is shown instead. If none, the "no monitor nearby" state.
+
+Caching: the merged station list and the last reading for each saved place persist on device so the offline state has something to show.
+
+## 9. AQI computation
+
+The Indian National AQI as published by CPCB. For each available pollutant, compute the sub-index by linear interpolation within the CPCB breakpoint table; the AQI is the maximum sub-index and the dominant pollutant is the one that produced it. Bands: Good 0–50, Satisfactory 51–100, Moderate 101–200, Poor 201–300, Very Poor 301–400, Severe 401–500. Values above the top breakpoint are capped at 500 and labelled "500+".
+
+CPCB defines the AQI on 24-hour averages for PM2.5, PM10, NO2, SO2, NH3 and on 8-hour averages for CO and O3. The app computes the sub-index from the latest 15-minute reading instead, which is what every consumer AQI app does and what people expect from a "now" number. The About screen and the explainer say this plainly. The Trend screen's daily figures use the daily aggregate files, which are true averages.
+
+The breakpoint table lives in one TypeScript file with the CPCB source cited, and the computation has unit tests against the CPCB worked examples.
+
+US EPA AQI (for the optional scale toggle) uses the EPA breakpoint table in the same structure.
+
+## 10. Health advice content
+
+The advice is data, not code: one JSON file per language, keyed by band and group, with fields for effects, mask, outdoors, indoors, watch_for, and a source. The six bands times six groups is 36 entries per language.
+
+Source: CPCB's own health statements for each AQI band are the base for "effects". Precautions for sensitive groups are drawn from the Indian Ministry of Health and Family Welfare's air pollution advisory and the WHO guidance on particulate matter. Each entry cites which. Nothing in the file is invented; where guidance is thin for a group and band, the entry says to follow the general advice.
+
+Every advice card carries the line "General guidance, not medical advice."
+
+The builder writes the English entries from the cited sources. Hindi entries are version 2 work and follow the review rule in section 13.
+
+The content file is the part of the repo most likely to receive outside contributions (translations, corrections), so it has its own CONTRIBUTING section and a schema check in CI.
+
+## 11. Alerts and the AirTruth worker
+
+Reliable morning digests and threshold pushes are not achievable with on-device background fetch alone: iOS runs background fetch at its own discretion and will not hit 7:30 reliably. So AirTruth has a small backend. This is my call.
+
+The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/worker`:
+
+- **Handshake proxy.** `GET /session` performs the OAQ handshake with the API key held as a worker secret and returns the signature to the app. The signature is prefix-bound and expires in 24 hours, so exposing it to the client is fine; the key never leaves the worker.
+- **Alert registration.** `PUT /alerts/{installId}` stores: an Expo push token, the digest time and timezone, the threshold band, and the list of places as station ids or rounded coordinates (3 decimals, roughly 100 m). `DELETE /alerts/{installId}` removes it. No names, no emails, no device identifiers beyond the push token.
+- **Scheduler.** A cron trigger every 15 minutes fetches the station feeds once, computes AQI for every registered place, sends digests whose local time has arrived, and sends threshold pushes when a place's band crossed upward since the last run. Pushes go through the Expo Push API. Threshold pushes use hysteresis: a place must drop a full band below the threshold before it can trigger again.
+- **Widget read endpoint.** `GET /aqi/{provider}/{stationId}` returns the computed AQI, band, dominant pollutant and reading age for one station, served from the scheduler's last fetch (never older than 15 minutes). Cached at the edge for 5 minutes. Used by the home screen widgets (section 7.10).
+- Storage is Cloudflare D1 (SQLite), not KV: the free tier of KV allows only 1,000 writes a day, which a launch-week spike would exceed, while D1 allows 100,000. Registrations untouched for 90 days are deleted. If the free Workers CPU limit is hit by the scheduler, the fallback is the paid Workers plan at about USD 5 a month, which is a hosting cost, not monetisation.
+
+The app registers only after the user turns alerts on, and the Settings screen has "Delete my alert registration", which calls DELETE and clears the local token.
+
+If the worker is down, the app still works: it falls back to the direct handshake without a key (which works today) and shows a one-line notice in Settings that alerts are paused.
+
+## 12. Technology
+
+All my calls, chosen to match the owner's existing TypeScript and React work:
+
+- **Expo** (latest SDK, managed workflow with config plugins), TypeScript strict, **Expo Router** for navigation, **EAS Build** for store builds.
+- **TanStack Query** for all API fetching and caching. **Zustand** with MMKV persistence for places, settings and cached readings.
+- **Two map engines behind one abstraction** (owner's direction, 22 October): **Google Maps** via react-native-maps and **MapLibre React Native** with OpenFreeMap's keyless OpenStreetMap vector tiles. The official store build includes a restricted Google Maps key, defaults to Google, and offers a Settings toggle to OpenStreetMap; a build without a key (any community build) gets MapLibre only. Both engines render the same GeoJSON features so markers, colours and stale opacity are identical. OpenStreetMap attribution is shown when MapLibre is active; Google's SDK shows its own. Details in the technology document, ADR-2.
+- **react-native-svg** for the trend chart and the colour bar, drawn by hand rather than a charting library, to keep the bundle small and the design controlled.
+- **expo-location**, **expo-notifications**, **react-native-view-shot** for share images, **i18next** with **react-i18next** for languages.
+- Widgets: **react-native-android-widget** for Android; iOS via a WidgetKit extension added with a config plugin (the community `@bacons/apple-targets` or equivalent, evaluated at build time). This is the one area that needs native code and the riskiest item in the plan; it is built last.
+- Testing: **Jest** with React Native Testing Library for unit and component tests. The AQI computation, validity rules, nearest-monitor logic, and best-window logic have thorough unit tests. **Maestro** for a smoke flow on both platforms in CI.
+- Worker: TypeScript on Cloudflare Workers with **Hono**, tested with Vitest and Miniflare.
+- CI: GitHub Actions running typecheck, lint, tests, and the advice-content schema check on every pull request; EAS builds on tags.
+
+Design: dark theme as mocked, with a light theme following the same structure. CPCB band colours are the only accent colours. Typography is the system font. Minimum touch targets 44 pt. Everything readable with the OS largest font size.
+
+## 13. Languages
+
+English only in version 1. All UI strings live in i18next JSON from day one and health advice in its own file per language (section 10), so adding Hindi in version 2 is content work, not code work. When Hindi comes, the advice translations are reviewed by a fluent speaker before release; the English file is the source of truth and other languages are validated against its schema so missing entries fall back to English rather than crash.
+
+## 14. Privacy
+
+- Location is used on device to find the nearest monitor. It is sent nowhere unless the user turns on alerts, in which case rounded coordinates of saved places go to the AirTruth worker.
+- No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data.
+- The privacy policy is a page in the repo, published on GitHub Pages, and linked from both store listings and the About screen.
+
+## 15. Open source and repository
+
+- GitHub organisation `ayeriq`, repository `airtruth` (my call; the owner can rename before the first store build, after which the URLs are baked into the app).
+- Android package name and iOS bundle id: `in.ayeriq.airtruth` (my call, cannot change after the first Play upload).
+- Worker hostname: the free `airtruth.<account>.workers.dev` for 1.0. Registering airtruth.in and pointing the worker and privacy policy at it is recommended before iOS release; the app reads the worker URL from config so moving it later is a one-line change plus an app update.
+- Monorepo with `/app` (Expo) and `/worker` (Cloudflare), shared `/packages/aqi` for the AQI computation and advice content so the worker and the app use the same code.
+- README covers: what it is, screenshots, how to run, how the data licence constrains forks, how to get an OAQ key for your own worker, and the attribution requirements.
+- LICENSE (MIT) and DATA-LICENSE.md (CC BY-NC-SA 4.0 explanation).
+- CONTRIBUTING.md, issue templates (bug, wrong advice, translation), a code of conduct.
+- Design doc and plans under `docs/superpowers/`.
+
+## 16. Store listings
+
+- Name: AirTruth. Subtitle: "India's air, honestly." (owner can change).
+- Category: Weather on both stores.
+- Free, no in-app purchases, no ads. Both listings credit OAQ, Rainmatter Foundation, Aurassure and the networks, and link to the repo.
+- Screenshots: Now (Severe day), Places, Trend, Map, in both themes.
+- Google Play first: production release 15 November. App Store when the Apple Developer account exists; the iOS build is produced by EAS from the same code and tested on TestFlight.
+- Before submission: trademark search for "AirTruth" in classes 9 and 42 on ipindia.gov.in.
+- Before building, not before submission: write to OAQ to tell them about the app, ask for an API key, and ask about rate limits and acceptable use for a public client where every install fetches the five station feeds on open. The data client is written so that switching from direct OAQ access to worker-proxied access is a configuration change, in case OAQ asks for that. The email is the first task in the plan.
+
+## 17. Risks
+
+- **Widgets.** Native code on both platforms; moved to 1.1. The iOS widget in particular needs a Mac or an iPhone on TestFlight to debug; the owner works on Windows, so iOS widget work waits for the Apple account and may be built with CI macOS runners plus an external contributor.
+- **The date.** Three and a half weeks for 1.0 with one builder. The internal test track on Play opens in week one regardless of feature completeness, and the worker and alerts are the first things built after the Now screen because they take the longest to prove.
+- **API changes.** OAQ is young; endpoints could change. All API access goes through one client module with runtime schema validation (zod) so a change fails loudly in one place.
+- **Key exposure.** Mitigated by the worker. If OAQ later requires a key for the handshake, the keyless fallback stops working and alerts plus data depend on the worker being up.
+- **Coverage disappointment.** Many users will see "no monitor nearby". The copy and the nearest-city offer have to make that feel honest rather than broken.
+- **Advice accuracy.** Mitigated by sourcing, the disclaimer, and the "wrong advice" issue template.
+
+## 18. Left to the builder
+
+- Exact visual design beyond the mockups: spacing, type scale, icon set, light theme palette, app icon.
+- Choice of clustering library, WidgetKit plugin, and chart scrubbing approach, decided against the Expo SDK current at build time.
+- Worker storage layout and KV key scheme.
+- Search ranking details.
+- Test fixtures and the CI matrix.
+- Order of implementation, in the plan.

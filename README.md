@@ -1,0 +1,105 @@
+# AirTruth
+
+**The Indian AQI near you, from open data, with advice you can act on.**
+
+AirTruth is a free, open-source air quality app for India. It shows the
+Indian National AQI (CPCB scale) at the monitor nearest to you, health advice
+for your situation (children, asthma or COPD, elderly, heart conditions,
+pregnancy), saved places, a live map of every monitor in the country, a
+24-hour trend, and push alerts: a morning digest and a warning when the air
+turns Very Poor. Android ships first; the code builds for iOS from day one.
+
+There are no ads, no purchases, no accounts and no analytics. Readings come
+straight from the data source to your phone; the only thing that leaves the
+device is an alert registration, and only if you turn alerts on.
+
+## Data by OAQ (Rainmatter Foundation and Aurassure)
+
+Every reading in AirTruth comes from [OAQ](https://oaq.notf.in), India's Open
+Air Quality Platform, built by the Rainmatter Foundation and Aurassure. OAQ
+aggregates five monitoring networks:
+
+| Network | Type |
+|---|---|
+| CPCB regulatory stations | Reference-grade monitors across India |
+| Google AirView+ | Community sensors in metros |
+| OAQ Bengaluru | Hyperlocal sensors |
+| CSTEP Airnet | Hyperlocal sensors |
+| Aurassure University Clean Air Network | Campus sensors |
+
+The official attribution strings are fetched live from OAQ's providers
+endpoint and shown on the Welcome screen, the About screen and the share
+image. AirTruth is a client for this data, not a data source of its own.
+
+## Licences
+
+| What | Licence |
+|---|---|
+| Code in this repository | [MIT](LICENSE) |
+| Air quality data displayed by the app | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [DATA-LICENSE.md](DATA-LICENSE.md) |
+
+The data licence is why AirTruth is non-commercial, and why forks that keep
+OAQ as the source must stay non-commercial and keep the attribution.
+
+## Repository layout
+
+```
+packages/aqi/   Pure TypeScript domain logic shared by app and worker:
+                CPCB breakpoints, computeAqi, station validity, nearest
+                monitor, trend helpers, health advice content.
+worker/         Cloudflare Worker (Hono + D1): OAQ handshake proxy, alert
+                registration, 15-minute scheduler, Expo push.
+app/            Expo Router app (TypeScript, TanStack Query, Zustand, MMKV,
+                Google Maps or MapLibre behind one abstraction).
+docs/           Design spec, technology ADRs, production-readiness review,
+                implementation plan, mockups, privacy policy, OAQ request.
+```
+
+## Running it
+
+Requirements: Node 22 or newer and pnpm (via `corepack enable`).
+
+```bash
+pnpm install
+pnpm -r typecheck
+pnpm -r test
+pnpm lint
+```
+
+Per-workspace instructions are added as each workspace lands:
+
+- `packages/aqi`: `pnpm --filter @airtruth/aqi test`
+- `worker`: scaffolded in Task 6 of the plan (wrangler dev, D1 migrations)
+- `app`: scaffolded in Task 10 of the plan (Expo dev build; MapLibre needs
+  no key, Google Maps activates when `GOOGLE_MAPS_API_KEY` is supplied)
+
+## Running your own worker: getting an OAQ key
+
+The app fetches OAQ feeds directly using a signed session that the worker
+obtains with an OAQ API key. If you deploy your own worker:
+
+1. Write to OAQ (<https://oaq.notf.in>) and ask for an API key for a
+   non-commercial client. [docs/oaq-request.md](docs/oaq-request.md) is the
+   email we sent and is a fair template.
+2. Store the key as a Cloudflare Worker secret (`OAQ_API_KEY`). It is never
+   committed and never shipped in the app.
+3. Point the app at your worker URL in its config.
+
+Without a key the app still works: it falls back to OAQ's keyless handshake,
+which OAQ may rate-limit.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run tests, the rules for
+health-advice content (sourced, cited, schema-checked) and what we expect in
+a pull request. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). To
+report a security problem, see [SECURITY.md](SECURITY.md).
+
+## Status
+
+Pre-release. Target: 1.0 on Google Play by 15 November 2026. The plan is at
+[docs/superpowers/plans/2026-10-22-airtruth-1.0.md](docs/superpowers/plans/2026-10-22-airtruth-1.0.md).
+
+---
+
+Made by AYERIQ AI LABS. Data by OAQ (Rainmatter Foundation and Aurassure).

@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirTruth: all screens, dark and light</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e9ebf0; color:#1a1d24; font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 28px 24px 60px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  .lead { color:#5f6673; margin: 0 0 26px; max-width: 900px; line-height:1.5; }
+  h2.sec { font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color:#5f6673; margin: 36px 0 14px; border-bottom: 1px solid #d5d9e2; padding-bottom: 8px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 26px 22px; }
+  .pair { background:#fff; border-radius: 18px; padding: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  .pair .cap { margin: 0 0 12px; }
+  .pair .cap h3 { margin:0 0 3px; font-size: 15px; }
+  .pair .cap p { margin:0; font-size: 12.5px; color:#5f6673; line-height:1.45; }
+  .pair .duo { display:flex; gap: 14px; justify-content: center; }
+  .pair .lbl { text-align:center; font-size: 10.5px; color:#8a90a0; text-transform: uppercase; letter-spacing: .8px; margin-top: 8px; }
+
+  /* theme tokens */
+  .dark { --bg:#0f1115; --sf:#171a22; --sf2:#1e2230; --bd:#2b3040; --tx:#ffffff; --mu:#9aa0ad; --tab:#0b0d12; --skel:#232735; --shadow: 0 10px 36px rgba(0,0,0,.4); --mapbg: radial-gradient(circle at 30% 40%, #1d2433 0, #11151d 60%); --road:#263044; }
+  .light { --bg:#f4f5f8; --sf:#ffffff; --sf2:#eef0f4; --bd:#dfe3ea; --tx:#111318; --mu:#5f6673; --tab:#ffffff; --skel:#e3e6ec; --shadow: 0 10px 36px rgba(0,0,0,.14); --mapbg: radial-gradient(circle at 30% 40%, #e8ecf3 0, #f1f3f7 60%); --road:#d3d8e2; }
+
+  /* phone */
+  .phone { width: 262px; height: 560px; border-radius: 34px; background: var(--bg); color: var(--tx); padding: 12px; position: relative; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--bd); font-size: 12px; }
+  .notch { width: 96px; height: 20px; background:#000; border-radius: 0 0 14px 14px; margin: -12px auto 8px; }
+  .light .notch { background:#111; }
+  .ttl { font-size: 17px; font-weight: 700; margin: 2px 2px 10px; display:flex; justify-content:space-between; align-items:flex-start; }
+  .ttl small { display:block; font-size: 10.5px; color: var(--mu); font-weight:400; margin-top:2px; }
+  .ico { width: 26px; height: 26px; border-radius: 8px; background: var(--sf2); display:inline-flex; align-items:center; justify-content:center; font-size: 12px; }
+  .tabs { position:absolute; left:0; right:0; bottom:0; height: 54px; background: var(--tab); border-top:1px solid var(--bd); display:flex; justify-content:space-around; align-items:center; font-size:9.5px; color: var(--mu); }
+  .tabs div.on { color: var(--tx); font-weight:600; }
+  .tabs div::before { content:""; display:block; width:16px; height:16px; border-radius:5px; background: var(--bd); margin:0 auto 4px; }
+  .tabs div.on::before { background: var(--tx); }
+  .card { background: var(--sf); border-radius: 14px; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--bd); }
+  .light .card { border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h4 { margin:0 0 5px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--mu); }
+  .card p, .card li { font-size: 11.5px; line-height: 1.45; margin:0; }
+  .card ul { margin:0; padding-left: 15px; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; }
+  .chips span { font-size: 9.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--bd); color: var(--mu); }
+  .chips span.on { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight:600; }
+  .btn { display:block; text-align:center; padding: 11px; border-radius: 12px; background: var(--tx); color: var(--bg); font-weight: 700; font-size: 13px; margin-top: 8px; }
+  .btn.ghost { background: transparent; color: var(--tx); border: 1px solid var(--bd); font-weight: 500; }
+  .mu { color: var(--mu); }
+  .pm { font-size: 11.5px; line-height:1.5; }
+
+  /* AQI bits */
+  .g1{background:#00b050;color:#fff}.g2{background:#7cc24a;color:#fff}.g3{background:#d9b800;color:#111}.g4{background:#ff9900;color:#111}.g5{background:#e02424;color:#fff}.g6{background:#8f0b0b;color:#fff}
+  .aqi { border-radius: 18px; padding: 12px 14px; }
+  .aqi .n { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1.5px; }
+  .aqi .cat { font-size: 16px; font-weight: 700; }
+  .aqi .meta { font-size: 10.5px; opacity:.9; margin-top:2px; }
+  .bar { height: 6px; border-radius: 3px; background: linear-gradient(90deg,#00b050 0 10%,#7cc24a 10% 20%,#d9b800 20% 40%,#ff9900 40% 60%,#e02424 60% 80%,#8f0b0b 80%); position:relative; margin-top:10px; }
+  .bar i { position:absolute; top:-5px; width:3px; height:16px; background:#fff; border-radius:2px; box-shadow:0 0 0 1px #0006; }
+  .tiles { display:flex; gap:6px; margin-top:8px; }
+  .tiles .card { flex:1; margin:0; padding: 8px 10px; }
+  .tiles small { font-size: 9.5px; color: var(--mu); }
+  .tiles b { font-size: 14px; display:block; }
+  .banner { border-radius: 10px; padding: 7px 10px; font-size: 10.5px; margin-bottom: 8px; display:flex; gap:6px; align-items:center; }
+  .banner.amber { background:#ff990022; color:#c67600; border:1px solid #ff990055; }
+  .dark .banner.amber { color:#ffb84d; }
+  .banner.grey { background: var(--sf2); color: var(--mu); border:1px solid var(--bd); }
+  .dim { opacity:.45; filter: grayscale(.6); }
+
+  /* skeleton */
+  .sk { background: var(--skel); border-radius: 8px; }
+  .sk.l { height: 12px; margin: 6px 0; }
+  .sk.b { height: 90px; border-radius: 18px; }
+  .sk.c { height: 120px; border-radius: 14px; margin-top:8px; }
+
+  /* places */
+  .pl { display:flex; align-items:center; gap:10px; background: var(--sf); border-radius: 14px; padding: 9px 11px; margin-bottom: 7px; border:1px solid var(--bd); }
+  .light .pl { border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .pl .dot { width: 38px; height: 38px; border-radius: 11px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; flex:none; }
+  .pl .t { flex:1; min-width:0; }
+  .pl .t b { font-size: 12.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pl .t span { font-size: 10px; color: var(--mu); }
+  .add { border: 1px dashed var(--bd); border-radius: 14px; padding: 9px; text-align:center; font-size: 11.5px; color: var(--mu); }
+
+  /* search */
+  .inp { background: var(--sf2); border:1px solid var(--bd); border-radius: 12px; padding: 9px 11px; font-size: 12px; color: var(--tx); display:flex; gap:8px; align-items:center; }
+  .inp .cur { margin-left:auto; width:2px; height:14px; background: var(--tx); }
+  .grp { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--mu); margin: 10px 2px 4px; }
+  .res { display:flex; justify-content:space-between; align-items:center; padding: 8px 4px; border-bottom: 1px solid var(--bd); font-size: 12px; }
+  .res small { display:block; color: var(--mu); font-size: 10px; }
+  .res .sq { width: 24px; height: 24px; border-radius: 7px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; }
+
+  /* map */
+  .map { position:absolute; inset:0; background: var(--mapbg); }
+  .map .rd { position:absolute; background: var(--road); height:3px; left:0; right:0; }
+  .map .st { position:absolute; width:14px; height:14px; border-radius:50%; border:2px solid var(--bg); }
+  .map .sq { border-radius:3px; width:11px; height:11px; }
+  .map .cl { position:absolute; width:26px; height:26px; border-radius:50%; background:#e02424; border:3px solid var(--bg); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:#fff; }
+  .sheet { position:absolute; left:10px; right:10px; bottom:62px; background: var(--sf); border-radius: 16px; padding: 10px 12px; font-size:12px; border:1px solid var(--bd); }
+  .sheet b { font-size:13px; }
+  .sheet .aq { float:right; font-weight:800; font-size:18px; color:#ff9900; }
+  .sheet small { color: var(--mu); display:block; font-size:10px; margin-top:2px; }
+  .legend { position:absolute; top:48px; right:12px; background: var(--sf); border-radius:10px; padding:6px 8px; font-size:9px; color: var(--mu); line-height:1.6; border:1px solid var(--bd); }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+  .param { position:absolute; top:48px; left:12px; display:flex; gap:4px; }
+  .param span { font-size:9px; padding:3px 7px; border-radius:999px; background: var(--sf); border:1px solid var(--bd); color: var(--mu); }
+  .param span.on { background: var(--tx); color: var(--bg); }
+  .osm { position:absolute; bottom:120px; left:12px; font-size:8px; color: var(--mu); }
+
+  /* trend */
+  .seg { display:flex; gap:4px; margin-bottom:8px; }
+  .seg span { font-size:10px; padding:3px 8px; border-radius:999px; border:1px solid var(--bd); color: var(--mu); }
+  .seg span.on { background: var(--tx); color: var(--bg); }
+
+  /* about */
+  .ab .card { margin-top: 7px; }
+  .ab p { font-size: 11px; line-height: 1.45; }
+  .lic { display:inline-block; font-size:9.5px; padding:3px 8px; border-radius:999px; background: var(--sf2); border:1px solid var(--bd); margin-top:5px; color: var(--tx); }
+
+  /* settings */
+  .row { display:flex; justify-content:space-between; align-items:center; padding: 9px 2px; border-bottom:1px solid var(--bd); font-size: 12px; }
+  .row small { display:block; color: var(--mu); font-size: 10px; }
+  .sw { width: 32px; height: 18px; border-radius: 9px; background:#2ecc71; position:relative; flex:none; }
+  .sw::after { content:""; position:absolute; right:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .sw.off { background: var(--bd); }
+  .sw.off::after { right:auto; left:2px; }
+  .val { color: var(--mu); font-size: 11px; }
+
+  /* explainer */
+  .band { display:flex; gap:9px; align-items:center; padding: 7px 2px; border-bottom:1px solid var(--bd); }
+  .band .c { width: 30px; height: 30px; border-radius: 9px; flex:none; }
+  .band b { font-size: 12px; display:block; }
+  .band span { font-size: 10px; color: var(--mu); }
+  .band em { font-style: normal; font-size: 10px; color: var(--mu); margin-left:auto; white-space:nowrap; }
+
+  /* first run */
+  .fr { display:flex; flex-direction:column; height: 100%; padding-bottom: 6px; }
+  .fr .art { flex:1; display:flex; align-items:center; justify-content:center; }
+  .fr h3 { font-size: 20px; margin: 0 0 6px; line-height:1.2; }
+  .fr p { font-size: 12px; color: var(--mu); line-height: 1.5; margin: 0 0 12px; }
+  .dots { display:flex; gap:5px; justify-content:center; margin: 8px 0; }
+  .dots i { width:6px; height:6px; border-radius:50%; background: var(--bd); }
+  .dots i.on { background: var(--tx); }
+  .logo { width: 84px; height: 84px; border-radius: 24px; background: linear-gradient(145deg,#1e90ff,#00b050); display:flex; align-items:center; justify-content:center; font-weight:900; font-size: 30px; color:#fff; letter-spacing:-1px; }
+
+  /* lock screen & notif */
+  .lock .time { text-align:center; font-size: 44px; font-weight: 300; margin-top: 44px; letter-spacing: -1px; }
+  .lock .date { text-align:center; font-size: 12px; color: var(--mu); margin-bottom: 34px; }
+  .notif { background: var(--sf); border-radius: 16px; padding: 10px 12px; margin: 0 2px 8px; font-size: 12px; border:1px solid var(--bd); }
+  .notif .h { display:flex; justify-content:space-between; font-size: 10px; color: var(--mu); margin-bottom: 4px; }
+  .notif .h b { color: var(--tx); }
+  .notif p { margin: 0; line-height: 1.4; }
+
+  /* share card */
+  .share { margin: 14px 8px; border-radius: 16px; overflow:hidden; border:1px solid var(--bd); }
+  .share .top { padding: 14px; }
+  .share .top .n { font-size: 40px; font-weight: 800; line-height:1; }
+  .share .bot { background: var(--sf); padding: 9px 12px; font-size: 10px; color: var(--mu); display:flex; justify-content:space-between; }
+
+  /* widget */
+  .home { position:absolute; inset:0; background: linear-gradient(180deg,#3a4c7a,#1c2540); }
+  .light .home { background: linear-gradient(180deg,#cfe0ff,#eef3ff); }
+  .wg { position:absolute; left:14px; top:64px; width: 110px; height: 110px; border-radius: 22px; background: var(--sf); padding: 10px; border:1px solid var(--bd); }
+  .wg .n { font-size: 30px; font-weight: 800; line-height:1; margin-top: 2px; }
+  .wg small { font-size: 9px; color: var(--mu); display:block; }
+  .wg .pill { display:inline-block; font-size: 8.5px; padding: 2px 6px; border-radius: 999px; margin-top: 4px; font-weight:700; }
+  .wgm { position:absolute; left:134px; right:14px; top:64px; height: 110px; border-radius: 22px; background: var(--sf); padding: 10px; border:1px solid var(--bd); font-size:10px; }
+  .wgm .r { display:flex; justify-content:space-between; padding: 3px 0; border-bottom: 1px solid var(--bd); }
+  .wgm .r b { font-weight: 800; }
+  .apps { position:absolute; left:14px; right:14px; top:190px; display:grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+  .apps i { display:block; aspect-ratio:1; border-radius: 14px; background: #ffffff22; }
+  .light .apps i { background:#ffffff99; }
+</style>
+</head>
+<body>
+
+<h1>AirTruth: every screen, dark and light</h1>
+<p class="lead">All screens from the design document, each shown in the dark theme (left) and the light theme (right). Same structure, same CPCB band colours; only the surfaces change. The app follows the system theme by default, with an override in Settings. Scroll through and tell me what to change.</p>
+
+<h2 class="sec">First run</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>1. Welcome</h3><p>Two lines on what AirTruth is, with OAQ attribution from the first screen.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div class="logo">A</div></div>
+      <h3>Know the air before you step out.</h3>
+      <p>Real readings from monitors near you, with what they mean for your health and what to do today.</p>
+      <p class="mu" style="font-size:10.5px">Data by OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure.</p>
+      <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="btn">Continue</div>
+    </div></div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div class="logo">A</div></div>
+      <h3>Know the air before you step out.</h3>
+      <p>Real readings from monitors near you, with what they mean for your health and what to do today.</p>
+      <p class="mu" style="font-size:10.5px">Data by OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure.</p>
+      <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="btn">Continue</div>
+    </div></div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>2. Location</h3><p>Why it is needed, a one-line honesty tip, and a way out for people who say no.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div style="font-size:54px">📍</div></div>
+      <h3>Where are you?</h3>
+      <p>AirTruth uses your location only on this phone, to find the nearest monitor. It is never sent anywhere.</p>
+      <p style="font-size:10.5px">Tip: the number comes from the nearest monitor, not your exact street.</p>
+      <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+      <div class="btn">Allow location</div>
+      <div class="btn ghost">Pick a city instead</div>
+    </div></div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div style="font-size:54px">📍</div></div>
+      <h3>Where are you?</h3>
+      <p>AirTruth uses your location only on this phone, to find the nearest monitor. It is never sent anywhere.</p>
+      <p style="font-size:10.5px">Tip: the number comes from the nearest monitor, not your exact street.</p>
+      <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+      <div class="btn">Allow location</div>
+      <div class="btn ghost">Pick a city instead</div>
+    </div></div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>3. Notifications</h3><p>The morning digest explained, with a time picker defaulting to 7:30.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div style="font-size:54px">🔔</div></div>
+      <h3>A morning air report</h3>
+      <p>One notification each morning with the AQI for your places, and a push if any of them turns Very Poor or worse.</p>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center"><span>Send it at</span><b style="font-size:16px">7:30 am</b></div>
+      <div class="dots"><i></i><i></i><i class="on"></i><i></i></div>
+      <div class="btn">Turn on</div>
+      <div class="btn ghost">Not now</div>
+    </div></div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art"><div style="font-size:54px">🔔</div></div>
+      <h3>A morning air report</h3>
+      <p>One notification each morning with the AQI for your places, and a push if any of them turns Very Poor or worse.</p>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center"><span>Send it at</span><b style="font-size:16px">7:30 am</b></div>
+      <div class="dots"><i></i><i></i><i class="on"></i><i></i></div>
+      <div class="btn">Turn on</div>
+      <div class="btn ghost">Not now</div>
+    </div></div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>4. Who is this advice for?</h3><p>Sets the default advice group. Changeable any time in Settings or on the Now screen.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art" style="flex:0;padding:18px 0 10px"><div style="font-size:44px">🫁</div></div>
+      <h3>Who is this advice for?</h3>
+      <p>We will tailor precautions. You can change this later.</p>
+      <div class="card" style="display:flex;justify-content:space-between"><span>General</span><span>●</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Children</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Asthma / COPD</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Elderly</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Heart condition</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Pregnant</span><span class="mu">○</span></div>
+      <div style="flex:1"></div>
+      <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
+      <div class="btn">Start</div>
+    </div></div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div><div class="fr">
+      <div class="art" style="flex:0;padding:18px 0 10px"><div style="font-size:44px">🫁</div></div>
+      <h3>Who is this advice for?</h3>
+      <p>We will tailor precautions. You can change this later.</p>
+      <div class="card" style="display:flex;justify-content:space-between"><span>General</span><span>●</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Children</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Asthma / COPD</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Elderly</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Heart condition</span><span class="mu">○</span></div>
+      <div class="card" style="display:flex;justify-content:space-between"><span>Pregnant</span><span class="mu">○</span></div>
+      <div style="flex:1"></div>
+      <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
+      <div class="btn">Start</div>
+    </div></div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">Now</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>Now: normal reading</h3><p>The approved "advice first" layout. Severe morning in Delhi, advice for the Asthma/COPD default.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Home · Lajpat Nagar<small>CRRI Mathura Road · reference station · 1.8 km · 14 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="aqi g6"><div style="display:flex;align-items:center;gap:12px"><div class="n">412</div><div><div class="cat">Severe</div><div class="meta">PM2.5 leads · tap for scale</div></div></div><div class="bar"><i style="left:84%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span>General</span><span>Children</span><span class="on">Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> N95 or FFP2 for any time outside. Cloth masks do nothing at this level.</li><li><b>Outdoors:</b> stay in. No walks, no commute on foot or two-wheeler if you can avoid it.</li><li><b>Indoors:</b> windows shut, purifier on high, keep your inhaler nearby.</li><li><b>Watch for:</b> wheeze, chest tightness. Use your rescue inhaler and see a doctor if it does not settle.</li></ul>
+        <p class="mu" style="font-size:9.5px;margin-top:6px">General guidance, not medical advice. Source: CPCB, MoHFW.</p></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>296 µg/m³</b></div><div class="card"><small>PM10</small><b>448 µg/m³</b></div><div class="card"><small>vs 3 h ago</small><b>↑ worse</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Home · Lajpat Nagar<small>CRRI Mathura Road · reference station · 1.8 km · 14 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="aqi g6"><div style="display:flex;align-items:center;gap:12px"><div class="n">412</div><div><div class="cat">Severe</div><div class="meta">PM2.5 leads · tap for scale</div></div></div><div class="bar"><i style="left:84%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span>General</span><span>Children</span><span class="on">Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> N95 or FFP2 for any time outside. Cloth masks do nothing at this level.</li><li><b>Outdoors:</b> stay in. No walks, no commute on foot or two-wheeler if you can avoid it.</li><li><b>Indoors:</b> windows shut, purifier on high, keep your inhaler nearby.</li><li><b>Watch for:</b> wheeze, chest tightness. Use your rescue inhaler and see a doctor if it does not settle.</li></ul>
+        <p class="mu" style="font-size:9.5px;margin-top:6px">General guidance, not medical advice. Source: CPCB, MoHFW.</p></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>296 µg/m³</b></div><div class="card"><small>PM10</small><b>448 µg/m³</b></div><div class="card"><small>vs 3 h ago</small><b>↑ worse</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: a good day in Bengaluru</h3><p>Same screen at Satisfactory, from a community sensor 600 m away. Shows the type label and calmer advice.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Parents · RT Nagar<small>Cardinal Preschool P3 · community sensor · 0.6 km · 9 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="aqi g2"><div style="display:flex;align-items:center;gap:12px"><div class="n">84</div><div><div class="cat">Satisfactory</div><div class="meta">PM10 leads · tap for scale</div></div></div><div class="bar"><i style="left:17%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span class="on">General</span><span>Children</span><span>Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> not needed.</li><li><b>Outdoors:</b> fine for everyone. Good day for the walk.</li><li><b>Indoors:</b> open the windows while it lasts.</li><li><b>Watch for:</b> minor breathing discomfort only if you are unusually sensitive.</li></ul>
+        <p class="mu" style="font-size:9.5px;margin-top:6px">General guidance, not medical advice. Source: CPCB.</p></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>21 µg/m³</b></div><div class="card"><small>PM10</small><b>84 µg/m³</b></div><div class="card"><small>vs 3 h ago</small><b>→ steady</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Parents · RT Nagar<small>Cardinal Preschool P3 · community sensor · 0.6 km · 9 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="aqi g2"><div style="display:flex;align-items:center;gap:12px"><div class="n">84</div><div><div class="cat">Satisfactory</div><div class="meta">PM10 leads · tap for scale</div></div></div><div class="bar"><i style="left:17%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span class="on">General</span><span>Children</span><span>Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> not needed.</li><li><b>Outdoors:</b> fine for everyone. Good day for the walk.</li><li><b>Indoors:</b> open the windows while it lasts.</li><li><b>Watch for:</b> minor breathing discomfort only if you are unusually sensitive.</li></ul>
+        <p class="mu" style="font-size:9.5px;margin-top:6px">General guidance, not medical advice. Source: CPCB.</p></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>21 µg/m³</b></div><div class="card"><small>PM10</small><b>84 µg/m³</b></div><div class="card"><small>vs 3 h ago</small><b>→ steady</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: loading</h3><p>A skeleton of the layout while the handshake and station feeds load. No spinner.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="sk l" style="width:55%"></div><div class="sk l" style="width:80%;height:9px"></div>
+      <div class="sk b" style="margin-top:10px"></div>
+      <div class="sk c"></div>
+      <div class="tiles"><div class="sk" style="flex:1;height:44px"></div><div class="sk" style="flex:1;height:44px"></div><div class="sk" style="flex:1;height:44px"></div></div>
+      <p class="mu" style="text-align:center;font-size:10.5px;margin-top:14px">Finding monitors near you…</p>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="sk l" style="width:55%"></div><div class="sk l" style="width:80%;height:9px"></div>
+      <div class="sk b" style="margin-top:10px"></div>
+      <div class="sk c"></div>
+      <div class="tiles"><div class="sk" style="flex:1;height:44px"></div><div class="sk" style="flex:1;height:44px"></div><div class="sk" style="flex:1;height:44px"></div></div>
+      <p class="mu" style="text-align:center;font-size:10.5px;margin-top:14px">Finding monitors near you…</p>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: stale reading</h3><p>Reading older than an hour. The number stays, an amber banner says why to doubt it.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Office · Gurugram<small>Sector 44 · reference station · 0.9 km</small></div><span class="ico">⇪</span></div>
+      <div class="banner amber">⚠ Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest alternative below.</div>
+      <div class="aqi g4" style="opacity:.8"><div style="display:flex;align-items:center;gap:12px"><div class="n">276</div><div><div class="cat">Poor</div><div class="meta">as of 5:10 am</div></div></div><div class="bar"><i style="left:55%"></i></div></div>
+      <div class="card"><h4>Nearest live monitor</h4><div style="display:flex;justify-content:space-between;align-items:center"><div><b>Vikas Sadan, Gurugram</b><br><span class="mu" style="font-size:10px">reference station · 3.4 km · 12 min ago</span></div><div class="pl" style="margin:0;padding:0;background:transparent;border:0"><div class="dot g5">318</div></div></div><div class="btn ghost" style="padding:7px;font-size:11px">Use this monitor</div></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>148</b></div><div class="card"><small>PM10</small><b>262</b></div><div class="card"><small>NO2</small><b>41</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Office · Gurugram<small>Sector 44 · reference station · 0.9 km</small></div><span class="ico">⇪</span></div>
+      <div class="banner amber">⚠ Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest alternative below.</div>
+      <div class="aqi g4" style="opacity:.8"><div style="display:flex;align-items:center;gap:12px"><div class="n">276</div><div><div class="cat">Poor</div><div class="meta">as of 5:10 am</div></div></div><div class="bar"><i style="left:55%"></i></div></div>
+      <div class="card"><h4>Nearest live monitor</h4><div style="display:flex;justify-content:space-between;align-items:center"><div><b>Vikas Sadan, Gurugram</b><br><span class="mu" style="font-size:10px">reference station · 3.4 km · 12 min ago</span></div><div class="pl" style="margin:0;padding:0;background:transparent;border:0;box-shadow:none"><div class="dot g5">318</div></div></div><div class="btn ghost" style="padding:7px;font-size:11px">Use this monitor</div></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>148</b></div><div class="card"><small>PM10</small><b>262</b></div><div class="card"><small>NO2</small><b>41</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: offline</h3><p>No network. The last cached reading, greyed, with when it was seen. Pull to retry.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Home · Lajpat Nagar<small>CRRI Mathura Road · 1.8 km</small></div><span class="ico">⇪</span></div>
+      <div class="banner grey">⌀ You're offline. Last seen at 7:14 am. Pull down to retry.</div>
+      <div class="dim">
+        <div class="aqi g6"><div style="display:flex;align-items:center;gap:12px"><div class="n">412</div><div><div class="cat">Severe</div><div class="meta">at 7:14 am</div></div></div><div class="bar"><i style="left:84%"></i></div></div>
+        <div class="card"><h4>Advice at 7:14 am</h4><ul><li><b>Mask:</b> N95 outside.</li><li><b>Outdoors:</b> stay in.</li><li><b>Indoors:</b> windows shut, purifier on.</li></ul></div>
+        <div class="tiles"><div class="card"><small>PM2.5</small><b>296</b></div><div class="card"><small>PM10</small><b>448</b></div><div class="card"><small>vs 3 h ago</small><b>—</b></div></div>
+      </div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Home · Lajpat Nagar<small>CRRI Mathura Road · 1.8 km</small></div><span class="ico">⇪</span></div>
+      <div class="banner grey">⌀ You're offline. Last seen at 7:14 am. Pull down to retry.</div>
+      <div class="dim">
+        <div class="aqi g6"><div style="display:flex;align-items:center;gap:12px"><div class="n">412</div><div><div class="cat">Severe</div><div class="meta">at 7:14 am</div></div></div><div class="bar"><i style="left:84%"></i></div></div>
+        <div class="card"><h4>Advice at 7:14 am</h4><ul><li><b>Mask:</b> N95 outside.</li><li><b>Outdoors:</b> stay in.</li><li><b>Indoors:</b> windows shut, purifier on.</li></ul></div>
+        <div class="tiles"><div class="card"><small>PM2.5</small><b>296</b></div><div class="card"><small>PM10</small><b>448</b></div><div class="card"><small>vs 3 h ago</small><b>—</b></div></div>
+      </div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: no monitor nearby</h3><p>Nothing valid within 25 km. Honest copy, the nearest covered city offered, and a way to search.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Current location<small>Shimla, Himachal Pradesh</small></div></div>
+      <div class="fr" style="height:430px">
+        <div class="art"><div style="text-align:center"><div style="font-size:50px">🛰️</div><h3 style="font-size:17px;margin:10px 0 6px">No monitor within 25 km</h3><p>OAQ has no air quality monitor near you yet. The closest covered city is:</p></div></div>
+        <div class="pl"><div class="dot g4">231</div><div class="t"><b>Chandigarh</b><span>Poor · 96 km away · 11 min ago</span></div><span class="mu">›</span></div>
+        <div class="btn ghost">Search another city</div>
+        <p class="mu" style="font-size:10px;text-align:center;margin-top:8px">Want coverage here? <u>Host a monitor</u></p>
+      </div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Current location<small>Shimla, Himachal Pradesh</small></div></div>
+      <div class="fr" style="height:430px">
+        <div class="art"><div style="text-align:center"><div style="font-size:50px">🛰️</div><h3 style="font-size:17px;margin:10px 0 6px">No monitor within 25 km</h3><p>OAQ has no air quality monitor near you yet. The closest covered city is:</p></div></div>
+        <div class="pl"><div class="dot g4">231</div><div class="t"><b>Chandigarh</b><span>Poor · 96 km away · 11 min ago</span></div><span class="mu">›</span></div>
+        <div class="btn ghost">Search another city</div>
+        <p class="mu" style="font-size:10px;text-align:center;margin-top:8px">Want coverage here? <u>Host a monitor</u></p>
+      </div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Now: location denied</h3><p>Permission refused. Now shows the first saved place and a soft "use my location" that re-asks.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Delhi<small>city average of 38 live monitors · 14 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="banner grey">📍 Location is off. <u>Use my location</u> for the nearest monitor.</div>
+      <div class="aqi g5"><div style="display:flex;align-items:center;gap:12px"><div class="n">338</div><div><div class="cat">Very Poor</div><div class="meta">PM2.5 leads · range 276 to 412</div></div></div><div class="bar"><i style="left:68%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span class="on">General</span><span>Children</span><span>Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> N95 or FFP2 outdoors.</li><li><b>Outdoors:</b> avoid exertion. Postpone walks and sport.</li><li><b>Indoors:</b> windows shut, purifier on if you have one.</li></ul></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>212</b></div><div class="card"><small>PM10</small><b>341</b></div><div class="card"><small>vs 3 h ago</small><b>↑ worse</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Delhi<small>city average of 38 live monitors · 14 min ago</small></div><span class="ico">⇪</span></div>
+      <div class="banner grey">📍 Location is off. <u>Use my location</u> for the nearest monitor.</div>
+      <div class="aqi g5"><div style="display:flex;align-items:center;gap:12px"><div class="n">338</div><div><div class="cat">Very Poor</div><div class="meta">PM2.5 leads · range 276 to 412</div></div></div><div class="bar"><i style="left:68%"></i></div></div>
+      <div class="card"><h4>Today's advice</h4><div class="chips" style="margin-bottom:7px"><span class="on">General</span><span>Children</span><span>Asthma / COPD</span><span>Elderly</span></div>
+        <ul><li><b>Mask:</b> N95 or FFP2 outdoors.</li><li><b>Outdoors:</b> avoid exertion. Postpone walks and sport.</li><li><b>Indoors:</b> windows shut, purifier on if you have one.</li></ul></div>
+      <div class="tiles"><div class="card"><small>PM2.5</small><b>212</b></div><div class="card"><small>PM10</small><b>341</b></div><div class="card"><small>vs 3 h ago</small><b>↑ worse</b></div></div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">Places and search</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>Places</h3><p>Current location pinned on top, then saved places. Swipe to delete, long-press to reorder.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Places<small>Tuesday 7:40 am</small></div><span class="ico">⚙</span></div>
+      <div class="pl"><div class="dot g6">412</div><div class="t"><b>📍 Current · Lajpat Nagar</b><span>Severe · 1.8 km · 14 min ago</span></div></div>
+      <div class="pl"><div class="dot g6">412</div><div class="t"><b>Home · Lajpat Nagar</b><span>Severe · 1.8 km · 14 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="pl"><div class="dot g5">318</div><div class="t"><b>Riya's school · Vasant Kunj</b><span>Very Poor · 2.4 km · 14 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="pl"><div class="dot g4">276</div><div class="t"><b>Office · Gurugram Sec 44</b><span>Poor · 0.9 km · 29 min ago</span></div><span class="mu">🔕</span></div>
+      <div class="pl"><div class="dot g2">84</div><div class="t"><b>Parents · Bengaluru</b><span>Satisfactory · 0.6 km · 9 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="add">+ Add a place</div>
+      <div class="tabs"><div>Now</div><div class="on">Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Places<small>Tuesday 7:40 am</small></div><span class="ico">⚙</span></div>
+      <div class="pl"><div class="dot g6">412</div><div class="t"><b>📍 Current · Lajpat Nagar</b><span>Severe · 1.8 km · 14 min ago</span></div></div>
+      <div class="pl"><div class="dot g6">412</div><div class="t"><b>Home · Lajpat Nagar</b><span>Severe · 1.8 km · 14 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="pl"><div class="dot g5">318</div><div class="t"><b>Riya's school · Vasant Kunj</b><span>Very Poor · 2.4 km · 14 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="pl"><div class="dot g4">276</div><div class="t"><b>Office · Gurugram Sec 44</b><span>Poor · 0.9 km · 29 min ago</span></div><span class="mu">🔕</span></div>
+      <div class="pl"><div class="dot g2">84</div><div class="t"><b>Parents · Bengaluru</b><span>Satisfactory · 0.6 km · 9 min ago</span></div><span class="mu">🔔</span></div>
+      <div class="add">+ Add a place</div>
+      <div class="tabs"><div>Now</div><div class="on">Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Search</h3><p>Cities and stations across all five networks, grouped by city. "Use my location" always on top.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Add a place</div><span class="mu" style="font-size:12px;font-weight:400">Cancel</span></div>
+      <div class="inp">🔍 <span>vasant</span><span class="cur"></span></div>
+      <div class="res"><div>📍 Use my current location</div><span class="mu">›</span></div>
+      <div class="grp">Delhi · 3 matches</div>
+      <div class="res"><div>Vasant Kunj<small>CPCB reference station</small></div><span class="sq g5">318</span></div>
+      <div class="res"><div>Vasant Vihar, Sector A<small>Google AirView+ sensor</small></div><span class="sq g5">334</span></div>
+      <div class="res"><div>Vasant Vihar, Paschimi Marg<small>Google AirView+ sensor</small></div><span class="sq g6">401</span></div>
+      <div class="grp">Cities</div>
+      <div class="res"><div>Delhi<small>38 live monitors</small></div><span class="sq g5">338</span></div>
+      <p class="mu" style="font-size:10px;margin-top:14px;text-align:center">Pick a city to follow its average, or a station for one exact monitor.</p>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Add a place</div><span class="mu" style="font-size:12px;font-weight:400">Cancel</span></div>
+      <div class="inp">🔍 <span>vasant</span><span class="cur"></span></div>
+      <div class="res"><div>📍 Use my current location</div><span class="mu">›</span></div>
+      <div class="grp">Delhi · 3 matches</div>
+      <div class="res"><div>Vasant Kunj<small>CPCB reference station</small></div><span class="sq g5">318</span></div>
+      <div class="res"><div>Vasant Vihar, Sector A<small>Google AirView+ sensor</small></div><span class="sq g5">334</span></div>
+      <div class="res"><div>Vasant Vihar, Paschimi Marg<small>Google AirView+ sensor</small></div><span class="sq g6">401</span></div>
+      <div class="grp">Cities</div>
+      <div class="res"><div>Delhi<small>38 live monitors</small></div><span class="sq g5">338</span></div>
+      <p class="mu" style="font-size:10px;margin-top:14px;text-align:center">Pick a city to follow its average, or a station for one exact monitor.</p>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">Map and trend</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>Map</h3><p>MapLibre with OpenStreetMap tiles. Circles are reference stations, squares are sensors, clusters when zoomed out. Parameter switch top left.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="map"><div class="rd" style="top:40%;transform:rotate(-8deg)"></div><div class="rd" style="top:62%;transform:rotate(12deg)"></div><div class="rd" style="top:0;bottom:0;left:45%;right:auto;width:3px;height:auto;transform:rotate(5deg)"></div>
+        <div class="cl" style="left:24%;top:28%">12</div><div class="st g5" style="left:52%;top:36%"></div><div class="st g5 sq" style="left:40%;top:48%"></div><div class="st g4 sq" style="left:62%;top:52%"></div><div class="st g4" style="left:22%;top:58%"></div><div class="st g5 sq" style="left:70%;top:28%"></div><div class="st g3" style="left:80%;top:66%"></div><div class="st g4 sq" style="left:34%;top:70%;opacity:.4"></div>
+        <div style="position:absolute;left:48%;top:44%;width:12px;height:12px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px #3b82f633"></div></div>
+      <div class="ttl" style="position:relative"><div>Map<small>Delhi NCR · 62 monitors</small></div></div>
+      <div class="param"><span class="on">PM2.5</span><span>PM10</span><span>NO2</span><span>O3</span></div>
+      <div class="legend"><i class="g1"></i>Good<br><i class="g3"></i>Moderate<br><i class="g4"></i>Poor<br><i class="g5"></i>Very Poor<br><i class="g6"></i>Severe<br>● station ■ sensor</div>
+      <div class="osm">© OpenStreetMap contributors</div>
+      <div class="sheet"><span class="aq">276</span><b>Sector 44, Gurugram</b><small>CPCB reference station · Poor · 29 min ago</small><small>PM2.5 148 · PM10 262 · NO2 41 · O3 36</small><div class="btn ghost" style="padding:6px;font-size:11px;margin-top:8px">Save as place</div></div>
+      <div class="tabs"><div>Now</div><div>Places</div><div class="on">Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="map"><div class="rd" style="top:40%;transform:rotate(-8deg)"></div><div class="rd" style="top:62%;transform:rotate(12deg)"></div><div class="rd" style="top:0;bottom:0;left:45%;right:auto;width:3px;height:auto;transform:rotate(5deg)"></div>
+        <div class="cl" style="left:24%;top:28%">12</div><div class="st g5" style="left:52%;top:36%"></div><div class="st g5 sq" style="left:40%;top:48%"></div><div class="st g4 sq" style="left:62%;top:52%"></div><div class="st g4" style="left:22%;top:58%"></div><div class="st g5 sq" style="left:70%;top:28%"></div><div class="st g3" style="left:80%;top:66%"></div><div class="st g4 sq" style="left:34%;top:70%;opacity:.4"></div>
+        <div style="position:absolute;left:48%;top:44%;width:12px;height:12px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px #3b82f633"></div></div>
+      <div class="ttl" style="position:relative"><div>Map<small>Delhi NCR · 62 monitors</small></div></div>
+      <div class="param"><span class="on">PM2.5</span><span>PM10</span><span>NO2</span><span>O3</span></div>
+      <div class="legend"><i class="g1"></i>Good<br><i class="g3"></i>Moderate<br><i class="g4"></i>Poor<br><i class="g5"></i>Very Poor<br><i class="g6"></i>Severe<br>● station ■ sensor</div>
+      <div class="osm">© OpenStreetMap contributors</div>
+      <div class="sheet"><span class="aq">276</span><b>Sector 44, Gurugram</b><small>CPCB reference station · Poor · 29 min ago</small><small>PM2.5 148 · PM10 262 · NO2 41 · O3 36</small><div class="btn ghost" style="padding:6px;font-size:11px;margin-top:8px">Save as place</div></div>
+      <div class="tabs"><div>Now</div><div>Places</div><div class="on">Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Trend</h3><p>24 hours in 1.0; 7 days and month arrive in 1.1 (shown greyed). Best window of the day called out.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Trend<small>Home · Lajpat Nagar · last 24 hours</small></div></div>
+      <div class="card" style="margin-top:0"><div class="seg"><span class="on">24 h</span><span style="opacity:.4">7 days</span><span style="opacity:.4">Month</span></div>
+        <svg viewBox="0 0 220 90" width="100%" height="90"><defs><linearGradient id="gd" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e02424" stop-opacity=".45"/><stop offset="1" stop-color="#e02424" stop-opacity="0"/></linearGradient></defs>
+          <line x1="0" y1="22" x2="220" y2="22" stroke="#8f0b0b55" stroke-dasharray="3 3"/><line x1="0" y1="42" x2="220" y2="42" stroke="#e0242455" stroke-dasharray="3 3"/><line x1="0" y1="62" x2="220" y2="62" stroke="#ff990055" stroke-dasharray="3 3"/>
+          <path d="M0,18 C20,20 30,50 50,56 S80,70 100,66 S130,40 150,30 S190,14 220,8 L220,90 L0,90 Z" fill="url(#gd)"/>
+          <path d="M0,18 C20,20 30,50 50,56 S80,70 100,66 S130,40 150,30 S190,14 220,8" fill="none" stroke="#ff6b6b" stroke-width="2.5"/>
+          <rect x="78" y="0" width="52" height="90" fill="#7cc24a18"/><circle cx="100" cy="66" r="3.5" fill="#fff"/><text x="86" y="84" font-size="8" fill="#9aa0ad">2 pm · 186</text>
+          <text x="2" y="19" font-size="7.5" fill="#9aa0ad">Severe</text><text x="2" y="39" font-size="7.5" fill="#9aa0ad">V. Poor</text><text x="2" y="59" font-size="7.5" fill="#9aa0ad">Poor</text></svg>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--mu);margin-top:2px"><span>8 am</span><span>2 pm</span><span>8 pm</span><span>now</span></div></div>
+      <div class="card"><h4>Best window today</h4><p><b>1 pm to 4 pm</b>, when it dipped to Moderate. It climbs sharply after sunset. Plan outdoor time for early afternoon.</p></div>
+      <div class="tiles"><div class="card"><small>Peak</small><b>412 · 7 am</b></div><div class="card"><small>Low</small><b>186 · 2 pm</b></div><div class="card"><small>Average</small><b>301</b></div></div>
+      <div class="tabs"><div>Now</div><div>Places</div><div>Map</div><div class="on">Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Trend<small>Home · Lajpat Nagar · last 24 hours</small></div></div>
+      <div class="card" style="margin-top:0"><div class="seg"><span class="on">24 h</span><span style="opacity:.4">7 days</span><span style="opacity:.4">Month</span></div>
+        <svg viewBox="0 0 220 90" width="100%" height="90"><defs><linearGradient id="gl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e02424" stop-opacity=".35"/><stop offset="1" stop-color="#e02424" stop-opacity="0"/></linearGradient></defs>
+          <line x1="0" y1="22" x2="220" y2="22" stroke="#8f0b0b55" stroke-dasharray="3 3"/><line x1="0" y1="42" x2="220" y2="42" stroke="#e0242455" stroke-dasharray="3 3"/><line x1="0" y1="62" x2="220" y2="62" stroke="#ff990055" stroke-dasharray="3 3"/>
+          <path d="M0,18 C20,20 30,50 50,56 S80,70 100,66 S130,40 150,30 S190,14 220,8 L220,90 L0,90 Z" fill="url(#gl)"/>
+          <path d="M0,18 C20,20 30,50 50,56 S80,70 100,66 S130,40 150,30 S190,14 220,8" fill="none" stroke="#d61f1f" stroke-width="2.5"/>
+          <rect x="78" y="0" width="52" height="90" fill="#7cc24a22"/><circle cx="100" cy="66" r="3.5" fill="#111"/><text x="86" y="84" font-size="8" fill="#5f6673">2 pm · 186</text>
+          <text x="2" y="19" font-size="7.5" fill="#5f6673">Severe</text><text x="2" y="39" font-size="7.5" fill="#5f6673">V. Poor</text><text x="2" y="59" font-size="7.5" fill="#5f6673">Poor</text></svg>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--mu);margin-top:2px"><span>8 am</span><span>2 pm</span><span>8 pm</span><span>now</span></div></div>
+      <div class="card"><h4>Best window today</h4><p><b>1 pm to 4 pm</b>, when it dipped to Moderate. It climbs sharply after sunset. Plan outdoor time for early afternoon.</p></div>
+      <div class="tiles"><div class="card"><small>Peak</small><b>412 · 7 am</b></div><div class="card"><small>Low</small><b>186 · 2 pm</b></div><div class="card"><small>Average</small><b>301</b></div></div>
+      <div class="tabs"><div>Now</div><div>Places</div><div>Map</div><div class="on">Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">About, settings, explainer</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>About</h3><p>Attribution first, then how the number is made, then who made the app. Scrolls.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>About<small>AirTruth 1.0 · open source</small></div></div>
+      <div class="ab">
+        <div class="card" style="margin-top:0"><h4>Where the data comes from</h4><p>OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure. Networks: CPCB (State &amp; Central Pollution Control Boards), Google AirView+ &amp; Aurassure, OAQ Bengaluru &amp; Aurassure, CSTEP Airnet, Aurassure UCAN.</p><span class="lic">CC BY-NC-SA 4.0 ›</span></div>
+        <div class="card"><h4>Sensors vs reference stations</h4><p>Reference stations are regulatory-grade. Community sensors are closer to you but less precise. We always tell you which one you are reading.</p></div>
+        <div class="card"><h4>How the number is made</h4><p>Indian National AQI (CPCB), computed in the app from the latest 15-minute pollutant readings. <u>See the scale</u></p></div>
+        <div class="card"><h4>Made by AYERIQ AI LABS</h4><p>Free. No ads, no tracking. Source code on GitHub.</p><span class="lic">MIT licence</span> <span class="lic">Privacy</span> <span class="lic">Report a problem</span></div>
+        <div class="card"><h4>Help the network</h4><p>Host a monitor in your area ›</p></div>
+      </div>
+      <div class="tabs"><div>Now</div><div>Places</div><div>Map</div><div>Trend</div><div class="on">About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>About<small>AirTruth 1.0 · open source</small></div></div>
+      <div class="ab">
+        <div class="card" style="margin-top:0"><h4>Where the data comes from</h4><p>OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure. Networks: CPCB (State &amp; Central Pollution Control Boards), Google AirView+ &amp; Aurassure, OAQ Bengaluru &amp; Aurassure, CSTEP Airnet, Aurassure UCAN.</p><span class="lic">CC BY-NC-SA 4.0 ›</span></div>
+        <div class="card"><h4>Sensors vs reference stations</h4><p>Reference stations are regulatory-grade. Community sensors are closer to you but less precise. We always tell you which one you are reading.</p></div>
+        <div class="card"><h4>How the number is made</h4><p>Indian National AQI (CPCB), computed in the app from the latest 15-minute pollutant readings. <u>See the scale</u></p></div>
+        <div class="card"><h4>Made by AYERIQ AI LABS</h4><p>Free. No ads, no tracking. Source code on GitHub.</p><span class="lic">MIT licence</span> <span class="lic">Privacy</span> <span class="lic">Report a problem</span></div>
+        <div class="card"><h4>Help the network</h4><p>Host a monitor in your area ›</p></div>
+      </div>
+      <div class="tabs"><div>Now</div><div>Places</div><div>Map</div><div>Trend</div><div class="on">About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Settings</h3><p>Advice group, alerts, theme, scale, data. US scale toggle greyed until 1.1.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Settings</div></div>
+      <div class="grp">Advice</div>
+      <div class="row"><div>Default group<small>Used on Now and in alerts</small></div><span class="val">Asthma / COPD ›</span></div>
+      <div class="grp">Alerts</div>
+      <div class="row"><div>Morning digest</div><span class="sw"></span></div>
+      <div class="row"><div>Digest time</div><span class="val">7:30 am ›</span></div>
+      <div class="row"><div>Threshold alerts<small>When a place crosses into</small></div><span class="val">Very Poor ›</span></div>
+      <div class="row"><div>Alerts per place</div><span class="val">3 of 4 on ›</span></div>
+      <div class="grp">Appearance</div>
+      <div class="row"><div>Theme</div><span class="val">System ›</span></div>
+      <div class="row"><div>Language</div><span class="val">English ›</span></div>
+      <div class="row" style="opacity:.45"><div>AQI scale<small>US EPA scale coming in 1.1</small></div><span class="val">Indian (CPCB)</span></div>
+      <div class="grp">Data &amp; privacy</div>
+      <div class="row"><div>Crash reports<small>Off by default, no personal data</small></div><span class="sw off"></span></div>
+      <div class="row"><div>Clear cached data</div><span class="val">›</span></div>
+      <div class="row" style="border:0"><div style="color:#e02424">Delete my alert registration</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Settings</div></div>
+      <div class="grp">Advice</div>
+      <div class="row"><div>Default group<small>Used on Now and in alerts</small></div><span class="val">Asthma / COPD ›</span></div>
+      <div class="grp">Alerts</div>
+      <div class="row"><div>Morning digest</div><span class="sw"></span></div>
+      <div class="row"><div>Digest time</div><span class="val">7:30 am ›</span></div>
+      <div class="row"><div>Threshold alerts<small>When a place crosses into</small></div><span class="val">Very Poor ›</span></div>
+      <div class="row"><div>Alerts per place</div><span class="val">3 of 4 on ›</span></div>
+      <div class="grp">Appearance</div>
+      <div class="row"><div>Theme</div><span class="val">System ›</span></div>
+      <div class="row"><div>Language</div><span class="val">English ›</span></div>
+      <div class="row" style="opacity:.45"><div>AQI scale<small>US EPA scale coming in 1.1</small></div><span class="val">Indian (CPCB)</span></div>
+      <div class="grp">Data &amp; privacy</div>
+      <div class="row"><div>Crash reports<small>Off by default, no personal data</small></div><span class="sw off"></span></div>
+      <div class="row"><div>Clear cached data</div><span class="val">›</span></div>
+      <div class="row" style="border:0"><div style="color:#e02424">Delete my alert registration</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>AQI explainer</h3><p>Opens from the colour bar or band name. The six CPCB bands and what PM2.5 is.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>The Indian AQI scale<small>Central Pollution Control Board</small></div><span class="mu">✕</span></div>
+      <div class="band"><div class="c g1"></div><div><b>Good</b><span>Minimal impact</span></div><em>0 – 50</em></div>
+      <div class="band"><div class="c g2"></div><div><b>Satisfactory</b><span>Minor discomfort to sensitive people</span></div><em>51 – 100</em></div>
+      <div class="band"><div class="c g3"></div><div><b>Moderate</b><span>Discomfort for lung, heart patients, children, elderly</span></div><em>101 – 200</em></div>
+      <div class="band"><div class="c g4"></div><div><b>Poor</b><span>Breathing discomfort on prolonged exposure</span></div><em>201 – 300</em></div>
+      <div class="band"><div class="c g5"></div><div><b>Very Poor</b><span>Respiratory illness on prolonged exposure</span></div><em>301 – 400</em></div>
+      <div class="band" style="border:0"><div class="c g6"></div><div><b>Severe</b><span>Affects healthy people, serious for the ill</span></div><em>401 – 500+</em></div>
+      <div class="card"><h4>What is PM2.5?</h4><p>Particles under 2.5 micrometres, about 30 times thinner than a hair. Small enough to pass from your lungs into your blood. In winter it comes from vehicles, crop burning, construction dust and cooking fires trapped under cold air.</p></div>
+      <p class="mu" style="font-size:9.5px;margin-top:8px">AirTruth computes the AQI from the latest 15-minute reading. CPCB's official figure uses a 24-hour average, so the two can differ.</p>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>The Indian AQI scale<small>Central Pollution Control Board</small></div><span class="mu">✕</span></div>
+      <div class="band"><div class="c g1"></div><div><b>Good</b><span>Minimal impact</span></div><em>0 – 50</em></div>
+      <div class="band"><div class="c g2"></div><div><b>Satisfactory</b><span>Minor discomfort to sensitive people</span></div><em>51 – 100</em></div>
+      <div class="band"><div class="c g3"></div><div><b>Moderate</b><span>Discomfort for lung, heart patients, children, elderly</span></div><em>101 – 200</em></div>
+      <div class="band"><div class="c g4"></div><div><b>Poor</b><span>Breathing discomfort on prolonged exposure</span></div><em>201 – 300</em></div>
+      <div class="band"><div class="c g5"></div><div><b>Very Poor</b><span>Respiratory illness on prolonged exposure</span></div><em>301 – 400</em></div>
+      <div class="band" style="border:0"><div class="c g6"></div><div><b>Severe</b><span>Affects healthy people, serious for the ill</span></div><em>401 – 500+</em></div>
+      <div class="card"><h4>What is PM2.5?</h4><p>Particles under 2.5 micrometres, about 30 times thinner than a hair. Small enough to pass from your lungs into your blood. In winter it comes from vehicles, crop burning, construction dust and cooking fires trapped under cold air.</p></div>
+      <p class="mu" style="font-size:9.5px;margin-top:8px">AirTruth computes the AQI from the latest 15-minute reading. CPCB's official figure uses a 24-hour average, so the two can differ.</p>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">Outside the app</h2>
+<div class="grid">
+
+  <div class="pair"><div class="cap"><h3>Alerts on the lock screen</h3><p>The 7:30 digest for all places, and last evening's threshold push.</p></div><div class="duo">
+    <div class="dark"><div class="phone lock"><div class="notch"></div>
+      <div class="time">7:30</div><div class="date">Tuesday, 16 December</div>
+      <div class="notif"><div class="h"><b>AirTruth</b><span>now</span></div><p><b>Severe at Home: 412.</b> N95 outside today. Riya's school is Very Poor (318). Office is Poor (276). Parents in Bengaluru: Satisfactory (84).</p></div>
+      <div class="notif" style="opacity:.7"><div class="h"><b>AirTruth</b><span>yesterday 5:10 pm</span></div><p><b>Riya's school crossed into Very Poor (312).</b> Keep windows shut this evening.</p></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone lock"><div class="notch"></div>
+      <div class="time">7:30</div><div class="date">Tuesday, 16 December</div>
+      <div class="notif"><div class="h"><b>AirTruth</b><span>now</span></div><p><b>Severe at Home: 412.</b> N95 outside today. Riya's school is Very Poor (318). Office is Poor (276). Parents in Bengaluru: Satisfactory (84).</p></div>
+      <div class="notif" style="opacity:.7"><div class="h"><b>AirTruth</b><span>yesterday 5:10 pm</span></div><p><b>Riya's school crossed into Very Poor (312).</b> Keep windows shut this evening.</p></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Share image</h3><p>What lands in the WhatsApp group. Attribution baked into the image.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Share</div><span class="mu">✕</span></div>
+      <div class="share"><div class="top g6"><div style="font-size:11px;opacity:.9">Lajpat Nagar, Delhi · Tue 16 Dec, 7:40 am</div><div class="n">412</div><div style="font-size:16px;font-weight:700">Severe</div><div style="font-size:10.5px;margin-top:6px">N95 outside. Keep children and elderly indoors.</div></div><div class="bot"><span>AirTruth · airtruth.in</span><span>Data: OAQ, CPCB</span></div></div>
+      <div class="btn">Share image</div>
+      <div class="btn ghost">Copy text</div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="ttl"><div>Share</div><span class="mu">✕</span></div>
+      <div class="share"><div class="top g6"><div style="font-size:11px;opacity:.9">Lajpat Nagar, Delhi · Tue 16 Dec, 7:40 am</div><div class="n">412</div><div style="font-size:16px;font-weight:700">Severe</div><div style="font-size:10.5px;margin-top:6px">N95 outside. Keep children and elderly indoors.</div></div><div class="bot"><span>AirTruth · airtruth.in</span><span>Data: OAQ, CPCB</span></div></div>
+      <div class="btn">Share image</div>
+      <div class="btn ghost">Copy text</div>
+      <div class="tabs"><div class="on">Now</div><div>Places</div><div>Map</div><div>Trend</div><div>About</div></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+  <div class="pair"><div class="cap"><h3>Home screen widgets (1.1)</h3><p>Small: one place. Medium: all places. Both refresh from the worker endpoint.</p></div><div class="duo">
+    <div class="dark"><div class="phone"><div class="notch"></div>
+      <div class="home"></div>
+      <div class="wg"><small>Home</small><div class="n">412</div><span class="pill g6">Severe</span><small style="margin-top:4px">14 min ago</small></div>
+      <div class="wgm"><small style="font-size:9px;color:var(--mu)">AirTruth · 7:40 am</small><div class="r"><span>Home</span><b style="color:#e02424">412 Severe</b></div><div class="r"><span>Riya's school</span><b style="color:#e02424">318 V. Poor</b></div><div class="r"><span>Office</span><b style="color:#ff9900">276 Poor</b></div><div class="r" style="border:0"><span>Parents</span><b style="color:#7cc24a">84 Satisf.</b></div></div>
+      <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div><div class="lbl">Dark</div></div>
+    <div class="light"><div class="phone"><div class="notch"></div>
+      <div class="home"></div>
+      <div class="wg"><small>Home</small><div class="n">412</div><span class="pill g6">Severe</span><small style="margin-top:4px">14 min ago</small></div>
+      <div class="wgm"><small style="font-size:9px;color:var(--mu)">AirTruth · 7:40 am</small><div class="r"><span>Home</span><b style="color:#e02424">412 Severe</b></div><div class="r"><span>Riya's school</span><b style="color:#e02424">318 V. Poor</b></div><div class="r"><span>Office</span><b style="color:#ff9900">276 Poor</b></div><div class="r" style="border:0"><span>Parents</span><b style="color:#7cc24a">84 Satisf.</b></div></div>
+      <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div><div class="lbl">Light</div></div>
+  </div></div>
+
+</div>
+
+</body>
+</html>

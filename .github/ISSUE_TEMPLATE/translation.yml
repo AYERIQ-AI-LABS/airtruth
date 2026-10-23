@@ -1,0 +1,45 @@
+name: Translation
+description: Offer a translation or report a problem in one.
+title: "[i18n]: "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AirTruth 1.0 ships in English. We plan translations in through this
+        template so the string file and the advice file move together.
+  - type: input
+    id: language
+    attributes:
+      label: Language and locale code
+      placeholder: "Hindi (hi-IN), Kannada (kn-IN), Odia (or-IN)"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this about?
+      options:
+        - I want to translate the app into this language
+        - A string in an existing translation is wrong
+        - A string is untranslatable or missing context
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: |
+        For a new language: are you a native speaker, and can you also review
+        the health advice entries (36 cards), which need the same care as the
+        English ones? For a wrong string: which screen, what it says, what it
+        should say.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I understand translations are contributed under the MIT licence.
+          required: true

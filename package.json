@@ -1,0 +1,17 @@
+{
+  "name": "airtruth",
+  "private": true,
+  "version": "0.0.0",
+  "description": "AirTruth: open-source Indian AQI app (Expo) with a Cloudflare Worker for alerts",
+  "license": "MIT",
+  "repository": "github:ayeriq/airtruth",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "lint": "pnpm -r run lint"
+  }
+}

@@ -1,0 +1,71 @@
+name: Wrong or misleading health advice
+description: An advice card says something inaccurate, unsourced or unsafe.
+title: "[advice]: "
+labels: ["advice-content", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Advice content is the most sensitive part of AirTruth. Every entry
+        must be sourced from CPCB, the Ministry of Health and Family Welfare,
+        or WHO guidance. Please tell us which entry is wrong and what source
+        you are relying on. The advice reviewer will respond.
+  - type: dropdown
+    id: band
+    attributes:
+      label: AQI band
+      options:
+        - Good (0-50)
+        - Satisfactory (51-100)
+        - Moderate (101-200)
+        - Poor (201-300)
+        - Very Poor (301-400)
+        - Severe (401-500+)
+    validations:
+      required: true
+  - type: dropdown
+    id: group
+    attributes:
+      label: Group
+      options:
+        - General
+        - Children
+        - Asthma or COPD
+        - Elderly
+        - Heart conditions
+        - Pregnant
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What the card currently says
+      description: Quote it as shown in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong with it
+      description: Inaccurate, overstated, understated, missing, unsafe, or unclear? Explain.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source you are relying on
+      description: A link or citation (CPCB, MoHFW, WHO, a peer-reviewed paper). Advice changes are not accepted without a source.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed wording (optional)
+      description: Keep it short, plain and non-prescriptive. Cards are general guidance, not medical advice.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I understand the card will keep the "General guidance, not medical advice" line.
+          required: true
