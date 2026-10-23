@@ -49,5 +49,8 @@ jobs:
 
       - run: pnpm test
 
+      - name: Advice content check
+        run: pnpm check:advice
+
       - name: Dependency audit (production, high and above)
         run: pnpm audit --prod --audit-level=high

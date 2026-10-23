@@ -223,7 +223,7 @@ US EPA AQI (for the optional scale toggle) uses the EPA breakpoint table in the 
 
 The advice is data, not code: one JSON file per language, keyed by band and group, with fields for effects, mask, outdoors, indoors, watch_for, and a source. The six bands times six groups is 36 entries per language.
 
-Source: CPCB's own health statements for each AQI band are the base for "effects". Precautions for sensitive groups are drawn from the Indian Ministry of Health and Family Welfare's air pollution advisory and the WHO guidance on particulate matter. Each entry cites which. Nothing in the file is invented; where guidance is thin for a group and band, the entry says to follow the general advice.
+Source: CPCB's own health statements for each AQI band are the base for "effects". Precautions for sensitive groups are drawn from the Indian Ministry of Health and Family Welfare's air pollution advisory and the WHO guidance on particulate matter. Each entry cites which. Nothing in the file is invented; where guidance is thin for a group and band, the entry says to follow the general advice. For 1.0 the document is the MoHFW NPCCHH "Health Advisory on Air Pollution" (2024), whose per-band table reproduces CPCB's health advisory; the quotes each entry relies on are kept in `packages/aqi/src/advice/SOURCES.md`. The `source` field names one or more of `CPCB National AQI`, `MoHFW air pollution advisory` and `WHO AQG 2021` joined by `+` with a space on each side, and ends with a space and `(general advice)` when a group entry repeats the general precautions; CI rejects anything else.
 
 Every advice card carries the line "General guidance, not medical advice."
 

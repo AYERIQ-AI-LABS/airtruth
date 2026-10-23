@@ -14,15 +14,18 @@
     "src"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check-advice": "jiti scripts/check-advice.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^22.20.5",
     "fast-check": "^4.10.2",
+    "jiti": "^2.7.0",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
   }
