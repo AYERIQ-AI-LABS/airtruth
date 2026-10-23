@@ -49,7 +49,7 @@ Baseline: `main` at `f728618`, `pnpm check` green, 38 tests. Live feeds fetched 
 ```text
 packages/aqi/
   src/station.ts                       schemas, parseFeed, kindOf, location/age/staleness, plausibility, validity
-  src/geo.ts                           haversineKm, nearestStation, cityCentroid, cityAverage
+  src/geo.ts                           haversineKm, nearestStation, cityGroups, findCity, cityAverage
   src/index.ts                         + exports from both
   test/fixtures/live-2026-10-23.json   real records from the live feeds (CC BY-NC-SA 4.0, OAQ)
   test/station.test.ts
@@ -242,6 +242,8 @@ test('isValidForNearest rejects future, stale, location-less and reading-less st
 
 ### Task 3: Geo queries (distance, nearest, city centroid, city average)
 
+> **Superseded API.** This task records the original build. The PR #53 reviews changed its interfaces: `cityCentroid` became `cityGroups` + `findCity`, `cityAverage` takes a `CityGroup`, `nearestStation` takes `{ maxKm, accept }` and returns a `Located` station. The current interfaces are the master plan's Task 3 block (marked ‡) and `packages/aqi/src/geo.ts`; see "PR #53 review fixes" at the end of this file.
+
 **Files:**
 - Create: `packages/aqi/src/geo.ts`, `packages/aqi/test/geo.test.ts`
 - Modify: `packages/aqi/src/index.ts`
@@ -346,7 +348,7 @@ test('cityAverage is capped only when the mean is 500 and a station was capped',
 
 - [ ] **Step 2: Accepted risks.** Add a row: Id `A7`; open: flatline detection (same value for 6 h → suspect); why: needs history the pure package does not have; revisit: issue #35, 1.1. Run `pnpm format` (the table is Prettier-aligned).
 
-- [ ] **Step 3: Gate.** `pnpm check` → green; 63 tests (38 + 15 station + 10 geo).
+- [ ] **Step 3: Gate.** `pnpm check` → green; 63 tests (38 + 15 station + 10 geo) at the time; 83 after the PR #53 review fixes (38 + 22 station + 23 geo).
 
 - [ ] **Step 4: Commit and PR.** Commit `docs: sync Task 3 interfaces and record A7 flatline remainder` (commitlint's `scope-enum` has no `plan` scope). Push, open the PR titled `feat(aqi): station schema, validity rules, nearest and city helpers`, body `Closes #4`, the audit findings above, and the cross-task findings below. Wait for CI green. Squash-merge so `main` gets the single commit message issue #4's definition of done names (the PR title).
 
@@ -379,3 +381,13 @@ All ten review findings fixed on the branch; checked against all five live feeds
 10. `validity()` returns `concentrations`, so a map marker screens once; `isReporting` drops the repeated `hasLocation` check inside `nearestStation`.
 
 Breaking for later tasks (master plan synced, marked ‡): `cityCentroid` removed; `cityAverage(group)`; `nearestStation`'s fourth argument is an options object.
+
+### Second review (Fable 5.1, 23 October)
+
+An independent review on a different model found no correctness bug and judged the PR safe to merge. Its findings, all addressed:
+
+1. Search built from reporting-only groups would drop a city whose monitors are all stale (most of OAQ Bengaluru today). Owner decision: Search covers the hierarchy. `cityGroups` gained an optional `accept` filter (default `isReporting`), and Task 15 adds groups from `cityGroups(stations, now, () => true)` with no reporting counterpart as "No current reading" rows; spec §7.3 says so.
+2. `Nearest.station` is now `Located`, so callers read coordinates without a null check.
+3. New tests: `findCity` picks the closer of two same-name groups both within 50 km; `cityAverage` breaks a worst-AQI tie by feed order; `parseTimestamp` accepts 29 February 2024, rejects 29 February 2026 and reads a `-05:30` offset. Each was checked by breaking the code it covers.
+4. This file's Task 3 block is marked superseded; the file map and test count are current.
+5. Master plan Task 13 passes `{ lat: place.lat, lon: place.lon }` to `findCity` after checking the optional fields; Task 15 writes `lat: group.centroid.lat, lon: group.centroid.lon`. Task 13 also notes the long-chain case (a saved centroid can fall more than 50 km from every fragment while middle stations are stale), and Task 15 notes OAQ's "Regional" city name.

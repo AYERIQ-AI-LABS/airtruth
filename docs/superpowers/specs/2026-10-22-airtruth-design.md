@@ -120,7 +120,7 @@ States:
 ### 7.3 Search
 
 - Text field searching city names and station names from the hierarchy endpoints across all providers, matched case-insensitively with simple prefix and contains matching.
-- Results grouped by city, then stations within it. Selecting a city saves the city centroid as the place (computed as the mean of its valid stations); selecting a station saves that station. The feeds carry no state, so same-name stations more than 50 km apart are listed as separate cities (live data has two Aurangabads 1,086 km apart), and a saved city is matched back by name and saved centroid.
+- Results grouped by city, then stations within it. Selecting a city saves the city centroid as the place (computed as the mean of its valid stations); selecting a station saves that station. The feeds carry no state, so same-name stations more than 50 km apart are listed as separate cities (live data has two Aurangabads 1,086 km apart), and a saved city is matched back by name and saved centroid. A city whose monitors are all stale is still listed, marked "No current reading", and its centroid comes from those stale stations so it can be saved (owner decision, 23 October); a city with no located station has no city row.
 - A "Use my current location" row at the top.
 - Also used as the fallback on first run when location is denied.
 
