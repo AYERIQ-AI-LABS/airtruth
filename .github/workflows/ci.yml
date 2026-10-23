@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # v6.1.0 or later is required for pnpm 12 (native binary with a postinstall step).
       # Third-party action, so pinned to a commit SHA (CodeQL actions/unpinned-tag);
