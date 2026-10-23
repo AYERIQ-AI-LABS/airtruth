@@ -8,14 +8,14 @@ pnpm comes from corepack (`corepack enable`), not a global install. The version 
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check        # the real gate, mirrors CI: typecheck, lint, lint:smoke, format:check, test, prod audit
+pnpm check        # the real gate, mirrors CI: typecheck, lint, lint:smoke, format:check, test, check:advice, prod audit
 pnpm --filter @airtruth/aqi test                                   # one workspace
 pnpm --filter @airtruth/aqi exec vitest run test/aqi.test.ts       # one file
 pnpm --filter @airtruth/aqi exec vitest run -t "PM2.5 900 caps"    # by test name
 pnpm format       # Prettier owns formatting; CI fails on format:check
 ```
 
-Run `pnpm check` before calling any change done. Passing `pnpm test` alone is not enough, because CI also runs lint:smoke, format:check and the audit. CI also runs commitlint on the PR title, which `pnpm check` does not, so write the title as a Conventional Commit too.
+Run `pnpm check` before calling any change done. Passing `pnpm test` alone is not enough, because CI also runs lint:smoke, format:check, the advice content check and the audit. CI also runs commitlint on the PR title, which `pnpm check` does not, so write the title as a Conventional Commit too.
 
 ## Layout
 

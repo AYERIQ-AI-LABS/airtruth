@@ -83,6 +83,21 @@ describe('group-specific advice', () => {
     each(FROM_MODERATE, ['pregnant'], (a) => expect(a.effects).toMatch(/womb|unborn/i));
   });
 
+  test('asthma_copd and heart are told to stay indoors from poor', () => {
+    each(FROM_POOR, ['asthma_copd', 'heart'], (a) => expect(a.outdoors).toMatch(/indoors/i));
+  });
+
+  test('every group gets the danger symptoms and a doctor from poor', () => {
+    each(FROM_POOR, GROUPS, (a) => {
+      expect(a.watch_for).toMatch(/breathless/i);
+      expect(a.watch_for).toMatch(/doctor/i);
+    });
+  });
+
+  test('asthma_copd watches for wheezing from poor', () => {
+    each(FROM_POOR, ['asthma_copd'], (a) => expect(a.watch_for).toMatch(/wheezing/i));
+  });
+
   test('everyone is told to stay indoors at severe', () => {
     each(['severe'], GROUPS, (a) => expect(a.outdoors).toMatch(/indoors/i));
   });
