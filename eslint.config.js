@@ -37,6 +37,8 @@ export default tseslint.config(
       'worker/test/env.d.ts',
       '.superpowers/**',
       '.remember/**',
+      // Git worktrees for branch work (CLAUDE.md): each is a full copy of the repo.
+      '.claude/worktrees/**',
       'docs/mockups/**',
       'pnpm-lock.yaml',
     ],

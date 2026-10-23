@@ -31,6 +31,8 @@ app/web-build/
 .superpowers/
 .remember/
 .eslintcache
+# git worktrees for branch work (see CLAUDE.md)
+.claude/worktrees/
 
 # editors and OS
 .idea/
