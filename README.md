@@ -70,7 +70,7 @@ pnpm lint
 Per-workspace instructions are added as each workspace lands:
 
 - `packages/aqi`: `pnpm --filter @airtruth/aqi test`
-- `worker`: scaffolded in Task 6 of the plan (wrangler dev, D1 migrations)
+- `worker`: `pnpm --filter @airtruth/worker test`; running it locally and deploying it are in [worker/README.md](worker/README.md)
 - `app`: scaffolded in Task 10 of the plan (Expo dev build; MapLibre needs
   no key, Google Maps activates when `GOOGLE_MAPS_API_KEY` is supplied)
 

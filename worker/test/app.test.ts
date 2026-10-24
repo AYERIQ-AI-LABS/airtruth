@@ -1,0 +1,93 @@
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Env } from '../src/env';
+import { createApp } from '../src/index';
+import {
+  at,
+  EXP,
+  failing,
+  fetchMock,
+  handshake,
+  KEY,
+  KEY_ENCODED,
+  signature,
+  T0,
+} from './fixtures';
+
+const noKey: Env = { DB: env.DB };
+
+// D1 storage is shared by the tests in one file, so each test starts empty.
+beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM meta').run();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const appAt = (unixSeconds: number, f: typeof fetch) =>
+  createApp({ fetch: f, now: () => at(unixSeconds) });
+
+test('GET /v1/session returns the session JSON with a 5-minute public cache', async () => {
+  const res = await appAt(T0, fetchMock(handshake(EXP))).request('/v1/session', {}, noKey);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({
+    baseUrl: 'https://oaq.notf.in/v1/',
+    signature: signature(EXP),
+    expiresAt: EXP,
+  });
+  expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+});
+
+test('GET /session is 404', async () => {
+  const res = await appAt(T0, fetchMock(handshake(EXP))).request('/session', {}, noKey);
+  expect(res.status).toBe(404);
+});
+
+test('GET /v1/session is 502 no-store when the only session is inside its last 30 minutes', async () => {
+  const f = fetchMock(handshake(EXP));
+  expect((await appAt(T0, f).request('/v1/session', {}, noKey)).status).toBe(200);
+  f.mockImplementation(failing);
+  const res = await appAt(EXP - 1800, f).request('/v1/session', {}, noKey);
+  expect(f).toHaveBeenCalledTimes(2);
+  expect(res.status).toBe(502);
+  expect(await res.json()).toEqual({ error: 'upstream' });
+  expect(res.headers.get('cache-control')).toBe('no-store');
+});
+
+test('GET /v1/session is 502 no-store when there is no session', async () => {
+  const res = await appAt(T0, fetchMock(failing)).request('/v1/session', {}, noKey);
+  expect(res.status).toBe(502);
+  expect(await res.json()).toEqual({ error: 'upstream' });
+  expect(res.headers.get('cache-control')).toBe('no-store');
+});
+
+test('the key never appears in the response', async () => {
+  const withKey: Env = { DB: env.DB, OAQ_API_KEY: KEY };
+  const res = await appAt(T0, fetchMock(handshake(EXP))).request('/v1/session', {}, withKey);
+  expect(res.status).toBe(200);
+  const text = `${await res.text()}\n${JSON.stringify([...res.headers])}`;
+  expect(text.includes(KEY) || text.includes(KEY_ENCODED)).toBe(false);
+});
+
+test('an unexpected error is 500 internal with no detail', async () => {
+  const spies = [
+    vi.spyOn(console, 'log').mockImplementation(() => undefined),
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined),
+    vi.spyOn(console, 'error').mockImplementation(() => undefined),
+  ];
+  const brokenDb = {
+    prepare() {
+      throw new Error('boom secret');
+    },
+  } as unknown as D1Database;
+  const res = await appAt(T0, fetchMock(handshake(EXP))).request('/v1/session', {}, {
+    DB: brokenDb,
+  } satisfies Env);
+  expect(res.status).toBe(500);
+  expect(await res.json()).toEqual({ error: 'internal' });
+  expect(res.headers.get('cache-control')).toBe('no-store');
+  const output = spies.flatMap((s) => s.mock.calls.flat().map(String)).join('\n');
+  expect(output).toContain('unhandled_error');
+  expect(output).not.toContain('boom secret');
+});
