@@ -18,7 +18,7 @@ Baseline: `main` at `4db4498`, 221 tests green. Branch `feat/worker-scaffold`, w
 2. **P2: the toolchain works on this Windows machine.** A scratch worker with Hono, Vitest 5.0.5 and the plugin passed a route test and a D1 query. `readD1Migrations` (package root) plus `applyD1Migrations` (`cloudflare:test`) in a setup file applied a multi-line `CREATE TABLE`. `app.request('/session')` on a `/v1`-mounted sub-app returned 404.
 3. **P3: D1 storage is isolated per test file, not per test.** A row inserted in one test was visible to the next test in the same file, but not in another file. Tests that need an empty `meta` must clear it in `beforeEach`.
 4. **P4: `wrangler types --include-env=false` writes a 625 KB file.** `@cloudflare/workers-types` 5.20261024.1 (current, not deprecated) typechecks the same code, including `cloudflare:workers` and a `Cloudflare.Env` augmentation, with no generated file.
-5. **P5: pnpm 12 fails the install on blocked build scripts.** `pnpm install` stopped with `ERR_PNPM_IGNORED_BUILDS` for `esbuild@0.28.2` and `workerd@1.20261019.1`. Adding `allowBuilds: { esbuild: true, workerd: true }` to `pnpm-workspace.yaml` made it pass. `pnpm audit --prod --audit-level=high` with `hono` and `zod` added: no known vulnerabilities.
+5. **P5: pnpm 12 fails the install on blocked build scripts, and holds back packages under a day old.** `pnpm install` stopped with `ERR_PNPM_IGNORED_BUILDS` for `esbuild@0.28.2` and `workerd@1.20261019.1`. Adding `allowBuilds: { esbuild: true, workerd: true }` to `pnpm-workspace.yaml` made it pass. `pnpm audit --prod --audit-level=high` with `hono` and `zod` added: no known vulnerabilities. pnpm 12's default one-day `minimumReleaseAge` rejects `@cloudflare/workers-types@5.20261024.1` (published 24 October), and `pnpm install` then quietly appends a `minimumReleaseAgeExclude` entry to `pnpm-workspace.yaml`. A floor of `^5.20261019.1` (the bundled workerd's date) lets pnpm pick the newest build that passes the policy.
 6. **P6: the live keyless handshake** returns `{"baseUrl":"https://oaq.notf.in/v1/","signature":"URLPrefix=aHR0cHM6Ly9vYXEubm90Zi5pbi92MS8=&Expires=1792912318&KeyName=prod-key-1&Signature=niWUxWyCtO3PIEAx5TqjAuCA8sE="}`. `Expires` is Unix seconds, 24 hours ahead.
 
 ## Decisions (need owner sign-off before Task 1 starts)
@@ -49,7 +49,7 @@ Baseline: `main` at `4db4498`, 221 tests green. Branch `feat/worker-scaffold`, w
 
 1. OAQ answers 200 with something that is not the expected JSON (an HTML error page, `{}`, a signature with no `Expires` or `Expires=abc`, an `http:` base URL). This must never produce a session, a `NaN` expiry or a stored row. Test in Task 2.
 2. A refresh exactly at `EXP − 1800` must refresh, and the route must treat that same instant as "inside the last 30 minutes". `getSession` and the route share `isFresh`, so they cannot disagree. Tests in Tasks 2 and 3.
-3. OAQ is down for an hour. Requests must cause at most one handshake per 60 s, and must keep serving the stored session to the worker while it is unexpired. Test in Task 2.
+3. OAQ is down for an hour. Sequential requests must cause at most one handshake per 60 s, and must keep serving the stored session to the worker while it is unexpired. Test in Task 2. Concurrent requests that arrive before `session_retry_at` is written may each handshake once. That is accepted: the duplicates are harmless (last write wins, and every session is valid), and an in-isolate lock would add shared module state to the tests for little gain.
 4. A runtime `fetch` error whose message contains the full URL with `&token=` must not leak the key through the thrown error or the logs. Test in Task 2.
 5. A key containing `+`, `&` or `=` must reach OAQ intact (`encodeURIComponent`), not split the query string. Test in Task 2.
 
@@ -92,16 +92,16 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
   - `test/env.d.ts`: `declare global { namespace Cloudflare { interface Env extends WorkerEnv { TEST_MIGRATIONS: D1Migration[] } } }`, with type imports of `Env as WorkerEnv` from `../src/env` and `D1Migration` from `cloudflare:test` (form verified in the probe)
 
 - [ ] **Step 1: Scaffold the workspace**
-  - `package.json`: `name` `@airtruth/worker`, `private`, `"type": "module"`, `license` MIT. Scripts: `"typecheck": "tsc --noEmit"`, `"test": "vitest run"`, `"dev": "wrangler dev"`. Dependencies: `hono ^4.13.13`, `zod ^4.6.7`. Dev dependencies: `@cloudflare/vitest-plugin ^1.4.7`, `@cloudflare/workers-types ^5.20261024.1`, `typescript ^5.9.3`, `vitest ^5.0.5`, `wrangler ^4.152.0`.
+  - `package.json`: `name` `@airtruth/worker`, `private`, `"type": "module"`, `license` MIT. Scripts: `"typecheck": "tsc --noEmit"`, `"test": "vitest run"`, `"dev": "wrangler dev"`. Dependencies: `hono ^4.13.13`, `zod ^4.6.7`. Dev dependencies: `@cloudflare/vitest-plugin ^1.4.7`, `@cloudflare/workers-types ^5.20261019.1`, `typescript ^5.9.3`, `vitest ^5.0.5`, `wrangler ^4.152.0`.
   - `tsconfig.json`: extends `../tsconfig.base.json`; `noEmit: true`; `types: ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]`; `include: ["src", "test", "vitest.config.ts"]`.
-  - `wrangler.toml`: `name = "airtruth"`, `main = "src/index.ts"`, `compatibility_date = "2026-10-15"` (not after the installed workerd's 2026-10-19). One `[[d1_databases]]`: `binding = "DB"`, `database_name = "airtruth"`, `database_id = "00000000-0000-0000-0000-000000000000"` with a comment saying to replace it with the id `wrangler d1 create` prints. Then `migrations_dir = "migrations"` and `[triggers] crons = ["*/15 * * * *"]`.
+  - `wrangler.toml`: `name = "airtruth"`, no `main` yet, `compatibility_date = "2026-10-15"` (not after the installed workerd's 2026-10-19). One `[[d1_databases]]`: `binding = "DB"`, `database_name = "airtruth"`, `database_id = "00000000-0000-0000-0000-000000000000"` with a comment saying to replace it with the id `wrangler d1 create` prints. Then `migrations_dir = "migrations"` and `[triggers] crons = ["*/15 * * * *"]`.
   - `vitest.config.ts`: `defineConfig(async () => ({ plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.toml' }, miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations') } } })], test: { setupFiles: ['./test/apply-migrations.ts'] } }))`.
   - `test/apply-migrations.ts`: `await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)`, with `env` from `cloudflare:workers`.
-  - `src/index.ts` is created in Task 3. Until then, `wrangler.toml`'s `main` points at a missing file, which the tests do not need. Do not add a placeholder.
+  - `wrangler.toml` gets `main = "src/index.ts"` in Task 3, together with that file. The plugin imports `main` eagerly, so a `main` pointing at a missing file makes every test fail with `Cannot find module …/src/index.ts` (verified in review).
   - Write `0001_init.sql` now, and stub `db.ts` so that `getMeta` always returns `null` and `setMeta` does nothing.
-  - Append `allowBuilds:` with `esbuild: true` and `workerd: true` to `pnpm-workspace.yaml`, then run `pnpm install`. Expected: it ends with `Done`, with no `ERR_PNPM_IGNORED_BUILDS`.
+  - Append `allowBuilds:` with `esbuild: true` and `workerd: true` to `pnpm-workspace.yaml`, then run `pnpm install`. Expected: it ends with `Done`, with no `ERR_PNPM_IGNORED_BUILDS` or `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`. Afterwards, `git diff pnpm-workspace.yaml` must show only the `allowBuilds` block. If pnpm added a `minimumReleaseAgeExclude` entry, lower that dependency's floor instead of committing the exclusion.
 
-- [ ] **Step 2: Write the failing tests** in `test/db.test.ts`, with `beforeEach(() => env.DB.prepare('DELETE FROM meta').run())` (P3):
+- [ ] **Step 2: Write the failing tests** in `test/db.test.ts`, with `beforeEach(() => env.DB.prepare('DELETE FROM meta').run())` (P3). Every test file imports `env` from `cloudflare:workers` (the `cloudflare:test` `env` is deprecated):
   - `'migration creates meta, registrations and place_state'`: `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (…)`, sorted, equals `['meta', 'place_state', 'registrations']`.
   - `'getMeta returns null for a missing key'`: `expect(await getMeta(env.DB, 'nope')).toBeNull()`.
   - `'setMeta stores and then overwrites a value'`: `setMeta(…, 'k', 'a')`, then `setMeta(…, 'k', 'b')`; `getMeta` gives `'b'`, and `SELECT count(*)` for that key is `1`.
@@ -158,7 +158,7 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
   - `'failed refresh returns the stored session while unexpired, throws once expired'`: store at `T0`; with a failing fetch, a call at `EXP − 600` returns the stored session (`expiresAt === EXP`), and a call at `EXP` rejects.
   - `'corrupt stored session is treated as missing'`: `setMeta('session', '{oops')`; `getSession` fetches and returns the new session, and the row is now valid JSON.
   - `'OAQ_API_KEY never leaks into errors or logs'`: spy on `console.log`, `console.warn` and `console.error`, with the key env. The fetch rejects with `new TypeError('connect failed: ' + url)`. The thrown error's `message`, plus every spy call's arguments joined, contain neither `sec+r&t=` nor `sec%2Br%26t%3D`. Then repeat on a successful handshake (Review Focus 4).
-  - `'logs are single-line JSON with an event field'`: every `console.log` argument across a success and a failure parses with `JSON.parse`, has a string `event`, and contains no `\n`.
+  - `'logs are single-line JSON with an event field'`: across one success and one failure, `console.log` is called exactly twice, with events `session_refreshed` and then `session_handshake_failed`. Each argument parses with `JSON.parse`, has a string `event`, and contains no `\n`. Against the stub this fails, because it logs nothing.
 
 - [ ] **Step 3: Run to verify failure.** `pnpm --filter @airtruth/worker exec vitest run test/session.test.ts`. Expected: every test fails on an assertion, not an import error. The causes are a `NaN` `expiresAt`, a resolve where a rejection was expected, or a fetch count of 0.
 
@@ -174,7 +174,7 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
 
 **Files:**
 - Create: `worker/src/index.ts`
-- Modify: `worker/README.md`, `README.md` (the worker line), `.claude/rules/worker.md` (pool-workers → vitest-plugin), `CLAUDE.md` (Layout: `worker/` is no longer a placeholder), `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` (Tech Stack line and Task 6: D1, D2, D3, D4; drop the vitest pin, `worker-configuration.d.ts` and `.prettierignore`), `docs/tech/2026-10-22-airtruth-1.0-technology.md` (ADR line 245: the test integration package), `docs/governance/accepted-risks.md` (A6, D8)
+- Modify: `worker/wrangler.toml` (`main = "src/index.ts"`), `worker/README.md`, `README.md` (the worker line), `.claude/rules/worker.md` (pool-workers → vitest-plugin), `CLAUDE.md` (Layout: `worker/` is no longer a placeholder), `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` (Tech Stack line and Task 6: D1, D2, D3, D4; drop the vitest pin, `worker-configuration.d.ts` and `.prettierignore`), `docs/tech/2026-10-22-airtruth-1.0-technology.md` (ADR line 245: the test integration package), `docs/governance/accepted-risks.md` (A6, D8)
 - Test: `worker/test/app.test.ts`
 
 **Interfaces:**
@@ -195,12 +195,12 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
   - `'GET /session is 404'`.
   - `'GET /v1/session is 502 no-store when the only session is inside its last 30 minutes'`: store at `T0`; with a failing fetch at `EXP − 1800`, the status is `502`, the body is `{ error: 'upstream' }` and `cache-control` is `'no-store'` (Review Focus 2).
   - `'GET /v1/session is 502 no-store when there is no session'`.
-  - `'the key never appears in the response'`: with the key env and a good handshake, neither `await res.text()` nor `JSON.stringify([...res.headers])` contains the key or its encoding.
+  - `'the key never appears in the response'`: with the key env and a good handshake, `res.status` is `200`, and neither `await res.text()` nor `JSON.stringify([...res.headers])` contains the key or its encoding.
   - `'an unexpected error is 500 internal with no detail'`: the env `DB` is `{ prepare() { throw new Error('boom secret') } } as unknown as D1Database`. The status is `500`, the body is exactly `{ error: 'internal' }`, and no console output contains `'boom secret'`.
 
 - [ ] **Step 3: Run to verify failure.** `pnpm --filter @airtruth/worker exec vitest run test/app.test.ts`. Expected: status assertions fail (`503` ≠ `200` or `502`); the 404 test passes.
 
-- [ ] **Step 4: Implement** `createApp` and the route as specified (D4: `const doFetch = deps.fetch ?? fetch`, then call `doFetch`).
+- [ ] **Step 4: Implement** `createApp` and the route as specified, and add `main = "src/index.ts"` to `wrangler.toml` (D4: `const doFetch = deps.fetch ?? fetch`, then call `doFetch`).
 
 - [ ] **Step 5: Smoke-test the real worker.**
   1. `pnpm --filter @airtruth/worker exec wrangler d1 migrations apply DB --local`, then `pnpm --filter @airtruth/worker dev`.
@@ -212,8 +212,8 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
   - `worker/README.md`: what the worker does, and the local steps (`d1 migrations apply DB --local`, an optional key in untracked `worker/.dev.vars`, `wrangler dev`, deleting `.wrangler/state` after editing `0001` in place).
   - Then the deploy steps, marked as needing an account: `wrangler d1 create airtruth`, copying the `database_id` into `wrangler.toml`, `d1 migrations apply DB --remote`, `wrangler secret put OAQ_API_KEY`.
   - The root `README.md` worker line points to it.
-  - Then the other files in the Modify list. In `accepted-risks.md`, add the row: "A6: the deprecation policy in `docs/api/` is not written yet; Task 9b writes it."
+  - Then the other files in the Modify list. In `accepted-risks.md`, add a row in its four columns. Id: `A6`. What is open: "The `/v1` prefix is in place (Task 6); the deprecation policy in `docs/api/` is not written yet." Why: "It describes how `/v1` is retired, and no route has a successor yet." Revisit: "Task 9b, `docs/api/worker-v1.md`."
 
 - [ ] **Step 7: Verify.** Run `pnpm check`; it should be green. Then search for leftovers: `git grep -n "vitest-pool-workers\|worker-configuration\|airtruth-worker" -- docs .claude CLAUDE.md README.md` should list only historical mentions in the Task 5 plan and accepted-risks, if any.
 
-- [ ] **Step 8: Commit** `feat(worker): GET /v1/session; sync plan, spec and docs`. Push with `git push -u origin feat/worker-scaffold`. Open the PR titled `feat(worker): scaffold, D1 schema and OAQ session proxy` with `Closes #7`, writing the body to a file for `gh pr create --body-file`.
+- [ ] **Step 8: Commit** `feat(worker): GET /v1/session; sync plan, spec and docs`. Push with `git push -u origin feat/worker-scaffold`. Open the PR titled `feat(worker): scaffold, D1 schema and OAQ session proxy` with `Closes #7`. The body notes that the work landed as three commits (merge method is free per the owner) and lists decisions D1–D8. Edit issue #7's Deliverables to read `@cloudflare/vitest-plugin` instead of `@cloudflare/vitest-pool-workers`. Write the PR body to a file for `gh pr create --body-file`.
