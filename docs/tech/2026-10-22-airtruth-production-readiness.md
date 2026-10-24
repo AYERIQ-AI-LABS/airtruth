@@ -76,7 +76,7 @@ Each row: the gap, why it matters, the fix, and the tier. "Plan" names the task 
 | S6 | Android hardening unspecified | Cleartext traffic, debuggable builds, unobfuscated code | `network_security_config` with cleartext disabled; R8 minification and resource shrinking in release; `allowBackup=false`; Play App Signing | 0 | 22 |
 | S7 | No threat model | Security decisions are ad hoc | One-page STRIDE table in `docs/security/threat-model.md` covering app, worker, push, build pipeline | 0 | 24 |
 | S8 | No vulnerability disclosure policy | Researchers have nowhere to report | `SECURITY.md` with contact, scope, 90-day disclosure window | 0 | 1b |
-| S9 | Privacy policy not aligned to Indian law | India's Digital Personal Data Protection Act 2023 applies to any app processing Indian users' data | Policy states purpose, consent moment (the alerts toggle), retention (90 days idle), the right to erasure (Settings → Delete), and a grievance contact; consent is recorded with a timestamp in the registration | 0 | 21b |
+| S9 | Privacy policy not aligned to Indian law | India's Digital Personal Data Protection Act 2023 applies to any app processing Indian users' data | Policy states purpose, consent moment (the alerts toggle), retention (90 days idle), the right to erasure (Settings → Delete), and a grievance contact; consent is recorded with a timestamp in the registration | 0 | 8 (consent field), 21b |
 | S10 | Children's data not addressed | Play Families policy and DPDP both ask | App declared not directed at children; no age-gated features; stated in policy and Play questionnaire | 0 | 21b |
 | S11 | No Terms of Use and no third-party licence notices | Store and OSS compliance | Terms page; generated open-source licences screen in About | 0 | 21b |
 

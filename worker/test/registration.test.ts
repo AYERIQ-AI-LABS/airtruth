@@ -8,7 +8,10 @@ import {
   listRegistrations,
   upsertRegistration,
 } from '../src/db';
-import { INSTALL_ID, NOW_IST, PUSH_TOKEN, rawRegistration } from './fixtures';
+import { bearerSecret, sameHash, sha256Hex } from '../src/auth';
+import type { Env } from '../src/env';
+import { createApp } from '../src/index';
+import { INSTALL_ID, NOW_IST, PUSH_TOKEN, rawRegistration, SECRET_A, SECRET_B } from './fixtures';
 
 const db = env.DB;
 const now = new Date(NOW_IST);
@@ -211,5 +214,175 @@ describe('registration storage', () => {
     ]);
     expect(await placeState('old-0000000000000')).toEqual([]);
     expect(await placeState('new-0000000000000')).toEqual(['home']);
+  });
+});
+
+describe('PUT and DELETE /v1/alerts/:installId', () => {
+  const app = createApp({ now: () => now });
+  const e: Env = { DB: env.DB };
+  const path = `/v1/alerts/${INSTALL_ID}`;
+  const put = (secret: string | null, body: unknown = rawRegistration(), id = INSTALL_ID) =>
+    app.request(
+      `/v1/alerts/${id}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(secret === null ? {} : { Authorization: `Bearer ${secret}` }),
+        },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      },
+      e,
+    );
+  const del = (headers: Record<string, string>, id = INSTALL_ID) =>
+    app.request(`/v1/alerts/${id}`, { method: 'DELETE', headers }, e);
+  const bearer = (secret: string) => ({ Authorization: `Bearer ${secret}` });
+
+  test('PUT with a new id and a bearer stores it: 204 no-store', async () => {
+    const res = await put(SECRET_A);
+    expect(res.status).toBe(204);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await getSecretHash(db, INSTALL_ID)).toBe(await sha256Hex(SECRET_A));
+  });
+
+  test('PUT stores 28.5512005 as 28.551', async () => {
+    await put(SECRET_A);
+    expect((await listRegistrations(db)).rows[0]?.places[0]).toMatchObject({ lat: 28.551 });
+  });
+
+  test('the same id with another secret is 403 and changes nothing', async () => {
+    await put(SECRET_A);
+    const res = await put(SECRET_B, rawRegistration({ digestTime: '09:00' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'forbidden' });
+    expect((await listRegistrations(db)).rows[0]?.digestTime).toBe('07:30');
+  });
+
+  test.each([
+    ['missing', {}],
+    ['Basic', { Authorization: 'Basic xyz' }],
+    ['bare Bearer', { Authorization: 'Bearer' }],
+    ['42 characters', { Authorization: `Bearer ${'A'.repeat(42)}` }],
+    ['44 characters', { Authorization: `Bearer ${'A'.repeat(44)}` }],
+    ['two spaces', { Authorization: `Bearer  ${SECRET_A}` }],
+    ['lowercase scheme', { Authorization: `bearer ${SECRET_A}` }],
+    ['a padding character', { Authorization: `Bearer ${'A'.repeat(42)}=` }],
+  ])('Authorization %s is 401 with WWW-Authenticate', async (_name, headers) => {
+    for (const res of [
+      await app.request(
+        path,
+        { method: 'PUT', headers, body: JSON.stringify(rawRegistration()) },
+        e,
+      ),
+      await del(headers),
+    ]) {
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: 'unauthorized' });
+      expect(res.headers.get('www-authenticate')).toBe('Bearer');
+    }
+    expect(await getSecretHash(db, INSTALL_ID)).toBeNull();
+  });
+
+  test('an install id outside 16–64 url-safe characters is 400, for PUT and for DELETE', async () => {
+    for (const id of ['short', 'a'.repeat(65), 'abcdefghijklmno%2F']) {
+      const p = await put(SECRET_A, rawRegistration(), id);
+      const d = await del(bearer(SECRET_A), id);
+      for (const res of [p, d]) {
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: 'invalid install id' });
+      }
+    }
+  });
+
+  test('an invalid push token is 400 with zod issues', async () => {
+    const res = await put(SECRET_A, rawRegistration({ pushToken: 'abc' }));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; issues: { path: unknown[] }[] };
+    expect(body.error).toBe('invalid registration');
+    expect(body.issues[0]?.path).toContain('pushToken');
+    expect(await getSecretHash(db, INSTALL_ID)).toBeNull();
+  });
+
+  test('11 places is 400', async () => {
+    const one = rawRegistration().places[0]!;
+    const places = Array.from({ length: 11 }, (_, i) => ({ ...one, key: `p${i}` }));
+    expect((await put(SECRET_A, rawRegistration({ places }))).status).toBe(400);
+  });
+
+  test('a non-JSON body is 400 invalid json', async () => {
+    const res = await put(SECRET_A, '{not json');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid json' });
+  });
+
+  test('a 17 KB body is 413', async () => {
+    const res = await put(SECRET_A, rawRegistration({ padding: 'x'.repeat(17 * 1024) }));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'too large' });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  test('a wrong secret is 403 even when the body is invalid', async () => {
+    await put(SECRET_A);
+    expect((await put(SECRET_B, rawRegistration({ pushToken: 'abc' }))).status).toBe(403);
+  });
+
+  test('DELETE is 204 twice and removes place_state', async () => {
+    await put(SECRET_A);
+    await addPlaceState('home');
+    for (let i = 0; i < 2; i++) {
+      const res = await del(bearer(SECRET_A));
+      expect(res.status).toBe(204);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+    expect(await getSecretHash(db, INSTALL_ID)).toBeNull();
+    expect(await placeState()).toEqual([]);
+  });
+
+  test('DELETE of an unknown id is 204 with any secret; without a header it is 401', async () => {
+    expect((await del(bearer(SECRET_B))).status).toBe(204);
+    expect((await del({})).status).toBe(401);
+  });
+
+  test('DELETE with the wrong secret is 403 and deletes nothing', async () => {
+    await put(SECRET_A);
+    const res = await del(bearer(SECRET_B));
+    expect(res.status).toBe(403);
+    expect(await getSecretHash(db, INSTALL_ID)).not.toBeNull();
+  });
+
+  test('logs carry the id tag only', async () => {
+    await put(SECRET_A);
+    await put(SECRET_B);
+    await del(bearer(SECRET_A));
+    expect(logs.length).toBeGreaterThanOrEqual(3);
+    for (const line of logs) {
+      for (const secret of [INSTALL_ID, SECRET_A, SECRET_B, PUSH_TOKEN, '28.551', '77.274']) {
+        expect(line).not.toContain(secret);
+      }
+      const parsed = JSON.parse(line) as { event?: unknown; id?: unknown };
+      expect(typeof parsed.event).toBe('string');
+      expect(parsed.id).toMatch(/^[0-9a-f]{8}$/);
+    }
+    expect(logs.map((l) => (JSON.parse(l) as { event: string }).event)).toEqual([
+      'registration_saved',
+      'registration_forbidden',
+      'registration_deleted',
+    ]);
+  });
+});
+
+describe('auth helpers', () => {
+  test('bearerSecret accepts exactly "Bearer " plus 43 base64url characters', () => {
+    expect(bearerSecret(`Bearer ${SECRET_A}`)).toBe(SECRET_A);
+    expect(bearerSecret(`Bearer ${'-_'.repeat(21)}a`)).toBe(`${'-_'.repeat(21)}a`);
+    expect(bearerSecret(undefined)).toBeNull();
+    expect(bearerSecret(`Bearer ${SECRET_A} `)).toBeNull();
+  });
+
+  test('sameHash is true only for identical strings', () => {
+    expect(sameHash('abc', 'abc')).toBe(true);
+    expect(sameHash('abc', 'abd')).toBe(false);
+    expect(sameHash('abc', 'abcd')).toBe(false);
   });
 });
