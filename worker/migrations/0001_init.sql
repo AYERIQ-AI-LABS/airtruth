@@ -1,0 +1,28 @@
+-- Edited in place until the first deploy of any environment; after that,
+-- every change is a new numbered file.
+
+CREATE TABLE meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE registrations (
+  install_id TEXT PRIMARY KEY,
+  push_token TEXT NOT NULL,
+  tz TEXT NOT NULL,
+  digest_time TEXT NOT NULL,
+  digest_enabled INTEGER NOT NULL,
+  threshold_band INTEGER NOT NULL,
+  places_json TEXT NOT NULL,
+  last_digest_date TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE place_state (
+  install_id TEXT NOT NULL,
+  place_key TEXT NOT NULL,
+  last_band INTEGER,
+  armed INTEGER NOT NULL DEFAULT 1,
+  last_push_at TEXT,
+  PRIMARY KEY (install_id, place_key)
+);
