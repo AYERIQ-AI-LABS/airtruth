@@ -51,14 +51,19 @@ Run one workspace's tests with `pnpm --filter <name> test`, for example
 The advice shown for each AQI band and group (`packages/aqi/src/advice/en.json`)
 is the most sensitive content in the app. Changes to it must be:
 
-1. **Sourced.** Every entry cites its source: CPCB's health statements for the
-   band, the Ministry of Health and Family Welfare advisory, or WHO guidance
-   on particulate matter. Nothing is invented. Where guidance is thin for a
-   group and band, the entry says to follow the general advice.
+1. **Sourced.** Every entry traces to a quote in
+   [`packages/aqi/src/advice/SOURCES.md`](packages/aqi/src/advice/SOURCES.md):
+   CPCB's health advisory for the band, the Ministry of Health and Family
+   Welfare (NPCCHH) air pollution advisory, or WHO guidance. Nothing is
+   invented; add the quote there before an entry relies on it. Where an entry
+   repeats the general advice, its `source` ends `(general advice)`.
 2. **Cited in the file.** The citation lives next to the text, in the schema's
    `source` field, not only in the pull request.
-3. **Schema-checked.** `pnpm --filter @airtruth/aqi test` validates the file
-   against the zod schema. The build fails on a missing group, band or source.
+3. **Schema-checked.** `pnpm check:advice` (part of `pnpm check` and CI)
+   validates every advice file against the zod schema. It fails on a missing
+   group or band, an unknown key, an over-long field, an uncited source, or a
+   `(general advice)` suffix that does not match whether the entry repeats the
+   general precautions.
 4. **Reviewed by the content owner.** `CODEOWNERS` requests review from the
    advice reviewers for anything under `packages/aqi/src/advice/`; a
    maintainer does not merge such a change without that review (enforced by

@@ -97,7 +97,7 @@ Layout approved as "advice first":
 
 - Header: place name (saved place name or "Current location"), monitor name, distance to monitor, monitor type (reference station or community sensor), reading age.
 - Compact AQI block: the number, band name, dominant pollutant, CPCB colour as background, the six-band colour bar with a marker. Tapping the bar or the band name opens the AQI explainer.
-- Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines. Below it, one line: "General guidance, not medical advice. Source: [name]."
+- Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines (Watch for up to three, since it lists every symptom the source names). Below it, one line: "General guidance, not medical advice. Source: [name]."
 - Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow versus three hours ago.
 - Pull to refresh. An "updated at" line in the header.
 - Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.
@@ -223,7 +223,7 @@ US EPA AQI (for the optional scale toggle) uses the EPA breakpoint table in the 
 
 The advice is data, not code: one JSON file per language, keyed by band and group, with fields for effects, mask, outdoors, indoors, watch_for, and a source. The six bands times six groups is 36 entries per language.
 
-Source: CPCB's own health statements for each AQI band are the base for "effects". Precautions for sensitive groups are drawn from the Indian Ministry of Health and Family Welfare's air pollution advisory and the WHO guidance on particulate matter. Each entry cites which. Nothing in the file is invented; where guidance is thin for a group and band, the entry says to follow the general advice.
+Source: CPCB's own health statements for each AQI band are the base for "effects". Precautions for sensitive groups are drawn from the Indian Ministry of Health and Family Welfare's air pollution advisory and the WHO guidance on particulate matter. Each entry cites which. Nothing in the file is invented; where guidance is thin for a group and band, the entry says to follow the general advice. For 1.0 the document is the MoHFW NPCCHH "Health Advisory on Air Pollution" (2024), whose per-band table reproduces CPCB's health advisory; the quotes each entry relies on are kept in `packages/aqi/src/advice/SOURCES.md`. The `source` field names one or more of `CPCB National AQI`, `MoHFW air pollution advisory` and `WHO AQG 2021` joined by `+` with a space on each side, and ends with a space and `(general advice)` when a group entry repeats the general precautions; CI rejects anything else.
 
 Every advice card carries the line "General guidance, not medical advice."
 
@@ -265,7 +265,7 @@ Design: dark theme as mocked, with a light theme following the same structure. C
 
 ## 13. Languages
 
-English only in version 1. All UI strings live in i18next JSON from day one and health advice in its own file per language (section 10), so adding Hindi in version 2 is content work, not code work. When Hindi comes, the advice translations are reviewed by a fluent speaker before release; the English file is the source of truth and other languages are validated against its schema so missing entries fall back to English rather than crash.
+English only in version 1. All UI strings live in i18next JSON from day one and health advice in its own file per language (section 10), so adding Hindi in version 2 is content work, not code work. When Hindi comes, the advice translations are reviewed by a fluent speaker before release; the English file is the source of truth and other languages are validated against the same schema, which requires every band and group, so an incomplete translation fails CI and never ships. A language file that still fails at runtime falls back to English as a whole rather than crash.
 
 ## 14. Privacy
 
