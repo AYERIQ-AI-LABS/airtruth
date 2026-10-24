@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bestWindow, climbAfter, recentPoints, type Point } from '../src/trend';
+import { bestWindow, climbAfter, recentPoints, summarize, trendArrow, type Point } from '../src';
 
 const at = (hhmm: string, date = '2026-10-23') => new Date(`${date}T${hhmm}:00+05:30`);
 const pt = (hhmm: string, aqi: number, date?: string): Point => ({ t: at(hhmm, date), aqi });
@@ -159,4 +159,82 @@ describe('climbAfter', () => {
     );
     expect(climbAfter(pts, bestWindow(pts)!)).toBeNull();
   });
+});
+
+describe('summarize', () => {
+  test('on the mockup day: peak 412 at 07:00, low 186 at 14:00', () => {
+    // 94 × 250 + 412 + 186 = 24098 over 96 points = 251.02
+    expect(summarize(day(250, { '07:00': 412, '14:00': 186 }))).toEqual({
+      peak: pt('07:00', 412),
+      low: pt('14:00', 186),
+      mean: 251,
+    });
+  });
+
+  test('picks the earliest of equal peaks and lows', () => {
+    const s = summarize(day(200, { '03:00': 90, '05:00': 300, '09:00': 90, '11:00': 300 }));
+    expect(s?.peak).toEqual(pt('05:00', 300));
+    expect(s?.low).toEqual(pt('03:00', 90));
+  });
+
+  test('is null for no valid points', () => {
+    expect(summarize([])).toBeNull();
+    expect(summarize([{ t: new Date('x'), aqi: 100 }, pt('09:00', Number.NaN)])).toBeNull();
+  });
+});
+
+describe('trendArrow', () => {
+  const arrow = (pts: Record<string, number>, nowAt = '12:00') =>
+    trendArrow(
+      Object.entries(pts).map(([t, aqi]) => pt(t, aqi)),
+      at(nowAt),
+    );
+
+  test('worse when 338 vs 300 three hours earlier', () => {
+    expect(arrow({ '09:00': 300, '12:00': 338 })).toBe('worse');
+  });
+
+  test('steady within ±10%', () => {
+    expect(arrow({ '09:00': 300, '12:00': 320 })).toBe('steady');
+  });
+
+  test('thresholds are inclusive', () => {
+    expect(arrow({ '09:00': 300, '12:00': 330 })).toBe('worse');
+    expect(arrow({ '09:00': 300, '12:00': 270 })).toBe('better');
+  });
+
+  test('anchors on the latest reading, not now (CPCB lag)', () => {
+    // 12:00 vs 09:00 is worse; 12:00 vs 10:00 (now - 3 h) would be steady
+    expect(arrow({ '09:00': 300, '10:00': 338, '12:00': 338 }, '13:00')).toBe('worse');
+  });
+
+  test('null when the latest reading is over 120 minutes old', () => {
+    expect(arrow({ '06:00': 300, '09:00': 338 }, '11:01')).toBeNull();
+    expect(arrow({ '06:00': 300, '09:00': 338 }, '11:00')).toBe('worse');
+  });
+
+  test('null when nothing is within 30 minutes of three hours earlier', () => {
+    expect(arrow({ '08:29': 300, '12:00': 338 })).toBeNull();
+    expect(arrow({ '08:30': 300, '12:00': 338 })).toBe('worse');
+  });
+
+  test('from a base of 0', () => {
+    expect(arrow({ '09:00': 0, '12:00': 0 })).toBe('steady');
+    expect(arrow({ '09:00': 0, '12:00': 5 })).toBe('worse');
+  });
+
+  test('null for no points', () => {
+    expect(trendArrow([], at('12:00'))).toBeNull();
+  });
+});
+
+test('months-old data gives nothing once cut to the last 24 hours (Review Focus 1)', () => {
+  const old = day(150, dip(100, '13:00', '16:00'), '2026-03-20');
+  const now = at('09:00', '2026-10-24');
+  const recent = recentPoints(old, now);
+  expect(bestWindow(recent)).toBeNull();
+  expect(summarize(recent)).toBeNull();
+  expect(trendArrow(recent, now)).toBeNull();
+  // stale even uncut: the newest reading is months before now
+  expect(trendArrow(old, now)).toBeNull();
 });

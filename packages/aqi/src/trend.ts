@@ -1,6 +1,6 @@
 import { bandFor, bandIndex } from './aqi';
 import type { Band } from './breakpoints';
-import { CLOCK_SKEW_MINUTES } from './station';
+import { CLOCK_SKEW_MINUTES, STALE_MINUTES } from './station';
 
 /** One reading of a monitor's AQI at time `t`. Readings arrive on a 15-minute grid. */
 export interface Point {
@@ -138,4 +138,56 @@ export function climbAfter(
     prev = t;
   }
   return null;
+}
+
+/** How far from "three hours before the latest reading" the comparison reading may be. */
+export const TREND_MATCH_MINUTES = 30;
+
+/**
+ * Peak, low and rounded mean of the valid points. On equal values the earliest reading is
+ * the peak or the low. Null when no valid point remains.
+ */
+export function summarize(
+  points: readonly Point[],
+): { peak: Point; low: Point; mean: number } | null {
+  const pts = normalize(points);
+  const first = pts[0];
+  if (!first) return null;
+  let peak = first;
+  let low = first;
+  let sum = 0;
+  for (const p of pts) {
+    if (p.aqi > peak.aqi) peak = p;
+    if (p.aqi < low.aqi) low = p;
+    sum += p.aqi;
+  }
+  return { peak, low, mean: Math.round(sum / pts.length) };
+}
+
+/**
+ * Whether the air is getting worse: the latest reading against the reading nearest `hours`
+ * before it. The reference is the latest reading, not `now`, because CPCB publishes about an
+ * hour behind. Worse at +10% or more, better at -10% or less, otherwise steady. Null when the
+ * latest reading is more than `STALE_MINUTES` before `now`, or when no reading lies within
+ * `TREND_MATCH_MINUTES` of the comparison time.
+ */
+export function trendArrow(
+  points: readonly Point[],
+  now: Date,
+  hours = 3,
+): 'worse' | 'better' | 'steady' | null {
+  const pts = normalize(points);
+  const latest = pts.at(-1);
+  if (!latest || now.getTime() - latest.t.getTime() > STALE_MINUTES * MINUTE_MS) return null;
+  const target = latest.t.getTime() - hours * 60 * MINUTE_MS;
+  let base: Point | undefined;
+  for (const p of pts) {
+    // Points are ascending, so a strict `<` keeps the earlier of two equally near points.
+    if (!base || Math.abs(p.t.getTime() - target) < Math.abs(base.t.getTime() - target)) base = p;
+  }
+  if (!base || Math.abs(base.t.getTime() - target) > TREND_MATCH_MINUTES * MINUTE_MS) return null;
+  if (latest.aqi === base.aqi) return 'steady';
+  if (latest.aqi * 10 >= base.aqi * 11) return 'worse';
+  if (latest.aqi * 10 <= base.aqi * 9) return 'better';
+  return 'steady';
 }

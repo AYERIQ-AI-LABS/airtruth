@@ -1,8 +1,14 @@
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { CLOCK_SKEW_MINUTES } from '../src/station';
-import { bandFor } from '../src/aqi';
-import { bestWindow, recentPoints, type Point } from '../src/trend';
+import {
+  bandFor,
+  bestWindow,
+  CLOCK_SKEW_MINUTES,
+  recentPoints,
+  summarize,
+  trendArrow,
+  type Point,
+} from '../src';
 
 const MINUTE = 60_000;
 const now = new Date('2026-10-24T09:00:00+05:30');
@@ -102,6 +108,25 @@ test('bestWindow does not depend on input order', () => {
   fc.assert(
     fc.property(withShuffle(run), ([pts, shuffled]) => {
       expect(bestWindow(shuffled)).toEqual(bestWindow(pts));
+    }),
+  );
+});
+
+test('summarize mean lies between the low and the peak', () => {
+  fc.assert(
+    fc.property(fc.array(point, { minLength: 1, maxLength: 60 }), (pts) => {
+      const s = summarize(pts);
+      if (s === null) return; // every point was an invalid date
+      expect(s.low.aqi).toBeLessThanOrEqual(s.mean);
+      expect(s.mean).toBeLessThanOrEqual(s.peak.aqi);
+    }),
+  );
+});
+
+test('trendArrow does not depend on input order', () => {
+  fc.assert(
+    fc.property(withShuffle(fc.array(point, { maxLength: 60 })), ([pts, shuffled]) => {
+      expect(trendArrow(shuffled, now)).toBe(trendArrow(pts, now));
     }),
   );
 });

@@ -51,3 +51,13 @@ export {
 } from './advice/schema';
 export type { Advice, AdviceFile, Group } from './advice/schema';
 export { DISCLAIMER_EN, getAdvice } from './advice';
+export {
+  bestWindow,
+  climbAfter,
+  recentPoints,
+  RUN_GAP_MINUTES,
+  summarize,
+  TREND_MATCH_MINUTES,
+  trendArrow,
+} from './trend';
+export type { BestWindow, Point } from './trend';

@@ -98,7 +98,7 @@ Layout approved as "advice first":
 - Header: place name (saved place name or "Current location"), monitor name, distance to monitor, monitor type (reference station or community sensor), reading age.
 - Compact AQI block: the number, band name, dominant pollutant, CPCB colour as background, the six-band colour bar with a marker. Tapping the bar or the band name opens the AQI explainer.
 - Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines (Watch for up to three, since it lists every symptom the source names). Below it, one line: "General guidance, not medical advice. Source: [name]."
-- Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow versus three hours ago.
+- Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow: the latest reading versus the reading three hours before it.
 - Pull to refresh. An "updated at" line in the header.
 - Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.
 
@@ -137,7 +137,7 @@ States:
 - For the place currently selected in Now.
 - Segments: 24 h, 7 days, this month. 24 h uses the last24h endpoint. 7 days and month use the daily history files.
 - Line chart of AQI coloured by band, band thresholds as faint horizontal lines, touch to scrub.
-- "Best window today" card: the contiguous span of at least two hours with the lowest average, and a sentence about when it climbs.
+- "Best window today" card: the contiguous span of at least two hours with the lowest average, widened while the neighbouring readings stay in the same band, and a sentence about when it climbs. A window never spans a gap in the data.
 - Peak, low, average for the range.
 
 ### 7.6 About
@@ -194,7 +194,7 @@ See the OAQ API reference. Summary of what the app uses:
 - `meta/providers.json` for attribution strings.
 - `provider={p}/meta/hierarchy.json` for each provider, for search and for city centroids. Fetched once per day.
 - `provider={p}/live/global/all_stations_latest.json` for each of the five providers, merged into one station list. This is the main feed. Fetched on app open, on pull to refresh, and at most once per 15 minutes in the foreground.
-- `provider={p}/live/sensors/{id}/last24h.json` for the Trend 24 h view.
+- `provider={p}/live/sensors/{id}/last24h.json` for the Trend 24 h view. The file holds the station's last 96 readings, which can be days old; the app keeps only those from the last 24 hours.
 - `provider={p}/history/daily/{id}/{y}/{m}/{d}.json` for 7-day and month views.
 
 Station record fields: id, name, city, lat, lon, provider, type, last_seen, and pollutant values where present: pm25, pm10, no2, so2, co, o3, nh3, temp, humid, ws, wd.
