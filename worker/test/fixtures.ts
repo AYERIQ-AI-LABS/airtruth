@@ -1,3 +1,4 @@
+import type { Station } from '@airtruth/aqi';
 import { vi } from 'vitest';
 
 // Unix seconds. EXP is 17.5 h after T0; EXP2 is the next day's signature.
@@ -35,3 +36,37 @@ export const failing: Responder = respond('upstream down', 503);
 
 export const fetchMock = (impl: Responder) =>
   vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(impl);
+
+// Feed fixtures. The clock is 17:30 IST on 24 October; EXP and EXP2 above are
+// already expired then, so feed tests use FEED_EXP and FEED_EXP2.
+export const NOW_IST = '2026-10-24T17:30:00+05:30';
+export const NOW_SEC = 1792843200;
+export const FEED_EXP = NOW_SEC + 63146;
+export const FEED_EXP2 = FEED_EXP + 86400;
+
+// The live CPCB record of 24 October, with PM2.5 and PM10 set so that
+// computeAqi gives 141 (Moderate, dominant PM10).
+export const station103: Station = {
+  id: '103',
+  name: 'CRRI Mathura Road, Delhi - IITM',
+  city: 'Delhi',
+  lat: 28.5512005,
+  lon: 77.2735737,
+  provider: 'cpcb',
+  type: 'Reference Station',
+  last_seen: '2026-10-24T17:00:00+05:30',
+  pm25: 52,
+  pm10: 161,
+  no2: 16.71,
+  so2: null,
+  co: 0.25,
+  o3: 51.09,
+  temp: null,
+  humid: null,
+  ws: null,
+  wd: null,
+  rf: null,
+  sr: null,
+  nh3: null,
+  nox: null,
+};

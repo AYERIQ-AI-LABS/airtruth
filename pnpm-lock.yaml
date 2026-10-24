@@ -236,6 +236,9 @@ importers:
 
   worker:
     dependencies:
+      '@airtruth/aqi':
+        specifier: workspace:*
+        version: link:../packages/aqi
       hono:
         specifier: ^4.13.13
         version: 4.13.13
@@ -249,6 +252,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261019.1
         version: 5.20261023.1
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.10.2
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
