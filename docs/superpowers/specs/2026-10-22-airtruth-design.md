@@ -184,7 +184,7 @@ A pushed sheet: the six bands as rows with range, colour, name, one-line health 
 - Android: a small widget showing the AQI, band and place name for the first saved place (or current location), refreshed on the OS schedule and whenever the app refreshes.
 - iOS: a small and medium WidgetKit widget with the same content.
 - Tapping opens Now for that place.
-- Data path (my call): the app writes the latest value for the widget place to shared storage (App Group on iOS, SharedPreferences on Android) every time it refreshes, so the widget always has something to show. For refreshes while the app is closed, both widgets call the worker's `GET /aqi/{provider}/{stationId}` endpoint (section 11), which returns the computed AQI, band and reading age. WidgetKit cannot run the TypeScript AQI package, and porting it to Swift would duplicate it, so the worker is the single place AQI is computed for widgets.
+- Data path (my call): the app writes the latest value for the widget place to shared storage (App Group on iOS, SharedPreferences on Android) every time it refreshes, so the widget always has something to show. For refreshes while the app is closed, both widgets call the worker's `GET /v1/aqi/{provider}/{stationId}` endpoint (section 11), which returns the computed AQI, band and reading age. WidgetKit cannot run the TypeScript AQI package, and porting it to Swift would duplicate it, so the worker is the single place AQI is computed for widgets.
 
 ## 8. Data and API
 
@@ -237,10 +237,10 @@ Reliable morning digests and threshold pushes are not achievable with on-device 
 
 The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/worker`:
 
-- **Handshake proxy.** `GET /session` performs the OAQ handshake with the API key held as a worker secret and returns the signature to the app. The signature is prefix-bound and expires in 24 hours, so exposing it to the client is fine; the key never leaves the worker.
-- **Alert registration.** `PUT /alerts/{installId}` stores: an Expo push token, the digest time and timezone, the threshold band, and the list of places as station ids or rounded coordinates (3 decimals, roughly 100 m). `DELETE /alerts/{installId}` removes it. No names, no emails, no device identifiers beyond the push token.
+- **Handshake proxy.** `GET /v1/session` performs the OAQ handshake with the API key held as a worker secret and returns the signature to the app. The signature is prefix-bound and expires in 24 hours, so exposing it to the client is fine; the key never leaves the worker.
+- **Alert registration.** `PUT /v1/alerts/{installId}` stores: an Expo push token, the digest time and timezone, the threshold band, and the list of places as station ids or rounded coordinates (3 decimals, roughly 100 m). `DELETE /v1/alerts/{installId}` removes it. No names, no emails, no device identifiers beyond the push token.
 - **Scheduler.** A cron trigger every 15 minutes fetches the station feeds once, computes AQI for every registered place, sends digests whose local time has arrived, and sends threshold pushes when a place's band crossed upward since the last run. Pushes go through the Expo Push API. Threshold pushes use hysteresis: a place must drop a full band below the threshold before it can trigger again.
-- **Widget read endpoint.** `GET /aqi/{provider}/{stationId}` returns the computed AQI, band, dominant pollutant and reading age for one station, served from the scheduler's last fetch (never older than 15 minutes). Cached at the edge for 5 minutes. Used by the home screen widgets (section 7.10).
+- **Widget read endpoint.** `GET /v1/aqi/{provider}/{stationId}` returns the computed AQI, band, dominant pollutant and reading age for one station, served from the scheduler's last fetch (never older than 15 minutes). Cached at the edge for 5 minutes. Used by the home screen widgets (section 7.10).
 - Storage is Cloudflare D1 (SQLite), not KV: the free tier of KV allows only 1,000 writes a day, which a launch-week spike would exceed, while D1 allows 100,000. Registrations untouched for 90 days are deleted. If the free Workers CPU limit is hit by the scheduler, the fallback is the paid Workers plan at about USD 5 a month, which is a hosting cost, not monetisation.
 
 The app registers only after the user turns alerts on, and the Settings screen has "Delete my alert registration", which calls DELETE and clears the local token.
