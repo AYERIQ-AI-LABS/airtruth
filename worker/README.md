@@ -1,6 +1,6 @@
 # worker
 
-The Cloudflare Worker (Hono + D1) behind AirTruth. Today it serves two
+The Cloudflare Worker (Hono + D1) behind AirTruth. Today it serves these
 routes:
 
 - `GET /v1/session` performs the OAQ handshake (with the API key, when one
@@ -13,9 +13,17 @@ routes:
   keeps its previous stations. `404` is an unknown station; `502` means
   that provider has never been fetched.
 
+- `PUT /v1/alerts/:installId` and `DELETE /v1/alerts/:installId` store and
+  remove an alert registration: push token, digest time and time zone,
+  threshold band, places (rounded coordinates or station ids, with their
+  labels) and the consent time. Each install proves ownership with
+  `Authorization: Bearer <secret>` (43 base64url characters); the worker
+  keeps only its SHA-256, and the first PUT claims the id. The request
+  schema is `RegistrationSchema` in `@airtruth/aqi`.
+
 Later tasks of
-[the 1.0 plan](../docs/superpowers/plans/2026-10-22-airtruth-1.0.md) add
-alert registration, the 15-minute scheduler and Expo push.
+[the 1.0 plan](../docs/superpowers/plans/2026-10-22-airtruth-1.0.md) add the
+15-minute scheduler and Expo push.
 
 Every route lives under `/v1/`. If the worker cannot get a session with more
 than 30 minutes left, `/v1/session` answers `502` and the app uses OAQ's

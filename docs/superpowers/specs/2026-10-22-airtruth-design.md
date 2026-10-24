@@ -238,7 +238,13 @@ Reliable morning digests and threshold pushes are not achievable with on-device 
 The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/worker`:
 
 - **Handshake proxy.** `GET /v1/session` performs the OAQ handshake with the API key held as a worker secret and returns the signature to the app. The signature is prefix-bound and expires in 24 hours, so exposing it to the client is fine; the key never leaves the worker.
-- **Alert registration.** `PUT /v1/alerts/{installId}` stores: an Expo push token, the digest time and timezone, the threshold band, and the list of places as station ids or rounded coordinates (3 decimals, roughly 100 m). `DELETE /v1/alerts/{installId}` removes it. No names, no emails, no device identifiers beyond the push token.
+- **Alert registration.** `PUT /v1/alerts/{installId}` stores:
+  - an Expo push token;
+  - the digest time and timezone, and the threshold band;
+  - the list of places, as station ids or rounded coordinates (3 decimals, roughly 100 m), each with the label the user gave it (such as "Home" or "Riya's school", at most 40 characters, so that their own pushes can name it) and whether it gets threshold pushes;
+  - the moment the user consented, by turning alerts on.
+
+  The app proves the id is its own with a per-install secret (`Authorization: Bearer`), kept in the phone's keystore. The worker keeps only a SHA-256 hash of it, and the first registration claims the id. `DELETE /v1/alerts/{installId}` removes the registration. No account names, no emails, no device identifiers beyond the push token.
 - **Scheduler.** A cron trigger every 15 minutes fetches the station feeds once, computes AQI for every registered place, sends digests whose local time has arrived, and sends threshold pushes when a place's band crossed upward since the last run. Pushes go through the Expo Push API. Threshold pushes use hysteresis: a place must drop a full band below the threshold before it can trigger again.
 - **Widget read endpoint.** `GET /v1/aqi/{provider}/{stationId}` returns, for one station:
   - the computed AQI, band and dominant pollutant;
@@ -274,7 +280,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 
 ## 14. Privacy
 
-- Location is used on device to find the nearest monitor. It is sent nowhere unless the user turns on alerts, in which case rounded coordinates of saved places go to the AirTruth worker.
+- Location is used on device to find the nearest monitor. It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
 - No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data.
 - The privacy policy is a page in the repo, published on GitHub Pages, and linked from both store listings and the About screen.
 
