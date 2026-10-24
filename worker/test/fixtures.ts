@@ -72,6 +72,34 @@ export const station103: Station = {
   nox: null,
 };
 
+// Alert registration fixtures (Task 8).
+export const INSTALL_ID = 'abcdefghijklmnop0123';
+export const SECRET_A = 'A'.repeat(43);
+export const SECRET_B = 'B'.repeat(43);
+export const PUSH_TOKEN = 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]';
+
+/** A valid request body, before the schema rounds its coordinates. */
+export const rawRegistration = (overrides: Record<string, unknown> = {}) => ({
+  pushToken: PUSH_TOKEN,
+  tz: 'Asia/Kolkata',
+  digestTime: '07:30',
+  digestEnabled: true,
+  thresholdBand: 'very_poor',
+  places: [
+    { kind: 'point', key: 'home', name: 'Home', alerts: true, lat: 28.5512005, lon: 77.2735737 },
+    {
+      kind: 'station',
+      key: 'school',
+      name: "Riya's school",
+      alerts: false,
+      provider: 'cpcb',
+      stationId: '103',
+    },
+  ],
+  consentAt: '2026-10-24T12:00:00.000Z',
+  ...overrides,
+});
+
 /** A station of provider `p` with id `id`, otherwise station 103's values. */
 export const stationOf = (p: ProviderId, id: string): Station => ({
   ...station103,
