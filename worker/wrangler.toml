@@ -1,0 +1,13 @@
+name = "airtruth"
+compatibility_date = "2026-10-15"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "airtruth"
+# Placeholder for local runs and tests. Before the first deploy, replace it
+# with the id that `wrangler d1 create airtruth` prints.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/15 * * * *"]

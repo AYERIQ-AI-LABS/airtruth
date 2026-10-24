@@ -2,3 +2,8 @@ packages:
   - packages/*
   - worker
   - app
+
+# Platform-binary installers needed by the worker toolchain (wrangler, vitest plugin).
+allowBuilds:
+  esbuild: true
+  workerd: true
