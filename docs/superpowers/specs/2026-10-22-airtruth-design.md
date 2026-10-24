@@ -245,7 +245,7 @@ The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/
   - whether the value is capped ("500+") or partial;
   - whether the reading is stale, and its age.
 
-  It is served from the worker's feed cache, refreshed at most every 15 minutes. A provider whose feed fails keeps its previous stations, which carry their own reading age. Cached for 5 minutes. Used by the home screen widgets (section 7.10), which cannot run the AQI package and so take these flags from the worker.
+  It is served from the worker's feed cache, refreshed at most once every 15 minutes (retried after 60 s while every feed fails). A provider whose feed fails keeps its previous stations, which carry their own reading age. Clients may cache the response for 5 minutes (`max-age=300`); on `workers.dev`, Cloudflare does not cache Worker responses itself. Used by the home screen widgets (section 7.10), which cannot run the AQI package and so take these flags from the worker.
 - Storage is Cloudflare D1 (SQLite), not KV: the free tier of KV allows only 1,000 writes a day, which a launch-week spike would exceed, while D1 allows 100,000. Registrations untouched for 90 days are deleted. If the free Workers CPU limit is hit by the scheduler, the fallback is the paid Workers plan at about USD 5 a month, which is a hosting cost, not monetisation.
 
 The app registers only after the user turns alerts on, and the Settings screen has "Delete my alert registration", which calls DELETE and clears the local token.
