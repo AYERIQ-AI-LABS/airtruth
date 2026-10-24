@@ -51,6 +51,15 @@ export {
 } from './advice/schema';
 export type { Advice, AdviceFile, Group } from './advice/schema';
 export { DISCLAIMER_EN, getAdvice } from './advice';
+export {
+  InstallIdSchema,
+  MAX_PLACES,
+  PlaceSchema,
+  RegistrationSchema,
+  roundCoord,
+  THRESHOLD_BANDS,
+} from './registration';
+export type { Place, Registration } from './registration';
 // bestWindow, climbAfter and summarize stay internal: they skip the 24-hour cut, so the app
 // reaches them only through trendDay (D10).
 export { recentPoints, RUN_GAP_MINUTES, TREND_MATCH_MINUTES, trendArrow, trendDay } from './trend';

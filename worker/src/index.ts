@@ -1,6 +1,9 @@
 // The worker's HTTP app. Every route lives under the /v1 sub-app (A6).
-import { ProviderId } from '@airtruth/aqi';
-import { Hono } from 'hono';
+import { InstallIdSchema, ProviderId, RegistrationSchema } from '@airtruth/aqi';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { bearerSecret, idTag, sameHash, sha256Hex } from './auth';
+import { deleteRegistration, getSecretHash, upsertRegistration } from './db';
 import type { Env } from './env';
 import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
@@ -11,6 +14,10 @@ export interface AppDeps {
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+
+function log(event: string, fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ event, ...fields }));
+}
 
 export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   // Called through a local binding: in workerd, calling fetch as a method of
@@ -55,6 +62,71 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     const station = stations.find((s) => s.id === id);
     if (!station) return c.json({ error: 'unknown station' }, 404, NO_STORE);
     return c.json(stationAqi(station, t), 200, { 'Cache-Control': 'public, max-age=300' });
+  });
+
+  // Alert registration (S1). Checks run in this order: the id, the bearer,
+  // the owner, then the body, so a stranger learns nothing from validation.
+  // Only the size limit comes first, and it reveals nothing.
+  interface Owner {
+    id: string;
+    tag: string;
+    hash: string;
+    stored: string | null;
+  }
+  const owner = async (c: Context<{ Bindings: Env }>): Promise<Owner | Response> => {
+    const id = InstallIdSchema.safeParse(c.req.param('installId'));
+    if (!id.success) return c.json({ error: 'invalid install id' }, 400, NO_STORE);
+    const secret = bearerSecret(c.req.header('Authorization'));
+    if (secret === null) {
+      return c.json({ error: 'unauthorized' }, 401, { ...NO_STORE, 'WWW-Authenticate': 'Bearer' });
+    }
+    const hash = await sha256Hex(secret);
+    const stored = await getSecretHash(c.env.DB, id.data);
+    return { id: id.data, tag: await idTag(id.data), hash, stored };
+  };
+  const forbidden = (c: Context<{ Bindings: Env }>, tag: string) => {
+    log('registration_forbidden', { id: tag });
+    return c.json({ error: 'forbidden' }, 403, NO_STORE);
+  };
+
+  v1.put(
+    '/alerts/:installId',
+    bodyLimit({
+      maxSize: 16 * 1024,
+      onError: (c) => c.json({ error: 'too large' }, 413, NO_STORE),
+    }),
+    async (c) => {
+      const o = await owner(c);
+      if (o instanceof Response) return o;
+      if (o.stored !== null && !sameHash(o.stored, o.hash)) return forbidden(c, o.tag);
+      let body: unknown;
+      try {
+        body = await c.req.json();
+      } catch {
+        return c.json({ error: 'invalid json' }, 400, NO_STORE);
+      }
+      const reg = RegistrationSchema.safeParse(body);
+      if (!reg.success) {
+        return c.json({ error: 'invalid registration', issues: reg.error.issues }, 400, NO_STORE);
+      }
+      // The upsert re-checks ownership, which settles two first PUTs racing.
+      if ((await upsertRegistration(c.env.DB, o.id, o.hash, reg.data, now())) === 'forbidden') {
+        return forbidden(c, o.tag);
+      }
+      log('registration_saved', { id: o.tag, places: reg.data.places.length });
+      return c.body(null, 204, NO_STORE);
+    },
+  );
+
+  v1.delete('/alerts/:installId', async (c) => {
+    const o = await owner(c);
+    if (o instanceof Response) return o;
+    // Unknown ids are already deleted, whatever the secret.
+    if (o.stored === null) return c.body(null, 204, NO_STORE);
+    if (!sameHash(o.stored, o.hash)) return forbidden(c, o.tag);
+    await deleteRegistration(c.env.DB, o.id);
+    log('registration_deleted', { id: o.tag });
+    return c.body(null, 204, NO_STORE);
   });
 
   const app = new Hono<{ Bindings: Env }>();

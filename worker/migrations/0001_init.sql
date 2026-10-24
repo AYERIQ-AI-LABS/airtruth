@@ -8,6 +8,8 @@ CREATE TABLE meta (
 
 CREATE TABLE registrations (
   install_id TEXT PRIMARY KEY,
+  -- SHA-256 (hex) of the per-install bearer secret; the first PUT claims the id (S1).
+  secret_hash TEXT NOT NULL,
   push_token TEXT NOT NULL,
   tz TEXT NOT NULL,
   digest_time TEXT NOT NULL,
@@ -15,8 +17,13 @@ CREATE TABLE registrations (
   threshold_band INTEGER NOT NULL,
   places_json TEXT NOT NULL,
   last_digest_date TEXT,
+  -- When the user turned alerts on, as the app sent it (S9).
+  consent_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+-- deleteIdleRegistrations scans by age.
+CREATE INDEX registrations_updated_at ON registrations (updated_at);
 
 CREATE TABLE place_state (
   install_id TEXT NOT NULL,
