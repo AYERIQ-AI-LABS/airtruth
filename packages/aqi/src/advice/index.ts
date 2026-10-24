@@ -6,8 +6,11 @@ import type { Band } from '../breakpoints';
 import en from './en.json';
 import { AdviceFileSchema, type Advice, type AdviceFile, type Group } from './schema';
 
-/** Shown on every advice card. */
-export const DISCLAIMER_EN: string = en.disclaimer;
+/**
+ * Shown on every advice card. A literal, not read from en.json, so a bad file
+ * cannot blank it; a test pins en.json's `disclaimer` to it.
+ */
+export const DISCLAIMER_EN = 'General guidance, not medical advice.';
 
 function deepFreeze<T extends object>(value: T): Readonly<T> {
   for (const child of Object.values(value)) {

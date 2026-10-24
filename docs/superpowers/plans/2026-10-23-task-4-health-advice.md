@@ -4,7 +4,7 @@
 
 **Goal:** Ship 36 sourced health-advice entries (6 bands × 6 groups) in `@airtruth/aqi`, with a zod schema, a frozen `getAdvice` loader and a `check-advice` CLI that CI runs on every PR.
 
-**Architecture:** Advice is data (`src/advice/en.json`) validated by a strict zod schema (`src/advice/schema.ts`). `src/advice/index.ts` parses the file on the first `getAdvice` call (never at import, so a bad file cannot break the rest of the package), deep-freezes it and serves `getAdvice(band, group)`. A pure `checkAdviceFile(name, data)` turns zod issues into `path: message` lines; a thin Node script (`scripts/check-advice.ts`, run with jiti) applies it to every `src/advice/*.json` and sets the exit code. The verbatim source quotes live next to the data in `src/advice/SOURCES.md`, so the content reviewer can check each entry against them.
+**Architecture:** Advice is data (`src/advice/en.json`) validated by a strict zod schema (`src/advice/schema.ts`). `src/advice/index.ts` parses the file on the first `getAdvice` call (never at import, so a bad file cannot break the rest of the package), deep-freezes it and serves `getAdvice(band, group)`. A pure `checkAdviceFile(name, data)` turns zod issues into `path: message` lines; a pure `checkAdviceDir` (`scripts/check-advice-dir.ts`, the directory passed in) applies it to every `*.json` in a directory, and a thin Node script (`scripts/check-advice.ts`, run with jiti) wires it to the filesystem and sets the exit code. The verbatim source quotes live next to the data in `src/advice/SOURCES.md`, so the content reviewer can check each entry against them.
 
 **Tech Stack:** TypeScript 5.9 strict, zod 4.6 (`z.strictObject`, and `z.record` with an enum key, which requires every key and rejects unknown ones; verified 23 October), Vitest 5, jiti 2.7 (already in the lockfile through ESLint) to run the TS script without a build step, `@types/node` for the script only.
 
@@ -62,7 +62,7 @@ MoHFW NPCCHH, "Health Advisory on Air Pollution", 2024. Page numbers are the pri
 - Groups, in this order: `general`, `children`, `asthma_copd`, `elderly`, `heart`, `pregnant`. Bands, in `BANDS` order: `good`, `satisfactory`, `moderate`, `poor`, `very_poor`, `severe`.
 - `DISCLAIMER_EN = 'General guidance, not medical advice.'`, and `en.json` `disclaimer` equals it.
 - `source` grammar: one or more of `CPCB National AQI`, `MoHFW air pollution advisory`, `WHO AQG 2021`, joined by `+`, with no duplicates, optionally followed by ` (general advice)`. That suffix marks a group entry whose mask, outdoors and indoors repeat the general entry for the band (spec §10: "where guidance is thin … the entry says to follow the general advice").
-- Field lengths after trim: `effects` 1–200 characters; `mask`, `outdoors`, `indoors`, `watch_for` 1–140 (the card shows each in one or two lines, spec §7).
+- Field lengths after trim: `effects` 1–200 characters; `mask`, `outdoors`, `indoors` 1–140 (the card shows each in one or two lines, spec §7); `watch_for` 1–160, so asthma/COPD from Poor fits the full p.15 I.12 list plus wheezing and medicines (PR #55 third review; it may take three lines).
 - No entry is worded as a diagnosis or prescription. Paraphrase the Source digest only to shorten it or to address the reader as "you"; never add a claim it does not make.
 - `packages/aqi` `src` and `test` stay pure (`types: []`); only `scripts/` sees Node types.
 - Every commit leaves `pnpm check` green and ends with `Co-Authored-By:` naming the Claude model that wrote it (never copied from earlier commits).
@@ -87,7 +87,8 @@ packages/aqi/
   src/advice/SOURCES.md      the Source digest, verbatim, with URL and pages
   src/advice/index.ts        DISCLAIMER_EN, getAdvice
   src/index.ts               + advice exports
-  scripts/check-advice.ts    CLI: validates every src/advice/*.json
+  scripts/check-advice-dir.ts  checkAdviceDir: validates every *.json in a dir (no fs)
+  scripts/check-advice.ts    CLI: runs checkAdviceDir on src/advice
   scripts/tsconfig.json      types: ["node"] for scripts only
   package.json               check-advice script; jiti, @types/node devDependencies; typecheck covers scripts
   test/advice.schema.test.ts
@@ -249,14 +250,14 @@ Copy the Source digest above verbatim. Add the URL, the retrieval date (the day 
 
 - `effects`: the p.7 "Possible Health Consequences" sentence for the reader's group. `general` gets the healthy-people sentence from Poor up and the vulnerable-population sentence below Poor; the five other groups get the vulnerable-population sentence. `pregnant` from Moderate up adds p.8 §6 (exposure "may affect the unborn child"). Source: `CPCB National AQI + MoHFW air pollution advisory`.
 - `outdoors`: the p.7 General Population column for `general` and the Vulnerable Population column for the others. From Poor up, `children`, `elderly` and `pregnant` add Annex II 4(g) ("restrict time outdoors as far as possible"). `general` from Poor up adds p.15 I.9 ("stay indoors where you can").
-- `mask` (C3): Good and Satisfactory, and `general` at Moderate: "Not needed." The other groups at Moderate: "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside." Poor: "Consider a close-fitting N95 or N99 outdoors." Very Poor and Severe: the Poor text plus "Cloth, paper masks and scarves are not effective."
+- `mask` (C3): Good and Satisfactory, and `general` at Moderate: "Not needed." The other groups at Moderate: "If you choose one, a close-fitting N95 or N99 may help for short trips outside." (the PR #55 third review dropped a leading "Usually not needed.", which the source does not say). Poor: "Consider a close-fitting N95 or N99 outdoors." Very Poor and Severe: the Poor text plus "Cloth, paper masks and scarves are not effective."
 - `indoors` (C4): "No special precautions." up to Moderate. From Poor: keep doors and windows shut in the morning and late evening and air rooms between 12 and 4 p.m. if needed; an air purifier may help, but not one that makes ozone.
 - `watch_for`: `general` at Poor and above: breathlessness, cough, chest discomfort or pain, giddiness or red, watery eyes mean see a doctor (p.15 I.12). `asthma_copd` and `heart` from Moderate up: watch for symptoms getting worse, keep prescribed medicines with you, and get medical advice quickly if symptoms worsen (§II.3, 5, 6). `heart` also names "chest discomfort or pain, giddiness" (C1). Below those bands: "Nothing specific at this level."
 - An entry whose mask, outdoors and indoors repeat `general` (for example every group at Good) adds the ` (general advice)` suffix to its `source`.
 
 - [ ] **Step 5: Implement `src/advice/index.ts` and the barrel exports**
 
-`import en from './en.json'`. Parse with `AdviceFileSchema.parse(en)` on the first `getAdvice` call, not at module load, and deep-freeze the result; export `DISCLAIMER_EN` (read from `en.disclaimer`) and `getAdvice`. The `language` parameter only accepts `'en'` until a second language exists (spec §13: a language file must be complete; not built now). Add the Produces list to `src/index.ts`, after the geo block, and update its header comment.
+`import en from './en.json'`. Parse with `AdviceFileSchema.parse(en)` on the first `getAdvice` call, not at module load, and deep-freeze the result; export `DISCLAIMER_EN` (a literal, so a bad file cannot blank it; a test pins `en.disclaimer` to it) and `getAdvice`. The `language` parameter only accepts `'en'` until a second language exists (spec §13: a language file must be complete; not built now). Add the Produces list to `src/index.ts`, after the geo block, and update its header comment.
 
 - [ ] **Step 6: Run tests**
 
@@ -276,7 +277,7 @@ git commit -m "feat(aqi): sourced English health advice and getAdvice"
 
 **Files:**
 
-- Create: `packages/aqi/scripts/check-advice.ts`, `packages/aqi/scripts/tsconfig.json`
+- Create: `packages/aqi/scripts/check-advice-dir.ts`, `packages/aqi/scripts/check-advice.ts`, `packages/aqi/scripts/tsconfig.json`, `packages/aqi/test/check-advice.test.ts`
 - Modify: `packages/aqi/package.json`, `package.json`, `.github/workflows/ci.yml`, `CONTRIBUTING.md`, `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` (Task 4), `docs/superpowers/specs/2026-10-22-airtruth-design.md` (§10)
 
 **Interfaces:**
@@ -290,7 +291,7 @@ In `packages/aqi`: `pnpm add -D jiti@^2.7.0 @types/node@^22`. Scripts: `"check-a
 
 - [ ] **Step 2: See the check fail first**
 
-Write `scripts/check-advice.ts`. It reads every `*.json` in the directory (sorted), calls `checkAdviceFile(<file stem>, JSON.parse(text))` and prints `advice: <stem> OK` or `advice: <stem> FAIL` followed by each problem indented two spaces. A JSON syntax error counts as a FAIL that prints the parser message. If the directory has no JSON file, it prints `advice: no files in <dir>`. Any FAIL, or no files, sets `process.exitCode = 1`. Prove it fails: copy `src/advice/en.json` into a temporary directory outside the repo (the scratchpad), delete `entries.severe.heart`, and run `pnpm --filter @airtruth/aqi check-advice <that dir>`.
+Write `scripts/check-advice.ts`. It reads every `*.json` in the directory (sorted), calls `checkAdviceFile(<file stem>, JSON.parse(text))` and prints `advice: <stem> OK` or `advice: <stem> FAIL` followed by each problem indented two spaces. A JSON syntax error counts as a FAIL that prints the parser message. If the directory has no JSON file, it prints `advice: no files in <dir>`; if it cannot be read, it prints only `advice: cannot read <dir>: <reason>`. Any FAIL, no files or an unreadable directory sets `process.exitCode = 1`. The logic lives in `checkAdviceDir(label, { list, read })` in `scripts/check-advice-dir.ts`, tested in `test/check-advice.test.ts` with an in-memory directory; `check-advice.ts` only wires it to `node:fs`. Prove it fails: copy `src/advice/en.json` into a temporary directory outside the repo (the scratchpad), delete `entries.severe.heart`, and run `pnpm --filter @airtruth/aqi check-advice <that dir>`.
 Expected: prints `advice: en FAIL` and `  entries.severe.heart: …`, and the exit code is 1. Then run it on an empty directory: it prints `advice: no files in …` and exits 1.
 
 - [ ] **Step 3: Run it on the real content**

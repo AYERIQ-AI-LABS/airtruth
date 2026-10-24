@@ -91,6 +91,11 @@ describe('checkAdviceFile', () => {
       /^entries\.good\.general\.mask: /,
     ],
     [
+      'watch_for over 160',
+      (f) => void (f.entries.good!.general!.watch_for = 'a'.repeat(161)),
+      /^entries\.good\.general\.watch_for: /,
+    ],
+    [
       'effects over 200',
       (f) => void (f.entries.good!.general!.effects = 'a'.repeat(201)),
       /^entries\.good\.general\.effects: /,
@@ -105,6 +110,7 @@ describe('checkAdviceFile', () => {
     const f = validFile();
     f.entries.good!.general!.mask = 'a'.repeat(140);
     f.entries.good!.general!.effects = 'a'.repeat(200);
+    f.entries.good!.general!.watch_for = 'a'.repeat(160);
     expect(checkAdviceFile('en', f)).toEqual([]);
   });
 

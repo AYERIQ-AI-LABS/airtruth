@@ -97,7 +97,7 @@ Layout approved as "advice first":
 
 - Header: place name (saved place name or "Current location"), monitor name, distance to monitor, monitor type (reference station or community sensor), reading age.
 - Compact AQI block: the number, band name, dominant pollutant, CPCB colour as background, the six-band colour bar with a marker. Tapping the bar or the band name opens the AQI explainer.
-- Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines. Below it, one line: "General guidance, not medical advice. Source: [name]."
+- Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines (Watch for up to three, since it lists every symptom the source names). Below it, one line: "General guidance, not medical advice. Source: [name]."
 - Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow versus three hours ago.
 - Pull to refresh. An "updated at" line in the header.
 - Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.

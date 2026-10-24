@@ -55,7 +55,9 @@ export const AdviceSchema = z.strictObject({
   mask: text(140),
   outdoors: text(140),
   indoors: text(140),
-  watch_for: text(140),
+  // Longer than the other fields: the full p.15 I.12 symptom list plus a
+  // group's own symptoms and medicines must fit (asthma_copd from Poor).
+  watch_for: text(160),
   source: z.string().refine(isValidSource, {
     message: `must be ${SOURCE_NAMES.join(', ')} or a combination joined by "${SOURCE_JOIN}", optionally ending "${GENERAL_ADVICE_SUFFIX}"`,
   }),

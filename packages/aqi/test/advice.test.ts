@@ -59,6 +59,11 @@ describe('mask ladder', () => {
     each(['moderate'], SENSITIVE, (a) => expect(a.mask).toMatch(/may help.*short/i));
   });
 
+  test('moderate mask for sensitive groups is the source optional choice, no added hedge', () => {
+    // p.16 III.1 "If you choose to use face mask"; C3 "if you choose one".
+    each(['moderate'], SENSITIVE, (a) => expect(a.mask).toMatch(/^If you choose one, /));
+  });
+
   test('N95 or N99 for everyone from poor', () => {
     each(FROM_POOR, GROUPS, (a) => expect(a.mask).toMatch(/N95 or N99/));
   });
@@ -113,6 +118,11 @@ describe('group-specific advice', () => {
       expect(a.watch_for).toMatch(/chest [a-z ]*pain/i);
       expect(a.watch_for).toMatch(/giddiness/i);
     });
+  });
+
+  test('every group watches for red or watery eyes from poor', () => {
+    // p.15 I.12 and Annex II 4(f) list eye irritation for everyone.
+    each(FROM_POOR, GROUPS, (a) => expect(a.watch_for).toMatch(/red or watery eyes/i));
   });
 
   test('asthma_copd watches for wheezing from poor', () => {

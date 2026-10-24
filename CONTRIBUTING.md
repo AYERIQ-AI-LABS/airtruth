@@ -61,7 +61,9 @@ is the most sensitive content in the app. Changes to it must be:
    `source` field, not only in the pull request.
 3. **Schema-checked.** `pnpm check:advice` (part of `pnpm check` and CI)
    validates every advice file against the zod schema. It fails on a missing
-   group or band, an unknown key, an over-long field or an uncited source.
+   group or band, an unknown key, an over-long field, an uncited source, or a
+   `(general advice)` suffix that does not match whether the entry repeats the
+   general precautions.
 4. **Reviewed by the content owner.** `CODEOWNERS` requests review from the
    advice reviewers for anything under `packages/aqi/src/advice/`; a
    maintainer does not merge such a change without that review (enforced by
