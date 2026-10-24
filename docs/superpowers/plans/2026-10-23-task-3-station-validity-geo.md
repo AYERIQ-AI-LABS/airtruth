@@ -350,7 +350,7 @@ test('cityAverage is capped only when the mean is 500 and a station was capped',
 
 - [ ] **Step 3: Gate.** `pnpm check` → green; 63 tests (38 + 15 station + 10 geo) at the time; 83 after the PR #53 review fixes (38 + 22 station + 23 geo).
 
-- [ ] **Step 4: Commit and PR.** Commit `docs: sync Task 3 interfaces and record A7 flatline remainder` (commitlint's `scope-enum` has no `plan` scope). Push, open the PR titled `feat(aqi): station schema, validity rules, nearest and city helpers`, body `Closes #4`, the audit findings above, and the cross-task findings below. Wait for CI green. Squash-merge so `main` gets the single commit message issue #4's definition of done names (the PR title).
+- [ ] **Step 4: Commit and PR.** Commit `docs: sync Task 3 interfaces and record A7 flatline remainder` (commitlint's `scope-enum` has no `plan` scope). Push, open the PR titled `feat(aqi): station schema, validity rules, nearest and city helpers`, body `Closes #4`, the audit findings above, and the cross-task findings below. Wait for CI green. Merge by any method (owner decision, 23 October).
 
 ---
 
