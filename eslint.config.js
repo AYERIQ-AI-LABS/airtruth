@@ -80,6 +80,12 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 
+  // The app's Jest setup file runs inside Jest, which provides `jest` as a global.
+  {
+    files: ['app/jest.setup.js'],
+    languageOptions: { globals: { ...globals.jest } },
+  },
+
   // Cloudflare Worker .js/.mjs helpers (if any): service-worker style globals.
   {
     files: ['worker/**/*.{js,mjs,cjs}'],
@@ -129,7 +135,7 @@ export default tseslint.config(
             {
               group: ['expo-*', 'expo-*/**', '!expo-router', '!expo-router/**'],
               message:
-                'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates). expo-router is the one exception.',
+                'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates, statusBar). expo-router is the one exception.',
             },
           ],
         },

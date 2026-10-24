@@ -4,6 +4,16 @@ packages:
   - app
 
 # Platform-binary installers needed by the worker toolchain (wrangler, vitest plugin).
+# Jest's watchers (@parcel/watcher, unrs-resolver) ship prebuilt binaries, so their install scripts stay off.
 allowBuilds:
   esbuild: true
   workerd: true
+  '@parcel/watcher': false
+  unrs-resolver: false
+
+# Dev-tooling advisories reached only through @expo/cli, not the app bundle.
+# Accepted in docs/governance/accepted-risks.md (S4); revisit on every Expo SDK bump and at Task 22.
+audit:
+  ignore:
+    - GHSA-86w9-cpqp-85rv
+    - GHSA-mrhx-c7xc-m3w5

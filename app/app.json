@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "AirTruth",
+    "slug": "airtruth",
+    "scheme": "airtruth",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "in.ayeriq.airtruth"
+    },
+    "android": {
+      "package": "in.ayeriq.airtruth",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor."
+        }
+      ],
+      "expo-notifications",
+      "expo-font",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
