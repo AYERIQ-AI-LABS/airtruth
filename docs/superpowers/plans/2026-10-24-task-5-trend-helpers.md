@@ -21,7 +21,7 @@ On 24 October a keyless probe fetched `last24h.json` for 30 stations, 6 from eac
 3. **F3: the shape.** It is `{ meta: { id, name, city, columns: string[], parameters }, data: Array<[timestamp_ist, ...(number | null)]> }`. `columns[0]` is `timestamp_ist`, an ISO string with `+05:30`. The other columns vary by provider (CPCB has 14, Airview 3), and rows are already in ascending order. Some stations have PM2.5 null in every row. Parsing is Task 11's job (`Last24hSchema`); this task only receives `Point[]`.
 4. **F4: CPCB publishes about an hour behind.** The newest row was 0.7–1.2 hours old at probe time. If the arrow measured from `now - 3h`, it would compare readings only 2 hours apart.
 
-## Decisions (owner confirmed D1–D9 on 24 October 2026; execution: native)
+## Decisions (owner confirmed D1–D9 on 24 October 2026, then revised D9 and added D10 after the PR #56 review; execution: native)
 
 | #   | Question                                     | Recommended                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,9 +67,11 @@ Out of scope, noted for Task 17: the spec calls the card "Best window today", bu
 
 ```text
 packages/aqi/
-  src/trend.ts               Point, BestWindow, RUN_GAP_MINUTES, TREND_MATCH_MINUTES,
-                             recentPoints, bestWindow, climbAfter, summarize, trendArrow
-  src/index.ts               + trend exports (header comment unchanged: it already lists trend)
+  src/trend.ts               Point, BestWindow, TrendSummary, TrendDay, RUN_GAP_MINUTES,
+                             TREND_MATCH_MINUTES, recentPoints, trendDay, trendArrow, plus the
+                             internal bestWindow, climbAfter, summarize (D10)
+  src/index.ts               + trend exports, without the three internals (header comment
+                             unchanged: it already lists trend)
   test/trend.test.ts         example tests (fixtures below)
   test/trend.property.test.ts  fast-check invariants
 docs/superpowers/plans/2026-10-22-airtruth-1.0.md   Tasks 5, 11, 14, 17 synced
@@ -278,7 +280,7 @@ Co-Authored-By: <the Claude model writing this commit> <noreply@anthropic.com>
   - `const TREND_MATCH_MINUTES = 30`
   - `function summarize(points: readonly Point[]): { peak: Point; low: Point; mean: number } | null` (D5, D8). It returns `null` when no valid points remain after normalising.
   - `function trendArrow(points: readonly Point[], now: Date, hours = 3): 'worse' | 'better' | 'steady' | null` (D6)
-  - Barrel: `Point`, `BestWindow`, `RUN_GAP_MINUTES`, `TREND_MATCH_MINUTES`, `recentPoints`, `bestWindow`, `climbAfter`, `summarize`, `trendArrow`
+  - Barrel: `Point`, `BestWindow`, `RUN_GAP_MINUTES`, `TREND_MATCH_MINUTES`, `recentPoints`, `bestWindow`, `climbAfter`, `summarize`, `trendArrow` (superseded by D10: the barrel exports `trendDay`, `TrendDay` and `TrendSummary` instead of `bestWindow`, `climbAfter` and `summarize`)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -358,7 +360,7 @@ Expected: PASS.
 
 - Master plan Task 5: replace its Interfaces with this plan's Produces lists (`recentPoints`, `BestWindow`, both constants, the new `climbAfter` signature and reach, and the D1/D3/D6 rules) and its test list with this plan's test names. Tick nothing.
 - Master plan Task 11, `useLast24h` bullet: record F3's shape (`meta.columns` names each row's fields, `timestamp_ist` first, columns vary by provider), and F2 (up to 96 rows, which may be days or months old).
-- Master plan Task 14: the trend tile is fed `trendArrow(recentPoints(points, now), now)`, and it compares the latest reading with the one 3 hours before it, not with 3 hours before now. Task 17: `bestWindow`, `summarize` and `climbAfter` are fed `recentPoints(points, now)`; the `empty` state applies when that is empty; the card copy names the day when `start` is not today (see the note under Decisions).
+- Master plan Task 14: the trend tile is fed `trendArrow(recentPoints(points, now), now)`, and it compares the latest reading with the one 3 hours before it, not with 3 hours before now. Task 17: `bestWindow`, `summarize` and `climbAfter` are fed `recentPoints(points, now)`; the `empty` state applies when that is empty; the card copy names the day when `start` is not today (see the note under Decisions). (Superseded by D10: Task 14 passes raw points to `trendArrow(points, now)`, and Task 17 calls `trendDay(points, now)`, which makes the cut itself.)
 - Spec §7.1: change "trend arrow versus three hours ago" to "trend arrow: the latest reading versus the reading three hours before it".
 - Spec §8, after the `last24h.json` bullet: "The file holds the station's last 96 readings, which can be days old; the app keeps only those from the last 24 hours."
 - Technology doc: on the `last24h.json` row, replace "pinned after a live probe" with the probed shape. In the best-window rule, add "a gap over 30 minutes ends a run; ties go to the longest, then the earliest window; 'climbs after' stops at such a gap".

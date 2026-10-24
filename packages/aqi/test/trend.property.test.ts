@@ -109,34 +109,46 @@ function splitRuns(pts: Point[]): Point[][] {
   return out;
 }
 
-/** Naive oracle: lowest mean (cross-multiplied), then longest, then earliest. */
-function core(pts: Point[]): { i: number; j: number; sum: number } {
-  let best = { i: 0, j: 7, sum: pts.slice(0, 8).reduce((s, p) => s + p.aqi, 0) };
+interface Core {
+  i: number;
+  j: number;
+  sum: number;
+  len: number;
+  /** The start time, so cores from different runs order by time. */
+  t: number;
+}
+
+/** D3's ranking as one sort order: lowest mean (cross-multiplied), then longest, then earliest. */
+const byRank = (a: Core, b: Core) => a.sum * b.len - b.sum * a.len || b.len - a.len || a.t - b.t;
+
+/** Naive oracle: every window of at least 8 points of one run, ranked, and the first taken. */
+function core(pts: Point[]): Core {
+  const windows: Core[] = [];
   for (let i = 0; i < pts.length; i++) {
     for (let j = i + 7; j < pts.length; j++) {
       const sum = pts.slice(i, j + 1).reduce((s, p) => s + p.aqi, 0);
-      const len = j - i + 1;
-      const bestLen = best.j - best.i + 1;
-      const cmp = sum * bestLen - best.sum * len;
-      if (cmp < 0 || (cmp === 0 && len > bestLen)) best = { i, j, sum };
+      windows.push({ i, j, sum, len: j - i + 1, t: pts[i]!.t.getTime() });
     }
   }
-  return best;
+  return windows.sort(byRank)[0]!;
 }
 
 /**
  * Checks `bestWindow(pts)` against the oracle core of one run: it contains the core, grows
- * only through readings in the core's band or a better one, and stops at the first worse one.
+ * only through readings in the core's band or a better one, stops at the first worse one, and
+ * reports the rounded mean of exactly the readings it spans.
  */
-function expectGrownCore(pts: Point[], c: { i: number; j: number; sum: number }) {
+function expectGrownCore(pts: Point[], c: Core) {
   const w = bestWindow(pts);
   expect(w).not.toBeNull();
-  const coreBand = bandIndex(bandFor(Math.round(c.sum / (c.j - c.i + 1))));
+  const coreBand = bandIndex(bandFor(Math.round(c.sum / c.len)));
   // growing never lowers the mean (the core is the minimum) or lifts it past the core's band
   expect(bandIndex(w!.band)).toBe(coreBand);
   expect(w!.band).toBe(bandFor(w!.meanAqi));
   const s = pts.findIndex((p) => p.t.getTime() === w!.start.getTime());
   const e = pts.findIndex((p) => p.t.getTime() === w!.end.getTime());
+  const span = pts.slice(s, e + 1);
+  expect(w!.meanAqi).toBe(Math.round(span.reduce((sum, p) => sum + p.aqi, 0) / span.length));
   expect(s).toBeLessThanOrEqual(c.i);
   expect(e).toBeGreaterThanOrEqual(c.j);
   for (let k = s; k <= e; k++) {
@@ -156,16 +168,10 @@ test('bestWindow contains the oracle core, grows through its band or better, and
 test('bestWindow never spans an outage and picks the best core across runs', () => {
   fc.assert(
     fc.property(gappy, (pts) => {
-      const cores = splitRuns(pts)
+      const [best] = splitRuns(pts)
         .filter((r) => r.length >= 8)
-        .map((r) => ({ r, c: core(r) }));
-      let best = cores[0];
-      for (const x of cores.slice(1)) {
-        const len = x.c.j - x.c.i + 1;
-        const bestLen = best!.c.j - best!.c.i + 1;
-        const cmp = x.c.sum * bestLen - best!.c.sum * len;
-        if (cmp < 0 || (cmp === 0 && len > bestLen)) best = x;
-      }
+        .map((r) => ({ r, c: core(r) }))
+        .sort((a, b) => byRank(a.c, b.c));
       if (!best) {
         expect(bestWindow(pts)).toBeNull();
         return;
@@ -185,16 +191,14 @@ test('climbAfter is the first worse-band reading after the window end, stopping 
     fc.property(gappy, fc.nat(), band, (pts, k, b) => {
       if (pts.length === 0) return;
       const end = pts[k % pts.length]!.t;
-      let expected: Date | null = null;
-      let prev = end.getTime();
-      for (const p of pts.filter((x) => x.t.getTime() > end.getTime())) {
-        if (p.t.getTime() - prev > RUN_GAP_MINUTES * MINUTE) break;
-        if (bandIndex(bandFor(p.aqi)) > bandIndex(b)) {
-          expected = p.t;
-          break;
-        }
-        prev = p.t.getTime();
-      }
+      const later = pts.filter((x) => x.t.getTime() > end.getTime());
+      const before = [end, ...later.map((x) => x.t)];
+      // the first later reading that opens an outage, and the first in a worse band
+      const outage = later.findIndex(
+        (x, n) => x.t.getTime() - before[n]!.getTime() > RUN_GAP_MINUTES * MINUTE,
+      );
+      const worse = later.findIndex((x) => bandIndex(bandFor(x.aqi)) > bandIndex(b));
+      const expected = worse >= 0 && (outage < 0 || worse < outage) ? later[worse]!.t : null;
       expect(climbAfter(pts, { end, band: b })).toEqual(expected);
     }),
   );

@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vitest';
+import * as api from '../src';
 import { recentPoints, trendArrow, trendDay, type Point } from '../src';
 import { bestWindow, climbAfter, summarize } from '../src/trend';
+
+test('the package exports trendDay, not the helpers that skip the 24-hour cut (D10)', () => {
+  expect(api).toHaveProperty('trendDay');
+  for (const name of ['bestWindow', 'climbAfter', 'summarize']) {
+    expect(api).not.toHaveProperty(name);
+  }
+});
 
 const at = (hhmm: string, date = '2026-10-23') => new Date(`${date}T${hhmm}:00+05:30`);
 const pt = (hhmm: string, aqi: number, date?: string): Point => ({ t: at(hhmm, date), aqi });
@@ -118,6 +126,12 @@ describe('bestWindow', () => {
       meanAqi: 100,
       band: 'satisfactory',
     });
+  });
+
+  test('on equal means the longer window wins, even when it is later (D3)', () => {
+    // two dips at 100 split by poor air, so neither grows into the other: 8 points, then 9
+    const pts = day(300, { ...dip(100, '02:00', '03:45'), ...dip(100, '10:00', '12:00') });
+    expect(bestWindow(pts)).toMatchObject({ start: at('10:00'), end: at('12:00'), meanAqi: 100 });
   });
 
   test('rounds the mean and bands the rounded value', () => {
