@@ -31,6 +31,14 @@ describe('en.json', () => {
     expect(DISCLAIMER_EN).toBe('General guidance, not medical advice.');
     expect(en.disclaimer).toBe(DISCLAIMER_EN);
   });
+
+  test('passes the suffix rules in the schema itself, not only in these tests', () => {
+    const f = JSON.parse(JSON.stringify(en)) as typeof en;
+    f.entries.poor.children.source = `CPCB National AQI${GENERAL_ADVICE_SUFFIX}`;
+    expect(checkAdviceFile('en', f)).toEqual([
+      expect.stringMatching(/^entries\.poor\.children\.source: /),
+    ]);
+  });
 });
 
 describe('mask ladder', () => {
@@ -44,6 +52,11 @@ describe('mask ladder', () => {
   test('N95 or N99 offered to sensitive groups at moderate, not to general', () => {
     each(['moderate'], SENSITIVE, (a) => expect(a.mask).toMatch(/N95 or N99/));
     expect(getAdvice('moderate', 'general').mask).toMatch(/not needed/i);
+  });
+
+  test('moderate mask keeps the source hedge: may help, for short trips', () => {
+    // p.16 III.1: "These masks may help provided the period of exposure is short".
+    each(['moderate'], SENSITIVE, (a) => expect(a.mask).toMatch(/may help.*short/i));
   });
 
   test('N95 or N99 for everyone from poor', () => {
@@ -91,6 +104,14 @@ describe('group-specific advice', () => {
     each(FROM_POOR, GROUPS, (a) => {
       expect(a.watch_for).toMatch(/breathless/i);
       expect(a.watch_for).toMatch(/doctor/i);
+    });
+  });
+
+  test('every group watches for chest pain and giddiness from poor', () => {
+    // p.15 I.12 and Annex II 4(f) list both for everyone; no group gets less.
+    each(FROM_POOR, GROUPS, (a) => {
+      expect(a.watch_for).toMatch(/chest [a-z ]*pain/i);
+      expect(a.watch_for).toMatch(/giddiness/i);
     });
   });
 

@@ -113,7 +113,7 @@
       },
       "children": {
         "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
-        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside.",
         "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
         "indoors": "No special precautions.",
         "watch_for": "Nothing specific at this level.",
@@ -121,7 +121,7 @@
       },
       "asthma_copd": {
         "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
-        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside.",
         "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
         "indoors": "No special precautions.",
         "watch_for": "Keep your prescribed medicines with you and watch your symptoms; get medical advice at once if they worsen.",
@@ -129,7 +129,7 @@
       },
       "elderly": {
         "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
-        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside.",
         "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
         "indoors": "No special precautions.",
         "watch_for": "Nothing specific at this level.",
@@ -137,7 +137,7 @@
       },
       "heart": {
         "effects": "Breathing or other health related discomfort for vulnerable people, including this group.",
-        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside.",
         "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
         "indoors": "No special precautions.",
         "watch_for": "Chest discomfort or pain, giddiness, or other symptoms getting worse: get medical advice at once. Keep your prescribed medicines with you.",
@@ -145,7 +145,7 @@
       },
       "pregnant": {
         "effects": "Breathing or other health related discomfort for vulnerable people, including this group. Exposure during pregnancy may affect the unborn child.",
-        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 helps for short trips outside.",
+        "mask": "Usually not needed. If you choose one, a close-fitting N95 or N99 may help for short trips outside.",
         "outdoors": "Avoid prolonged or strenuous outdoor physical exertion.",
         "indoors": "No special precautions.",
         "watch_for": "Nothing specific at this level.",
@@ -174,7 +174,7 @@
         "mask": "Consider a close-fitting N95 or N99 outdoors.",
         "outdoors": "Avoid outdoor physical activities. Stay indoors where you can.",
         "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
-        "watch_for": "Cough, wheezing, chest tightness or breathlessness: slow down or stop, and see the nearest doctor. Keep prescribed medicines with you.",
+        "watch_for": "Cough, wheezing, chest tightness or pain, breathlessness or giddiness: slow down or stop; see a doctor. Keep prescribed medicines with you.",
         "source": "CPCB National AQI + MoHFW air pollution advisory"
       },
       "elderly": {
@@ -224,7 +224,7 @@
         "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
         "outdoors": "Stay indoors and keep activity levels low.",
         "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
-        "watch_for": "Cough, wheezing, chest tightness or breathlessness: slow down or stop, and see the nearest doctor. Keep prescribed medicines with you.",
+        "watch_for": "Cough, wheezing, chest tightness or pain, breathlessness or giddiness: slow down or stop; see a doctor. Keep prescribed medicines with you.",
         "source": "CPCB National AQI + MoHFW air pollution advisory"
       },
       "elderly": {
@@ -274,7 +274,7 @@
         "mask": "Consider a close-fitting N95 or N99 outdoors. Cloth, paper masks and scarves are not effective.",
         "outdoors": "Stay indoors and keep activity levels low.",
         "indoors": "Shut doors and windows in the morning and late evening; air rooms 12–4 p.m. if needed. A purifier may help, but not one that makes ozone.",
-        "watch_for": "Cough, wheezing, chest tightness or breathlessness: slow down or stop, and see the nearest doctor. Keep prescribed medicines with you.",
+        "watch_for": "Cough, wheezing, chest tightness or pain, breathlessness or giddiness: slow down or stop; see a doctor. Keep prescribed medicines with you.",
         "source": "CPCB National AQI + MoHFW air pollution advisory"
       },
       "elderly": {

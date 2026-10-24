@@ -1,6 +1,7 @@
 // Health advice file schema (spec §10). Advice is data, one JSON file per
 // language; CI rejects a file that is missing an entry, has an unknown key,
-// or cites anything but the named sources.
+// cites anything but the named sources, or misuses the "(general advice)"
+// suffix.
 import { z } from 'zod';
 import type { Band } from '../breakpoints';
 
@@ -61,11 +62,41 @@ export const AdviceSchema = z.strictObject({
 });
 export type Advice = z.infer<typeof AdviceSchema>;
 
-export const AdviceFileSchema = z.strictObject({
-  language: z.string().regex(/^[a-z]{2}$/),
-  disclaimer: text(200),
-  entries: z.record(z.enum(BAND_KEYS), z.record(z.enum(GROUPS), AdviceSchema)),
-});
+/** True when `a` gives the same precautions (mask, outdoors, indoors) as `b`. */
+function samePrecautions(a: Advice, b: Advice): boolean {
+  return a.mask === b.mask && a.outdoors === b.outdoors && a.indoors === b.indoors;
+}
+
+export const AdviceFileSchema = z
+  .strictObject({
+    // ISO 639-1, or 639-2/3 for languages with no two-letter code (mai, kok).
+    language: z.string().regex(/^[a-z]{2,3}$/),
+    disclaimer: text(200),
+    entries: z.record(z.enum(BAND_KEYS), z.record(z.enum(GROUPS), AdviceSchema)),
+  })
+  .superRefine((file, ctx) => {
+    for (const band of BAND_KEYS) {
+      const general = file.entries[band].general;
+      for (const group of GROUPS) {
+        const entry = file.entries[band][group];
+        const marked = entry.source.endsWith(GENERAL_ADVICE_SUFFIX);
+        const path = ['entries', band, group, 'source'];
+        if (group === 'general') {
+          if (marked) {
+            ctx.addIssue({ code: 'custom', path, message: 'general cannot cite itself' });
+          }
+        } else if (marked !== samePrecautions(entry, general)) {
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: marked
+              ? `ends "${GENERAL_ADVICE_SUFFIX}" but the precautions differ from general`
+              : `repeats the general precautions, so must end "${GENERAL_ADVICE_SUFFIX}"`,
+          });
+        }
+      }
+    }
+  });
 export type AdviceFile = z.infer<typeof AdviceFileSchema>;
 
 /**

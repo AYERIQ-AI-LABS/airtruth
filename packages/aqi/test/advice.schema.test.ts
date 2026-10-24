@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { BANDS } from '../src';
-import { AdviceSchema, BAND_KEYS, checkAdviceFile, GROUPS } from '../src/advice/schema';
+import {
+  AdviceSchema,
+  BAND_KEYS,
+  checkAdviceFile,
+  GENERAL_ADVICE_SUFFIX,
+  GROUPS,
+} from '../src/advice/schema';
 
 interface Draft {
   language: string;
@@ -17,15 +23,28 @@ const ok = {
   source: 'CPCB National AQI',
 };
 
-/** A schema-valid file: every band × group present, every field 'x'. */
+/**
+ * A schema-valid file: every band × group present, every field 'x', except
+ * that the group entries' mask is 'y' so they do not repeat the general one.
+ */
 function validFile(): Draft {
   return {
     language: 'en',
     disclaimer: 'General guidance, not medical advice.',
     entries: Object.fromEntries(
-      BANDS.map((b) => [b.band, Object.fromEntries(GROUPS.map((g) => [g, { ...ok }]))]),
+      BANDS.map((b) => [
+        b.band,
+        Object.fromEntries(
+          GROUPS.map((g) => [g, g === 'general' ? { ...ok } : { ...ok, mask: 'y' }]),
+        ),
+      ]),
     ),
   };
+}
+
+/** Makes `group` repeat the general precautions for `band`. */
+function repeatGeneral(f: Draft, band: string, group: string): void {
+  f.entries[band]![group] = { ...f.entries[band]!.general!, effects: 'z' };
 }
 
 describe('advice keys', () => {
@@ -75,6 +94,53 @@ describe('checkAdviceFile', () => {
 
   test('a non-object is reported at the root', () => {
     expect(checkAdviceFile('en', null)).toEqual([expect.stringMatching(/^\(root\): /)]);
+  });
+
+  test.each(['mai', 'kok', 'hi'])('accepts the language code %j', (code) => {
+    const f = validFile();
+    f.language = code;
+    expect(checkAdviceFile(code, f)).toEqual([]);
+  });
+
+  test.each(['EN', 'e', 'maith', 'en-IN'])('rejects the language code %j', (code) => {
+    const f = validFile();
+    f.language = code;
+    expect(checkAdviceFile(code, f)).toEqual([expect.stringMatching(/^language: /)]);
+  });
+});
+
+describe('general advice suffix', () => {
+  const suffixed = `CPCB National AQI${GENERAL_ADVICE_SUFFIX}`;
+
+  test('accepts a group that repeats the general precautions and says so', () => {
+    const f = validFile();
+    repeatGeneral(f, 'poor', 'children');
+    f.entries.poor!.children!.source = suffixed;
+    expect(checkAdviceFile('en', f)).toEqual([]);
+  });
+
+  test('rejects a suffix on a group whose precautions differ', () => {
+    const f = validFile();
+    f.entries.poor!.children!.source = suffixed;
+    expect(checkAdviceFile('en', f)).toEqual([
+      expect.stringMatching(/^entries\.poor\.children\.source: /),
+    ]);
+  });
+
+  test('rejects a group that repeats the general precautions without the suffix', () => {
+    const f = validFile();
+    repeatGeneral(f, 'severe', 'heart');
+    expect(checkAdviceFile('en', f)).toEqual([
+      expect.stringMatching(/^entries\.severe\.heart\.source: /),
+    ]);
+  });
+
+  test('rejects the suffix on the general entry', () => {
+    const f = validFile();
+    f.entries.good!.general!.source = suffixed;
+    expect(checkAdviceFile('en', f)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^entries\.good\.general\.source: /)]),
+    );
   });
 });
 

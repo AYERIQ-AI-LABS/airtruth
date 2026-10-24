@@ -265,7 +265,7 @@ Design: dark theme as mocked, with a light theme following the same structure. C
 
 ## 13. Languages
 
-English only in version 1. All UI strings live in i18next JSON from day one and health advice in its own file per language (section 10), so adding Hindi in version 2 is content work, not code work. When Hindi comes, the advice translations are reviewed by a fluent speaker before release; the English file is the source of truth and other languages are validated against its schema so missing entries fall back to English rather than crash.
+English only in version 1. All UI strings live in i18next JSON from day one and health advice in its own file per language (section 10), so adding Hindi in version 2 is content work, not code work. When Hindi comes, the advice translations are reviewed by a fluent speaker before release; the English file is the source of truth and other languages are validated against the same schema, which requires every band and group, so an incomplete translation fails CI and never ships. A language file that still fails at runtime falls back to English as a whole rather than crash.
 
 ## 14. Privacy
 

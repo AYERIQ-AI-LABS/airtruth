@@ -1,14 +1,25 @@
 // Validates every advice file against the schema; CI runs it as
-// `pnpm check:advice`. Usage: check-advice [dir], where dir defaults to
-// src/advice and is resolved from the package root.
+// `pnpm check:advice`. Usage: check-advice [dir]. dir defaults to the
+// package's src/advice; a given dir is resolved from where you ran pnpm.
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkAdviceFile } from '../src/advice/schema';
 
-const dir = resolve(process.argv[2] ?? 'src/advice');
-const files = readdirSync(dir)
-  .filter((f) => f.endsWith('.json'))
-  .sort();
+const arg = process.argv[2];
+const dir =
+  arg === undefined
+    ? fileURLToPath(new URL('../src/advice', import.meta.url))
+    : resolve(process.env.INIT_CWD ?? process.cwd(), arg);
+
+let files: string[] = [];
+try {
+  files = readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+} catch (error) {
+  console.error(`advice: cannot read ${dir}: ${error instanceof Error ? error.message : error}`);
+}
 
 if (files.length === 0) {
   console.error(`advice: no files in ${dir}`);
