@@ -234,22 +234,36 @@ export function digestSentStatement(
 
 /**
  * Upserts one place's hysteresis state, but only while the registration still
- * exists: a DELETE that lands mid-run must not leave an orphan row behind.
+ * has the place and the threshold the state was judged against. A DELETE or a
+ * PUT that lands mid-run clears state (see upsertRegistration), and this write
+ * must not put it back.
  */
 export function placeStateStatement(
   db: D1Database,
   installId: string,
   placeKey: string,
+  thresholdIndex: number,
   state: PlaceState,
 ): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO place_state (install_id, place_key, last_band, armed, last_push_at)
-SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM registrations WHERE install_id = ?)
+SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+  SELECT 1 FROM registrations r, json_each(r.places_json) p
+  WHERE r.install_id = ? AND r.threshold_band = ? AND json_extract(p.value, '$.key') = ?)
 ON CONFLICT(install_id, place_key) DO UPDATE SET
   last_band = excluded.last_band, armed = excluded.armed, last_push_at = excluded.last_push_at`,
     )
-    .bind(installId, placeKey, state.lastBand, state.armed ? 1 : 0, state.lastPushAt, installId);
+    .bind(
+      installId,
+      placeKey,
+      state.lastBand,
+      state.armed ? 1 : 0,
+      state.lastPushAt,
+      installId,
+      thresholdIndex,
+      placeKey,
+    );
 }
 
 /** Deletes an install (its place_state first) as statements for a batch. */

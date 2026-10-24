@@ -200,7 +200,13 @@ function log(event: string, fields: Record<string, unknown>): void {
 /** What to record once Expo has accepted a push (D6). */
 type Planned =
   | { installId: string; kind: 'digest'; date: string }
-  | { installId: string; kind: 'threshold'; placeKey: string; state: PlaceState };
+  | {
+      installId: string;
+      kind: 'threshold';
+      placeKey: string;
+      thresholdIndex: number;
+      state: PlaceState;
+    };
 
 /**
  * One cron run: force a feed refresh, then for each page of registrations
@@ -298,12 +304,13 @@ export async function runScheduled(
             installId: reg.installId,
             kind: 'threshold',
             placeKey: place.key,
+            thresholdIndex: reg.thresholdIndex,
             state: { lastBand: newBand, armed: false, lastPushAt: now.toISOString() },
           });
         } else if (d.recordBand) {
           writes.push({
             installId: reg.installId,
-            stmt: placeStateStatement(db, reg.installId, place.key, {
+            stmt: placeStateStatement(db, reg.installId, place.key, reg.thresholdIndex, {
               lastBand: newBand,
               armed: d.armed,
               lastPushAt: prev?.lastPushAt ?? null,
@@ -326,7 +333,7 @@ export async function runScheduled(
       } else {
         writes.push({
           installId: p.installId,
-          stmt: placeStateStatement(db, p.installId, p.placeKey, p.state),
+          stmt: placeStateStatement(db, p.installId, p.placeKey, p.thresholdIndex, p.state),
         });
         thresholdPushes++;
       }

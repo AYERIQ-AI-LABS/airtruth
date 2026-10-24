@@ -128,6 +128,20 @@ const lastDigest = async (installId: string) =>
 const sentMessages = (w: ReturnType<typeof world>) => w.expo.requests.flatMap((r) => r.body);
 
 const ID = 'install-a000000000';
+const OTHER = 'install-b000000000';
+
+/** Runs `during` once, while the scheduler waits on Expo: a PUT landing mid-run. */
+function midRun(w: ReturnType<typeof world>, during: () => Promise<void>): typeof fetch {
+  let done = false;
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url === EXPO_PUSH_URL && !done) {
+      done = true;
+      await during();
+    }
+    return w(input, init);
+  };
+}
 
 let logs: string[];
 beforeEach(async () => {
@@ -308,6 +322,50 @@ describe('runScheduled', () => {
     expect(await lastDigest(ID)).toBeUndefined();
     const left = await db.prepare('SELECT count(*) AS n FROM place_state').first<{ n: number }>();
     expect(left?.n).toBe(0);
+  });
+
+  test('DeviceNotRegistered for one install leaves the other installs on the page alone', async () => {
+    const otherToken = 'ExponentPushToken[yyyyyyyyyyyyyyyyyyyyyy]';
+    await register(ID);
+    await register(OTHER, { pushToken: otherToken });
+    await setState(ID, 'home', 3, true);
+    await setState(OTHER, 'home', 3, true);
+    const w = world({}, (m, i) =>
+      m.to === PUSH_TOKEN
+        ? { status: 'error', message: 'gone', details: { error: 'DeviceNotRegistered' } }
+        : { status: 'ok', id: `t${i}` },
+    );
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({
+      digests: 1,
+      thresholdPushes: 1,
+    });
+    const ids = (
+      await db.prepare('SELECT install_id FROM registrations').all<{ install_id: string }>()
+    ).results;
+    expect(ids.map((r) => r.install_id)).toEqual([OTHER]);
+    expect(await lastDigest(OTHER)).toBe('2026-10-25');
+    expect(await stateOf(OTHER, 'home')).toMatchObject({ last_band: 4, armed: 0 });
+    expect(await stateOf(ID, 'home')).toBeNull();
+  });
+
+  test('a PUT that changes the threshold mid-run is not overwritten by state judged against the old one', async () => {
+    await register(ID, { digestEnabled: false });
+    await setState(ID, 'home', 3, true);
+    const w = midRun(world(), () =>
+      register(ID, { digestEnabled: false, thresholdBand: 'severe' }),
+    );
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({ thresholdPushes: 1 });
+    expect(await stateOf(ID, 'home')).toBeNull();
+  });
+
+  test('a PUT that removes a place mid-run leaves no state behind for it', async () => {
+    await register(ID, { digestEnabled: false });
+    await setState(ID, 'home', 3, true);
+    const w = midRun(world(), () =>
+      register(ID, { digestEnabled: false, places: [schoolStation] }),
+    );
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({ thresholdPushes: 1 });
+    expect(await stateOf(ID, 'home')).toBeNull();
   });
 
   test('a crossing held back by the 6-hour gap is sent at the first tick after it', async () => {
