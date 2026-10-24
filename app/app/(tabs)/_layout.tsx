@@ -19,15 +19,15 @@ function tabIcon(name: IconName) {
 }
 
 export default function TabsLayout() {
-  const { t: theme } = useTheme();
+  const { colors } = useTheme();
   const { t } = useTranslation();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: theme.tabBar, borderTopColor: theme.border },
-        tabBarActiveTintColor: theme.text,
-        tabBarInactiveTintColor: theme.muted,
+        tabBarStyle: { backgroundColor: colors.tabBar, borderTopColor: colors.border },
+        tabBarActiveTintColor: colors.text,
+        tabBarInactiveTintColor: colors.muted,
       }}
     >
       <Tabs.Screen

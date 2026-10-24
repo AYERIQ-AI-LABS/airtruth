@@ -12,7 +12,8 @@ export function resolveTheme(
   return system === 'light' ? 'light' : 'dark';
 }
 
-export function useTheme(): { name: ThemeName; t: Tokens } {
+// The colours are `colors`, not `t`, so screens can also take `t` from useTranslation().
+export function useTheme(): { name: ThemeName; colors: Tokens } {
   const name = resolveTheme(useColorScheme());
-  return { name, t: TOKENS[name] };
+  return { name, colors: TOKENS[name] };
 }

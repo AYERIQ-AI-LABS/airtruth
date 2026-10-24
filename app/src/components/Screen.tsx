@@ -12,15 +12,15 @@ export interface ScreenProps {
 
 // No fixed heights, so text grows with the OS font size (Review Focus 5).
 export function Screen({ title, subtitle, children }: ScreenProps) {
-  const { t } = useTheme();
+  const { colors } = useTheme();
   return (
-    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: colors.bg }]}>
       {title ? (
-        <Text accessibilityRole="header" style={[styles.title, { color: t.text }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {title}
         </Text>
       ) : null}
-      {subtitle ? <Text style={[styles.subtitle, { color: t.muted }]}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
       {children}
     </SafeAreaView>
   );

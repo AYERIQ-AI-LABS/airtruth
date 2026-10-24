@@ -150,15 +150,15 @@ README.md  CONTRIBUTING.md  CLAUDE.md (Layout)  docs/... (Task 3 sync)
 **Interfaces:**
 - Produces:
   - `tokens.ts`: `type ThemeName = 'dark' | 'light'`; `type ThemeSetting = 'system' | ThemeName`; `interface Tokens { bg: string; surface: string; surface2: string; border: string; text: string; muted: string; tabBar: string; skeleton: string }`; `const TOKENS: Readonly<Record<ThemeName, Tokens>>` (frozen); `export { BAND_COLORS } from '@airtruth/aqi'`.
-  - `useTheme.ts`: `resolveTheme(system: ColorSchemeName | null | undefined, setting: ThemeSetting = 'system'): ThemeName`; `useTheme(): { name: ThemeName; t: Tokens }`.
+  - `useTheme.ts`: `resolveTheme(system: ColorSchemeName | null | undefined, setting: ThemeSetting = 'system'): ThemeName`; `useTheme(): { name: ThemeName; colors: Tokens }` (`colors`, not `t`, which `useTranslation()` owns; renamed after the PR #61 review).
 
-- [ ] **Step 1: Stub** `TOKENS` with both themes set to the dark values, `resolveTheme` returning `'dark'`, and `useTheme` returning `{ name: 'dark', t: TOKENS.dark }`.
+- [ ] **Step 1: Stub** `TOKENS` with both themes set to the dark values, `resolveTheme` returning `'dark'`, and `useTheme` returning `{ name: 'dark', colors: TOKENS.dark }`.
 
 - [ ] **Step 2: Write the failing tests:**
   - `'tokens are exactly the mockup values'`: `TOKENS.dark` and `TOKENS.light` each deep-equal the Global Constraints values.
   - `'BAND_COLORS is the @airtruth/aqi table'`: `BAND_COLORS` is `toBe` the object imported from `@airtruth/aqi` (same reference).
   - `test.each` over `[system, setting, expected]`: `['light', 'system', 'light']`, `['dark', 'system', 'dark']`, `[null, 'system', 'dark']`, `[undefined, 'system', 'dark']`, `['light', 'dark', 'dark']`, `['dark', 'light', 'light']`. The test is named `'resolveTheme(%s, %s) is %s'` (Review Focus 1).
-  - `'useTheme returns light tokens when the system scheme is light'`: `jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light')`, then `await renderHook(() => useTheme())` gives `{ name: 'light', t: TOKENS.light }`.
+  - `'useTheme returns light tokens when the system scheme is light'`: `jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light')`, then `await renderHook(() => useTheme())` gives `{ name: 'light', colors: TOKENS.light }`.
   - `'useTheme renders dark when the OS reports no scheme'`: mock `null`, expect `name` `'dark'`.
 
 - [ ] **Step 3: Run to verify failure.** `pnpm --filter @airtruth/app exec jest __tests__/theme.test.tsx`. Expected: the light-token and resolve cases fail on assertions. The `BAND_COLORS` reference test passes, since the stub already re-exports it.
@@ -182,7 +182,7 @@ README.md  CONTRIBUTING.md  CLAUDE.md (Layout)  docs/... (Task 3 sync)
 - Produces:
   - `src/i18n/index.ts`: the default export is the initialised `i18n` instance (D11).
   - `en.json`, the keys used so far: `tabs.{now,places,map,trend,about}` = `Now`, `Places`, `Map`, `Trend`, `About` (also the `Screen` titles until one diverges); `screens.placeholder` = `"Coming soon."`. Later tasks add keys; there is no other string source.
-  - `Screen({ title?: string; subtitle?: string; children?: ReactNode }): JSX.Element`. It is a `SafeAreaView` (`react-native-safe-area-context`, `edges={['top']}`) with `backgroundColor: t.bg` and `flex: 1`. The title is `Text` with `accessibilityRole="header"`, colour `t.text`, font size 22 and weight 700. The subtitle is `Text` in `t.muted`, size 14. Neither has a fixed height (Review Focus 5).
+  - `Screen({ title?: string; subtitle?: string; children?: ReactNode }): JSX.Element`. It is a `SafeAreaView` (`react-native-safe-area-context`, `edges={['top']}`) with `backgroundColor: colors.bg` and `flex: 1`. The title is `Text` with `accessibilityRole="header"`, colour `colors.text`, font size 22 and weight 700. The subtitle is `Text` in `colors.muted`, size 14. Neither has a fixed height (Review Focus 5).
   - Tabs layout per D10. Each tab screen renders `<Screen title={t('tabs.<tab>')} subtitle={t('screens.placeholder')} />`. The root layout's `StatusBar` takes its style from `useTheme()` (D6).
 
 - [ ] **Step 1: Stub** `en.json` with the keys mapped to `""`, `Screen` rendering an empty `View`, and the tabs layout using `t('tabs.now')` and so on. With empty strings, the labels render empty.

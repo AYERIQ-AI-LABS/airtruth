@@ -52,7 +52,7 @@ test('useTheme returns light tokens when the system scheme is light', async () =
 
   const { result } = await renderHook(() => useTheme());
 
-  expect(result.current).toEqual({ name: 'light', t: TOKENS.light });
+  expect(result.current).toEqual({ name: 'light', colors: TOKENS.light });
 });
 
 test('useTheme renders dark when the OS reports no scheme', async () => {
