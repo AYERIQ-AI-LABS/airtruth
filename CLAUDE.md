@@ -29,7 +29,7 @@ A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) 
 - **Keep domain rules in `packages/aqi` only.** Screens and the worker's handlers call into it and never re-derive AQI or validity. If two copies drift, the app and the alerts show different numbers.
 - **Pass in the clock (`now`), `fetch`, storage and the D1 handle as parameters.** Then logic can be tested without a network or a device. Do not wrap code in an interface or factory when it has one implementation and no I/O.
 - **Keep the plan and spec in sync.** When code changes an interface or behaviour that `docs/superpowers/plans/` or `docs/superpowers/specs/` describes, update those documents in the same PR. Later tasks are written against them.
-- **Cite production-readiness gap ids** (S1, R3, ... from `docs/tech/`). Close each gap in the commit of the task that cites it. If you defer a gap, record it in `docs/governance/accepted-risks.md`.
+- **Cite production-readiness gap ids** (S1, R3, ... from `docs/tech/`). Close each gap in the PR of the task that cites it. If you defer a gap, record it in `docs/governance/accepted-risks.md`.
 
 ## Hard rules
 
