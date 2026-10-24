@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { CLOCK_SKEW_MINUTES } from '../src/station';
-import { recentPoints, type Point } from '../src/trend';
+import { bandFor } from '../src/aqi';
+import { bestWindow, recentPoints, type Point } from '../src/trend';
 
 const MINUTE = 60_000;
 const now = new Date('2026-10-24T09:00:00+05:30');
@@ -50,6 +51,57 @@ test('recentPoints keeps a point for every distinct valid timestamp in range', (
         pts.map((p) => p.t.getTime()).filter((t) => Number.isFinite(t) && t > lo && t <= hi),
       );
       expect(recentPoints(pts, now)).toHaveLength(times.size);
+    }),
+  );
+});
+
+const QUARTER = 15 * MINUTE;
+const run = fc
+  .array(fc.integer({ min: 0, max: 500 }), { minLength: 8, maxLength: 40 })
+  .map((aqis) => aqis.map((aqi, i) => ({ t: new Date(now.getTime() + i * QUARTER), aqi })));
+
+/** Naive oracle: lowest mean (cross-multiplied), then longest, then earliest. */
+function core(pts: Point[]): { i: number; j: number; sum: number } {
+  let best = { i: 0, j: 7, sum: pts.slice(0, 8).reduce((s, p) => s + p.aqi, 0) };
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 7; j < pts.length; j++) {
+      const sum = pts.slice(i, j + 1).reduce((s, p) => s + p.aqi, 0);
+      const len = j - i + 1;
+      const bestLen = best.j - best.i + 1;
+      const cmp = sum * bestLen - best.sum * len;
+      if (cmp < 0 || (cmp === 0 && len > bestLen)) best = { i, j, sum };
+    }
+  }
+  return best;
+}
+
+test('bestWindow contains the oracle core, grows only through its band, and stops at it', () => {
+  fc.assert(
+    fc.property(run, (pts) => {
+      const result = bestWindow(pts);
+      expect(result).not.toBeNull();
+      const w = result!;
+      const c = core(pts);
+      const coreBand = bandFor(Math.round(c.sum / (c.j - c.i + 1)));
+      expect(w.band).toBe(coreBand);
+      expect(w.band).toBe(bandFor(w.meanAqi));
+      const s = pts.findIndex((p) => p.t.getTime() === w.start.getTime());
+      const e = pts.findIndex((p) => p.t.getTime() === w.end.getTime());
+      expect(s).toBeLessThanOrEqual(c.i);
+      expect(e).toBeGreaterThanOrEqual(c.j);
+      for (let k = s; k <= e; k++) {
+        if (k < c.i || k > c.j) expect(bandFor(pts[k]!.aqi)).toBe(coreBand);
+      }
+      if (s > 0) expect(bandFor(pts[s - 1]!.aqi)).not.toBe(coreBand);
+      if (e < pts.length - 1) expect(bandFor(pts[e + 1]!.aqi)).not.toBe(coreBand);
+    }),
+  );
+});
+
+test('bestWindow does not depend on input order', () => {
+  fc.assert(
+    fc.property(withShuffle(run), ([pts, shuffled]) => {
+      expect(bestWindow(shuffled)).toEqual(bestWindow(pts));
     }),
   );
 });

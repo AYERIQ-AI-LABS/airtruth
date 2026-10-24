@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { recentPoints, type Point } from '../src/trend';
+import { bestWindow, climbAfter, recentPoints, type Point } from '../src/trend';
 
 const at = (hhmm: string, date = '2026-10-23') => new Date(`${date}T${hhmm}:00+05:30`);
 const pt = (hhmm: string, aqi: number, date?: string): Point => ({ t: at(hhmm, date), aqi });
@@ -12,6 +12,16 @@ function day(base: number, overrides: Record<string, number> = {}, date = '2026-
     return pt(time, overrides[time] ?? base, date);
   });
 }
+const toMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+/** `{ 'HH:MM': aqi }` for every 15-minute slot from `from` to `to`, inclusive. */
+function dip(aqi: number, from: string, to: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let m = toMinutes(from); m <= toMinutes(to); m += 15) out[hhmm(m)] = aqi;
+  return out;
+}
+/** True when `p` falls from `from` to `to` (inclusive) on 23 October. */
+const between = (p: Point, from: string, to: string) =>
+  p.t.getTime() >= at(from).getTime() && p.t.getTime() <= at(to).getTime();
 /** A copy that shares nothing with the input (structuredClone is not in lib ES2022). */
 const snapshot = (pts: Point[]) => pts.map((p) => ({ t: new Date(p.t.getTime()), aqi: p.aqi }));
 
@@ -56,5 +66,97 @@ describe('recentPoints', () => {
     const before = snapshot(pts);
     recentPoints(pts, now);
     expect(pts).toEqual(before);
+  });
+});
+
+describe('bestWindow', () => {
+  test('finds the 13:00–16:00 dip and returns all of it', () => {
+    expect(bestWindow(day(300, dip(150, '13:00', '16:00')))).toEqual({
+      start: at('13:00'),
+      end: at('16:00'),
+      meanAqi: 150,
+      band: 'moderate',
+    });
+  });
+
+  test('is null with fewer than 8 points', () => {
+    expect(bestWindow(day(100).slice(0, 7))).toBeNull();
+  });
+
+  test('takes exactly 8 points when that is all there is', () => {
+    expect(bestWindow(day(100).slice(0, 8))).toEqual({
+      start: at('00:00'),
+      end: at('01:45'),
+      meanAqi: 100,
+      band: 'satisfactory',
+    });
+  });
+
+  test('a 30-minute gap (one missed reading) does not break a run', () => {
+    const pts = day(100)
+      .slice(0, 9)
+      .filter((p) => !between(p, '01:00', '01:00'));
+    expect(bestWindow(pts)).toMatchObject({ start: at('00:00'), end: at('02:00') });
+  });
+
+  test('a 3-hour outage splits the day; the window never spans it', () => {
+    // Joined across the hole, 10:00-16:45 would hold 16 points at 100; split, each side has 8.
+    const pts = day(300, { ...dip(100, '10:00', '11:45'), ...dip(100, '15:00', '16:45') }).filter(
+      (p) => between(p, '06:00', '17:00') && !between(p, '12:00', '14:45'),
+    );
+    // equal means and lengths on both sides: the earliest wins
+    expect(bestWindow(pts)).toEqual({
+      start: at('10:00'),
+      end: at('11:45'),
+      meanAqi: 100,
+      band: 'satisfactory',
+    });
+  });
+
+  test('rounds the mean and bands the rounded value', () => {
+    // seven points at 100 and one at 103: mean 100.375, and bandFor(100.375) would be moderate
+    const pts = day(100, { '01:45': 103 }).slice(0, 8);
+    expect(bestWindow(pts)).toMatchObject({ meanAqi: 100, band: 'satisfactory' });
+  });
+
+  test('rejects minPoints 0 and 2.5', () => {
+    expect(() => bestWindow(day(100), 0)).toThrow(RangeError);
+    expect(() => bestWindow(day(100), 2.5)).toThrow(RangeError);
+  });
+
+  test('grows the core window while neighbours stay in its band (D9)', () => {
+    // core: 13:00-14:45 at 150; 12:45 = 190 and 15:00-16:00 = 180 are moderate too; 300 is poor
+    const pts = day(300, {
+      '12:45': 190,
+      ...dip(150, '13:00', '14:45'),
+      ...dip(180, '15:00', '16:00'),
+    });
+    // 190 + 8 × 150 + 5 × 180 = 2290 over 14 points = 163.6
+    expect(bestWindow(pts)).toEqual({
+      start: at('12:45'),
+      end: at('16:00'),
+      meanAqi: 164,
+      band: 'moderate',
+    });
+  });
+});
+
+describe('climbAfter', () => {
+  test('returns the first later point above the window band', () => {
+    // 190 is moderate, so the window grows to 16:15; 210 is poor
+    const pts = day(300, { ...dip(150, '13:00', '16:00'), '16:15': 190, '16:30': 210 });
+    expect(climbAfter(pts, bestWindow(pts)!)).toEqual(at('16:30'));
+  });
+
+  test('is null when the window runs to the end of the data', () => {
+    const pts = day(300, dip(150, '16:00', '23:45'));
+    expect(climbAfter(pts, bestWindow(pts)!)).toBeNull();
+  });
+
+  test('does not reach across an outage', () => {
+    const pts = day(150, { ...dip(120, '13:00', '16:00'), ...dip(300, '19:15', '23:45') }).filter(
+      (p) => !between(p, '16:15', '19:00'),
+    );
+    expect(climbAfter(pts, bestWindow(pts)!)).toBeNull();
   });
 });
