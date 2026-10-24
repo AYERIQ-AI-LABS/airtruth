@@ -25,7 +25,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor."
+          "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
         }
       ],
       "expo-notifications",

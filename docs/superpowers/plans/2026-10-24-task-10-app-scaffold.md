@@ -103,7 +103,7 @@ README.md  CONTRIBUTING.md  CLAUDE.md (Layout)  docs/... (Task 3 sync)
 **Interfaces:**
 - Produces:
   - Workspace `@airtruth/app` with scripts `"start": "expo start"`, `"typecheck": "tsc --noEmit"` and `"test": "jest"`, so the root gate's `pnpm -r run` picks it up.
-  - `app.json` as master plan Task 10 says, plus `"plugins": ["expo-router", ["expo-location", { "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor." }], "expo-notifications", "expo-font"]` and `"experiments": { "typedRoutes": true }`. Drop `ios.supportsTablet` (phones only in 1.0) and the `web` block.
+  - `app.json` as master plan Task 10 says, plus `"plugins": ["expo-router", ["expo-location", { "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor.", "locationAlwaysAndWhenInUsePermission": false, "locationAlwaysPermission": false }], "expo-notifications", "expo-font"]` and `"experiments": { "typedRoutes": true }`. Drop `ios.supportsTablet` (phones only in 1.0) and the `web` block.
   - `src/platform/statusBar.ts`: `export { StatusBar } from 'expo-status-bar';`
 
 - [ ] **Step 1: Scaffold.** Move `app/README.md` aside. Run `pnpm create expo-app app --template blank-typescript --yes --no-install --no-agents-md` (D7). Delete the D7 files, and restore `app/README.md`.
