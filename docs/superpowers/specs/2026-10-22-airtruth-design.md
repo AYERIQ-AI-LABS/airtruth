@@ -137,7 +137,7 @@ States:
 - For the place currently selected in Now.
 - Segments: 24 h, 7 days, this month. 24 h uses the last24h endpoint. 7 days and month use the daily history files.
 - Line chart of AQI coloured by band, band thresholds as faint horizontal lines, touch to scrub.
-- "Best window today" card: the contiguous span of at least two hours with the lowest average, widened while the neighbouring readings stay in the same band, and a sentence about when it climbs. A window never spans a gap of more than 30 minutes in the data (one missed reading is tolerated).
+- "Best window today" card: the contiguous span of at least two hours with the lowest average, widened while the neighbouring readings stay in the same band or a better one, and a sentence about when it climbs. A window never spans a gap of more than 30 minutes in the data (one missed reading is tolerated).
 - Peak, low, average for the range.
 
 ### 7.6 About

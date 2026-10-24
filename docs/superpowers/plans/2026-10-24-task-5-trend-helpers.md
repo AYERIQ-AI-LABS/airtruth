@@ -35,6 +35,12 @@ On 24 October a keyless probe fetched `last24h.json` for 30 stations, 6 from eac
 | D8  | `summarize` ties                             | The earliest peak and the earliest low.                                                                                                                                                                                                                                                                                                                                                                                                              |
 | D9 | Window length | **Owner chose the grow rule (24 October).** Taken literally, the lowest mean of at least 8 points almost always returns exactly 8 points on noisy data. So after finding that core window, `bestWindow` grows it outward, within its run, while each neighbouring reading has the same band as the core window (`bandFor(Math.round(coreMean))`). It then reports the grown window's rounded mean, which stays in that band. This gives the mockup's "1 pm to 4 pm, when it dipped to Moderate". |
 
+**Revised after the PR #56 review (owner, 24 October 2026).** These supersede D1, D9 and the per-function `normalize` described above and in the task steps below:
+
+- **D9, same or better band.** The core grows while each neighbour's band is the core's band _or a better one_ (`bandIndex(bandFor(p.aqi)) <= bandIndex(coreBand)`). The old rule stopped at a cleaner reading, so the window could end just before cleaner air, and `climbAfter` skipped past it. The reported band does not change: the core has the lowest mean, so growing never lowers the mean, and no added reading is above the band's top.
+- **D10, `trendDay(points, now)`.** This one public call cuts with `recentPoints` once and returns `{ points, window, climb, summary }`, so the package enforces "old air is never today's" instead of every caller having to remember to. `bestWindow`, `climbAfter` and `summarize` are no longer exported from `src/index.ts`. They take `recentPoints` output and do not normalise again, so the points are sorted once, and `bestWindow` only ever sees about 96 points.
+- **D1/D6, raw points into `trendArrow`.** `trendArrow` drops readings more than `CLOCK_SKEW_MINUTES` ahead of `now`, the same rule as `recentPoints`, so a future-dated row can no longer pose as the latest reading. Task 14 passes it raw points. `recentPoints` and `trendArrow` throw `RangeError` for a non-finite or non-positive `hours`.
+
 Out of scope, noted for Task 17: the spec calls the card "Best window today", but the data is a rolling 24 hours, so in the morning the window may be yesterday afternoon. The card copy should name the day when `start` is not today. That is Task 17's copy decision.
 
 ## Global Constraints
@@ -49,7 +55,7 @@ Out of scope, noted for Task 17: the spec calls the card "Best window today", bu
 
 ## Review Focus
 
-1. A station whose file holds only weeks-old readings (Aurassure 14764: newest row 218 days old) must give empty or null results from the composed calls `bestWindow(recentPoints(pts, now))`, `summarize(…)` and `trendArrow(recentPoints(pts, now), now)`. Old air must never appear as today's. On raw points `bestWindow` has no clock and legitimately returns a window; only the composition protects the user. Test in Task 3.
+1. A station whose file holds only weeks-old readings (Aurassure 14764: newest row 218 days old) must give empty or null results from the composed calls `bestWindow(recentPoints(pts, now))`, `summarize(…)` and `trendArrow(recentPoints(pts, now), now)`. Old air must never appear as today's. On raw points `bestWindow` has no clock and legitimately returns a window; only the composition protects the user. Test in Task 3. (Since D10, the public `trendDay` and `trendArrow` make that composition themselves, and the test also feeds them the raw points.)
 2. A 3-hour outage in the middle of the day must not produce a "best window" that spans it, or a "climbs after" time on the far side of it. Tests in Task 2.
 3. CPCB publishes an hour late, so with `now` at 13:00 and the latest reading at 12:00, the arrow must compare 12:00 with 09:00, not with 10:00. Test in Task 3.
 4. A mean that rounds onto a band edge (100.375) must report `meanAqi: 100` and `band: 'satisfactory'`, never a number and band that disagree. Test in Task 2.

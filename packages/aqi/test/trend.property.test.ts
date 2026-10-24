@@ -2,13 +2,16 @@ import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import {
   bandFor,
-  bestWindow,
+  bandIndex,
+  BANDS,
   CLOCK_SKEW_MINUTES,
   recentPoints,
-  summarize,
+  RUN_GAP_MINUTES,
   trendArrow,
+  trendDay,
   type Point,
 } from '../src';
+import { bestWindow, climbAfter, summarize } from '../src/trend';
 
 const MINUTE = 60_000;
 const now = new Date('2026-10-24T09:00:00+05:30');
@@ -62,9 +65,49 @@ test('recentPoints keeps a point for every distinct valid timestamp in range', (
 });
 
 const QUARTER = 15 * MINUTE;
+/**
+ * An AQI, often one of a few values per band, so flat stretches and band changes next to the
+ * best window (the D9 grow rule's cases) come up often. Random integers alone rarely reach them.
+ */
+const aqi = fc.oneof(fc.integer({ min: 0, max: 500 }), fc.constantFrom(40, 90, 150, 200, 300, 450));
+/** Gap-free readings on the 15-minute grid, starting 12 hours before `now`. */
 const run = fc
-  .array(fc.integer({ min: 0, max: 500 }), { minLength: 8, maxLength: 40 })
-  .map((aqis) => aqis.map((aqi, i) => ({ t: new Date(now.getTime() + i * QUARTER), aqi })));
+  .array(aqi, { minLength: 8, maxLength: 40 })
+  .map((aqis) =>
+    aqis.map((aqi, i) => ({ t: new Date(now.getTime() - 48 * QUARTER + i * QUARTER), aqi })),
+  );
+
+/**
+ * Normalised readings with gaps. Most steps are 15 or 30 minutes (30 is a missed reading and
+ * keeps the run); some are 45 minutes (just over `RUN_GAP_MINUTES`) or a 3-hour outage. So runs
+ * of 8 or more are common, often hold a 30-minute step, and split right at the boundary.
+ */
+const gappy = fc
+  .array(
+    fc.record({
+      aqi,
+      step: fc.oneof(
+        { arbitrary: fc.constantFrom(1, 2), weight: 8 },
+        { arbitrary: fc.constantFrom(3, 12), weight: 1 },
+      ),
+    }),
+    { maxLength: 60 },
+  )
+  .map((steps) => {
+    let t = now.getTime() - 23 * 60 * MINUTE;
+    return steps.map(({ aqi, step }) => ({ t: new Date((t += step * QUARTER)), aqi }));
+  });
+
+/** Naive oracle for the outage rule: consecutive readings at most `RUN_GAP_MINUTES` apart. */
+function splitRuns(pts: Point[]): Point[][] {
+  const out: Point[][] = [];
+  for (const [k, p] of pts.entries()) {
+    const gap = k > 0 ? p.t.getTime() - pts[k - 1]!.t.getTime() : Infinity;
+    if (gap > RUN_GAP_MINUTES * MINUTE) out.push([p]);
+    else out.at(-1)!.push(p);
+  }
+  return out;
+}
 
 /** Naive oracle: lowest mean (cross-multiplied), then longest, then earliest. */
 function core(pts: Point[]): { i: number; j: number; sum: number } {
@@ -81,33 +124,87 @@ function core(pts: Point[]): { i: number; j: number; sum: number } {
   return best;
 }
 
-test('bestWindow contains the oracle core, grows only through its band, and stops at it', () => {
+/**
+ * Checks `bestWindow(pts)` against the oracle core of one run: it contains the core, grows
+ * only through readings in the core's band or a better one, and stops at the first worse one.
+ */
+function expectGrownCore(pts: Point[], c: { i: number; j: number; sum: number }) {
+  const w = bestWindow(pts);
+  expect(w).not.toBeNull();
+  const coreBand = bandIndex(bandFor(Math.round(c.sum / (c.j - c.i + 1))));
+  // growing never lowers the mean (the core is the minimum) or lifts it past the core's band
+  expect(bandIndex(w!.band)).toBe(coreBand);
+  expect(w!.band).toBe(bandFor(w!.meanAqi));
+  const s = pts.findIndex((p) => p.t.getTime() === w!.start.getTime());
+  const e = pts.findIndex((p) => p.t.getTime() === w!.end.getTime());
+  expect(s).toBeLessThanOrEqual(c.i);
+  expect(e).toBeGreaterThanOrEqual(c.j);
+  for (let k = s; k <= e; k++) {
+    expect(bandIndex(bandFor(pts[k]!.aqi)) <= coreBand || (k >= c.i && k <= c.j)).toBe(true);
+  }
+  if (s > 0) expect(bandIndex(bandFor(pts[s - 1]!.aqi))).toBeGreaterThan(coreBand);
+  if (e < pts.length - 1) expect(bandIndex(bandFor(pts[e + 1]!.aqi))).toBeGreaterThan(coreBand);
+}
+
+test('bestWindow contains the oracle core, grows through its band or better, and stops after', () => {
   fc.assert(
-    fc.property(run, (pts) => {
-      const result = bestWindow(pts);
-      expect(result).not.toBeNull();
-      const w = result!;
-      const c = core(pts);
-      const coreBand = bandFor(Math.round(c.sum / (c.j - c.i + 1)));
-      expect(w.band).toBe(coreBand);
-      expect(w.band).toBe(bandFor(w.meanAqi));
-      const s = pts.findIndex((p) => p.t.getTime() === w.start.getTime());
-      const e = pts.findIndex((p) => p.t.getTime() === w.end.getTime());
-      expect(s).toBeLessThanOrEqual(c.i);
-      expect(e).toBeGreaterThanOrEqual(c.j);
-      for (let k = s; k <= e; k++) {
-        if (k < c.i || k > c.j) expect(bandFor(pts[k]!.aqi)).toBe(coreBand);
+    fc.property(run, (pts) => expectGrownCore(pts, core(pts))),
+    { numRuns: 1000 },
+  );
+});
+
+test('bestWindow never spans an outage and picks the best core across runs', () => {
+  fc.assert(
+    fc.property(gappy, (pts) => {
+      const cores = splitRuns(pts)
+        .filter((r) => r.length >= 8)
+        .map((r) => ({ r, c: core(r) }));
+      let best = cores[0];
+      for (const x of cores.slice(1)) {
+        const len = x.c.j - x.c.i + 1;
+        const bestLen = best!.c.j - best!.c.i + 1;
+        const cmp = x.c.sum * bestLen - best!.c.sum * len;
+        if (cmp < 0 || (cmp === 0 && len > bestLen)) best = x;
       }
-      if (s > 0) expect(bandFor(pts[s - 1]!.aqi)).not.toBe(coreBand);
-      if (e < pts.length - 1) expect(bandFor(pts[e + 1]!.aqi)).not.toBe(coreBand);
+      if (!best) {
+        expect(bestWindow(pts)).toBeNull();
+        return;
+      }
+      // The window lies inside the best run, so checking it against that run alone is exact.
+      const w = bestWindow(pts)!;
+      expect(bestWindow(best.r)).toEqual(w);
+      expectGrownCore(best.r, best.c);
+    }),
+    { numRuns: 1000 },
+  );
+});
+
+test('climbAfter is the first worse-band reading after the window end, stopping at an outage', () => {
+  const band = fc.constantFrom(...BANDS.map((b) => b.band));
+  fc.assert(
+    fc.property(gappy, fc.nat(), band, (pts, k, b) => {
+      if (pts.length === 0) return;
+      const end = pts[k % pts.length]!.t;
+      let expected: Date | null = null;
+      let prev = end.getTime();
+      for (const p of pts.filter((x) => x.t.getTime() > end.getTime())) {
+        if (p.t.getTime() - prev > RUN_GAP_MINUTES * MINUTE) break;
+        if (bandIndex(bandFor(p.aqi)) > bandIndex(b)) {
+          expected = p.t;
+          break;
+        }
+        prev = p.t.getTime();
+      }
+      expect(climbAfter(pts, { end, band: b })).toEqual(expected);
     }),
   );
 });
 
-test('bestWindow does not depend on input order', () => {
+test('trendDay does not depend on input order', () => {
+  const day = fc.oneof(run, gappy);
   fc.assert(
-    fc.property(withShuffle(run), ([pts, shuffled]) => {
-      expect(bestWindow(shuffled)).toEqual(bestWindow(pts));
+    fc.property(withShuffle(day), ([pts, shuffled]) => {
+      expect(trendDay(shuffled, now)).toEqual(trendDay(pts, now));
     }),
   );
 });
@@ -115,8 +212,8 @@ test('bestWindow does not depend on input order', () => {
 test('summarize mean lies between the low and the peak', () => {
   fc.assert(
     fc.property(fc.array(point, { minLength: 1, maxLength: 60 }), (pts) => {
-      const s = summarize(pts);
-      if (s === null) return; // every point was an invalid date
+      const s = summarize(recentPoints(pts, now));
+      if (s === null) return; // no point was valid and inside the last 24 hours
       expect(s.low.aqi).toBeLessThanOrEqual(s.mean);
       expect(s.mean).toBeLessThanOrEqual(s.peak.aqi);
     }),

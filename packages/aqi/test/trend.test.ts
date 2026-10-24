@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { bestWindow, climbAfter, recentPoints, summarize, trendArrow, type Point } from '../src';
+import { recentPoints, trendArrow, trendDay, type Point } from '../src';
+import { bestWindow, climbAfter, summarize } from '../src/trend';
 
 const at = (hhmm: string, date = '2026-10-23') => new Date(`${date}T${hhmm}:00+05:30`);
 const pt = (hhmm: string, aqi: number, date?: string): Point => ({ t: at(hhmm, date), aqi });
@@ -66,6 +67,12 @@ describe('recentPoints', () => {
     const before = snapshot(pts);
     recentPoints(pts, now);
     expect(pts).toEqual(before);
+  });
+
+  test('rejects hours NaN, 0 and -1', () => {
+    for (const hours of [Number.NaN, 0, -1]) {
+      expect(() => recentPoints([], now, hours)).toThrow(RangeError);
+    }
   });
 });
 
@@ -139,6 +146,23 @@ describe('bestWindow', () => {
       band: 'moderate',
     });
   });
+
+  test('grows through a neighbour in a better band, so it never stops just before cleaner air', () => {
+    // 300 ×4, 150 ×8 (the core), 200 ×5, then one 90 at 04:15 (satisfactory), then 300
+    const pts = day(300, {
+      ...dip(150, '01:00', '02:45'),
+      ...dip(200, '03:00', '04:00'),
+      '04:15': 90,
+    });
+    // 8 × 150 + 5 × 200 + 90 = 2290 over 14 points = 163.6
+    expect(bestWindow(pts)).toEqual({
+      start: at('01:00'),
+      end: at('04:15'),
+      meanAqi: 164,
+      band: 'moderate',
+    });
+    expect(climbAfter(pts, bestWindow(pts)!)).toEqual(at('04:30'));
+  });
 });
 
 describe('climbAfter', () => {
@@ -177,9 +201,36 @@ describe('summarize', () => {
     expect(s?.low).toEqual(pt('03:00', 90));
   });
 
-  test('is null for no valid points', () => {
+  test('is null for no points', () => {
     expect(summarize([])).toBeNull();
-    expect(summarize([{ t: new Date('x'), aqi: 100 }, pt('09:00', Number.NaN)])).toBeNull();
+  });
+});
+
+describe('trendDay', () => {
+  const now = at('23:50');
+
+  test('cuts to the last 24 hours once and feeds every helper from that', () => {
+    const today = day(300, { ...dip(150, '13:00', '16:00'), '16:15': 190, '16:30': 210 });
+    const old = day(50, {}, '2026-03-20');
+    const recent = recentPoints(today, now);
+    const window = bestWindow(recent);
+    expect(trendDay([...old, ...today], now)).toEqual({
+      points: recent,
+      window,
+      climb: climbAfter(recent, window!),
+      summary: summarize(recent),
+    });
+    expect(window).toMatchObject({ start: at('13:00'), end: at('16:15') });
+  });
+
+  test('drops invalid points before summarising', () => {
+    const pts = [{ t: new Date('x'), aqi: 100 }, pt('09:00', Number.NaN)];
+    expect(trendDay(pts, now)).toEqual({ points: [], window: null, climb: null, summary: null });
+  });
+
+  test('has no climb when there is no window', () => {
+    const pts = day(100).slice(0, 7);
+    expect(trendDay(pts, at('02:00'))).toMatchObject({ window: null, climb: null });
   });
 });
 
@@ -226,6 +277,20 @@ describe('trendArrow', () => {
   test('null for no points', () => {
     expect(trendArrow([], at('12:00'))).toBeNull();
   });
+
+  test('ignores a reading more than 10 minutes ahead of now, like recentPoints', () => {
+    // 15:00 is three hours in the future (an IST time misread as UTC): it is not the latest
+    expect(arrow({ '06:00': 100, '09:00': 100, '12:00': 100, '15:00': 300 })).toBe('steady');
+    // 12:10 is within the skew allowance, so it still counts as the latest reading
+    expect(arrow({ '09:10': 300, '12:10': 338 })).toBe('worse');
+  });
+
+  test('rejects hours NaN, 0 and -1', () => {
+    const pts = [pt('09:00', 300), pt('12:00', 338)];
+    for (const hours of [Number.NaN, 0, -1]) {
+      expect(() => trendArrow(pts, at('12:00'), hours)).toThrow(RangeError);
+    }
+  });
 });
 
 test('months-old data gives nothing once cut to the last 24 hours (Review Focus 1)', () => {
@@ -235,6 +300,7 @@ test('months-old data gives nothing once cut to the last 24 hours (Review Focus 
   expect(bestWindow(recent)).toBeNull();
   expect(summarize(recent)).toBeNull();
   expect(trendArrow(recent, now)).toBeNull();
-  // stale even uncut: the newest reading is months before now
+  // the public calls cut by themselves, so raw points are safe too
+  expect(trendDay(old, now)).toEqual({ points: [], window: null, climb: null, summary: null });
   expect(trendArrow(old, now)).toBeNull();
 });

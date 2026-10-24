@@ -59,5 +59,6 @@ export {
   summarize,
   TREND_MATCH_MINUTES,
   trendArrow,
+  trendDay,
 } from './trend';
-export type { BestWindow, Point } from './trend';
+export type { BestWindow, Point, TrendDay, TrendSummary } from './trend';
