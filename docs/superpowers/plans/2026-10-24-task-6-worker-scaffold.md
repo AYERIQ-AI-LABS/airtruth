@@ -6,7 +6,7 @@
 
 **Architecture:** Three small modules, each with its I/O passed in. `db.ts` reads and writes the `meta` key-value table. `session.ts` owns the handshake: it caches the session in `meta`, refreshes it 30 minutes before `Expires`, backs off 60 s after a failure, and never puts the key anywhere but the handshake URL. `index.ts` is a `createApp({ fetch, now })` factory that mounts a `/v1` sub-app, so the route tests inject a fake OAQ and a fixed clock. Tests run inside workerd through `@cloudflare/vitest-plugin`, against a real local D1 built from `migrations/`.
 
-**Tech Stack:** TypeScript 5.9 strict, Hono 4.13, zod 4.6, wrangler 4.152, `@cloudflare/vitest-plugin` 1.4.7, `@cloudflare/workers-types` 5.20261024, Vitest 5.0.5 (the same major as `packages/aqi`).
+**Tech Stack:** TypeScript 5.9 strict, Hono 4.13, zod 4.6, wrangler 4.152, `@cloudflare/vitest-plugin` 1.4.7, `@cloudflare/workers-types` 5.20261023 (the newest build pnpm's one-day release-age policy allowed), Vitest 5.0.5 (the same major as `packages/aqi`).
 
 **Spec:** `docs/superpowers/specs/2026-10-22-airtruth-design.md` §11 (handshake proxy), §17 (key handling); `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` § Task 6 (interfaces, as merged in PR #57), § Task 11 (the app's `getSignature` consumes this route); `docs/tech/2026-10-22-airtruth-production-readiness.md` A6; issue #7 (acceptance criteria). Readiness ids: A6 (the `/v1` half; the deprecation policy is Task 9b).
 
@@ -216,4 +216,4 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
 
 - [ ] **Step 7: Verify.** Run `pnpm check`; it should be green. Then search for leftovers: `git grep -n "vitest-pool-workers\|worker-configuration\|airtruth-worker" -- docs .claude CLAUDE.md README.md` should list only historical mentions in the Task 5 plan and accepted-risks, if any.
 
-- [ ] **Step 8: Commit** `feat(worker): GET /v1/session; sync plan, spec and docs`. Push with `git push -u origin feat/worker-scaffold`. Open the PR titled `feat(worker): scaffold, D1 schema and OAQ session proxy` with `Closes #7`. The body notes that the work landed as three commits (merge method is free per the owner) and lists decisions D1–D8. Edit issue #7's Deliverables to read `@cloudflare/vitest-plugin` instead of `@cloudflare/vitest-pool-workers`. Write the PR body to a file for `gh pr create --body-file`.
+- [ ] **Step 8: Commit** `feat(worker): GET /v1/session; sync plan, spec and docs`. Push with `git push -u origin feat/worker-scaffold`. Open the PR titled `feat(worker): scaffold, D1 schema and OAQ session proxy` with `Closes #7`. The body notes that the work landed as several commits (merge method is free per the owner; a squash yields the single commit the master plan names) and lists decisions D1–D8. Edit issue #7's Deliverables to read `@cloudflare/vitest-plugin` instead of `@cloudflare/vitest-pool-workers`. Write the PR body to a file for `gh pr create --body-file`.

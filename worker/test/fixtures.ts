@@ -14,7 +14,7 @@ export const at = (unixSeconds: number): Date => new Date(unixSeconds * 1000);
 export const signature = (expires: number): string =>
   `URLPrefix=aHR0cHM6Ly9vYXEubm90Zi5pbi92MS8=&Expires=${expires}&KeyName=prod-key-1&Signature=niWUxWyCtO3PIEAx5TqjAuCA8sE=`;
 
-type Responder = () => Promise<Response>;
+type Responder = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 // Each call returns a fresh Response: a reused one would have an already-read body.
 export const handshake =

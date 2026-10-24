@@ -11,6 +11,8 @@ export const HANDSHAKE_URL =
 export const REFRESH_MARGIN_SECONDS = 1800;
 /** After a failed handshake, no new attempt for this long. */
 export const RETRY_BACKOFF_SECONDS = 60;
+/** A handshake that has not finished (headers and body) by then is a failure. */
+export const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 const SESSION_KEY = 'session';
 const RETRY_AT_KEY = 'session_retry_at';
@@ -67,19 +69,30 @@ async function readStored(db: D1Database): Promise<Session | null> {
 async function handshake(env: Env, fetchImpl: typeof fetch, now: Date): Promise<Session | Failure> {
   const key = env.OAQ_API_KEY;
   const url = key ? `${HANDSHAKE_URL}&token=${encodeURIComponent(key)}` : HANDSHAKE_URL;
-  let res: Response;
-  try {
-    res = await fetchImpl(url);
-  } catch {
-    // The runtime's message may contain the URL, and so the key: drop it.
-    return { reason: 'network' };
-  }
-  if (!res.ok) return { reason: 'http', status: res.status };
+  // A stalled upstream must fail, not hang: the backoff is written only once
+  // the attempt settles, so until then every request would start its own.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HANDSHAKE_TIMEOUT_MS);
   let body: unknown;
   try {
-    body = await res.json();
-  } catch {
-    return { reason: 'invalid_body' };
+    let res: Response;
+    try {
+      res = await fetchImpl(url, { signal: controller.signal });
+    } catch {
+      // The runtime's message may contain the URL, and so the key: drop it.
+      return { reason: 'network' };
+    }
+    if (!res.ok) {
+      await res.body?.cancel();
+      return { reason: 'http', status: res.status };
+    }
+    try {
+      body = await res.json();
+    } catch {
+      return { reason: 'invalid_body' };
+    }
+  } finally {
+    clearTimeout(timer);
   }
   const parsed = HandshakeSchema.safeParse(body);
   if (!parsed.success) return { reason: 'invalid_body' };

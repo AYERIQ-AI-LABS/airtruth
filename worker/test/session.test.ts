@@ -2,7 +2,12 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getMeta, setMeta } from '../src/db';
 import type { Env } from '../src/env';
-import { getSession, HANDSHAKE_URL, SessionUnavailableError } from '../src/session';
+import {
+  getSession,
+  HANDSHAKE_TIMEOUT_MS,
+  HANDSHAKE_URL,
+  SessionUnavailableError,
+} from '../src/session';
 import {
   at,
   EXP,
@@ -27,6 +32,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -113,6 +119,46 @@ test('failed refresh returns the stored session while unexpired, throws once exp
   expect(f).toHaveBeenCalledTimes(2);
   await expect(getSession(noKey, f, at(EXP))).rejects.toBeInstanceOf(SessionUnavailableError);
   expect(f).toHaveBeenCalledTimes(3);
+});
+
+test('a handshake that hangs is aborted after HANDSHAKE_TIMEOUT_MS and backs off', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Never answers; rejects only when its signal aborts, as fetch does.
+  const f = fetchMock(
+    (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      }),
+  );
+  const pending = getSession(noKey, f, at(T0)).catch((e: unknown) => e);
+  await vi.waitFor(() => {
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  expect(f.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS);
+  expect(await pending).toBeInstanceOf(SessionUnavailableError);
+  expect(await getMeta(env.DB, 'session_retry_at')).toBe(String(T0 + 60));
+});
+
+test('a failed response body is cancelled, not left open', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const f = fetchMock(() => Promise.resolve(new Response(body, { status: 503 })));
+  await expect(getSession(noKey, f, at(T0))).rejects.toBeInstanceOf(SessionUnavailableError);
+  expect(cancelled).toBe(true);
+});
+
+test('corrupt session_retry_at does not block the handshake', async () => {
+  await setMeta(env.DB, 'session_retry_at', 'abc');
+  const f = fetchMock(handshake(EXP));
+  expect((await getSession(noKey, f, at(T0))).expiresAt).toBe(EXP);
+  expect(f).toHaveBeenCalledTimes(1);
 });
 
 test('corrupt stored session is treated as missing', async () => {

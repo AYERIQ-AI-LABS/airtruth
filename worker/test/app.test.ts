@@ -5,6 +5,7 @@ import { createApp } from '../src/index';
 import {
   at,
   EXP,
+  EXP2,
   failing,
   fetchMock,
   handshake,
@@ -47,6 +48,20 @@ test('the cache lifetime never outlasts the session being fresh', async () => {
   expect(res.status).toBe(200);
   expect(f).toHaveBeenCalledTimes(1);
   expect(res.headers.get('cache-control')).toBe('public, max-age=120');
+});
+
+test('GET /v1/session refreshes a session that is no longer fresh and serves the new one', async () => {
+  const f = fetchMock(handshake(EXP));
+  expect((await appAt(T0, f).request('/v1/session', {}, noKey)).status).toBe(200);
+  f.mockImplementation(handshake(EXP2));
+  const res = await appAt(EXP - 1800, f).request('/v1/session', {}, noKey);
+  expect(f).toHaveBeenCalledTimes(2);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({
+    baseUrl: 'https://oaq.notf.in/v1/',
+    signature: signature(EXP2),
+    expiresAt: EXP2,
+  });
 });
 
 test('GET /session is 404', async () => {
