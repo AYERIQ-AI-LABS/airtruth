@@ -295,6 +295,28 @@ describe('the feed cache', () => {
     expect(await getMeta(env.DB, 'session')).toContain(String(FEED_EXP2));
   });
 
+  test('five network failures do not clear the session', async () => {
+    const f = oaqServer({
+      cpcb: throwing,
+      airview: throwing,
+      oaq: throwing,
+      airnet: throwing,
+      aurassure: throwing,
+    });
+    await fetchAllStations(e, f, at(0));
+    expect(handshakeCalls(f)).toBe(1);
+    expect(await getMeta(env.DB, 'session')).toContain(String(FEED_EXP));
+  });
+
+  test('one 403 among four good feeds does not clear the session', async () => {
+    const f = oaqServer({ ...allOk(), cpcb: respond('<Error/>', 403) });
+    const set = await fetchAllStations(e, f, at(0));
+    expect(set.failed).toEqual(['cpcb']);
+    expect(handshakeCalls(f)).toBe(1);
+    expect(dataCalls(f)).toHaveLength(5);
+    expect(await getMeta(env.DB, 'session')).toContain(String(FEED_EXP));
+  });
+
   test('a second refusal does not loop', async () => {
     const f = oaqServer(allOk(), inOrder(handshake(FEED_EXP), handshake(FEED_EXP2)), () => false);
     const set = await fetchAllStations(e, f, at(0));
@@ -319,6 +341,56 @@ describe('the feed cache', () => {
     });
     await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
     expect((await pending).failed).toEqual(['cpcb']);
+  });
+
+  test('a feed that times out is logged as a timeout, in the headers or the body', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const aborted = () => new DOMException('The operation was aborted.', 'AbortError');
+    // No headers until the signal aborts.
+    const noHeaders = (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(aborted()));
+      });
+    // Headers at once, then a body that stalls until the signal aborts.
+    const noBody = (_input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              init?.signal?.addEventListener('abort', () => controller.error(aborted()));
+            },
+          }),
+        ),
+      );
+    const f = oaqServer({ ...allOk(), cpcb: noHeaders, airview: noBody });
+    const pending = fetchAllStations(e, f, at(0));
+    await vi.waitFor(() => {
+      expect(f).toHaveBeenCalledTimes(6);
+    });
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
+    expect((await pending).failed).toEqual(['cpcb', 'airview']);
+    expect(logged('feed_failed')).toEqual([
+      { event: 'feed_failed', provider: 'cpcb', reason: 'timeout' },
+      { event: 'feed_failed', provider: 'airview', reason: 'timeout' },
+    ]);
+  });
+
+  test('a failed response whose body cannot be cancelled still fails only that provider', async () => {
+    const uncancellable = () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            cancel() {
+              throw new Error('cancel failed');
+            },
+          }),
+          { status: 500 },
+        ),
+      );
+    const f = oaqServer({ ...allOk(), cpcb: uncancellable });
+    const set = await fetchAllStations(e, f, at(0));
+    expect(set.failed).toEqual(['cpcb']);
+    expect(set.stations).toHaveLength(4);
   });
 
   test('a round that never finishes (killed for CPU) still holds off the next one for 60 s', async () => {

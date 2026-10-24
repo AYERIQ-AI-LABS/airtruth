@@ -50,7 +50,7 @@ const FeedsStateSchema = z.object({
 type FeedsState = z.infer<typeof FeedsStateSchema>;
 
 type Failure =
-  | { reason: 'network' | 'invalid_body' | 'wrong_provider' | 'empty' }
+  | { reason: 'network' | 'timeout' | 'invalid_body' | 'wrong_provider' | 'empty' }
   | { reason: 'http'; status: number };
 type Fetched = { stations: Station[] } | Failure;
 
@@ -76,22 +76,26 @@ async function fetchFeed(fetchImpl: typeof fetch, url: string, p: ProviderId): P
   // Headers and body share one deadline, as the handshake does.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+  // An abort is our deadline, wherever it lands; say so, so OAQ slowness is
+  // not misread as a broken feed.
+  const timedOut = () => controller.signal.aborted;
   let body: unknown;
   try {
     let res: Response;
     try {
       res = await fetchImpl(url, { signal: controller.signal });
     } catch {
-      return { reason: 'network' };
+      return { reason: timedOut() ? 'timeout' : 'network' };
     }
     if (!res.ok) {
-      await res.body?.cancel();
+      // Best effort: a body that refuses to cancel must not fail the round.
+      await res.body?.cancel().catch(() => undefined);
       return { reason: 'http', status: res.status };
     }
     try {
       body = await res.json();
     } catch {
-      return { reason: 'invalid_body' };
+      return { reason: timedOut() ? 'timeout' : 'invalid_body' };
     }
   } finally {
     clearTimeout(timer);
@@ -163,7 +167,9 @@ export async function refreshFeeds(
     // forget it, take one new session, retry those feeds once.
     const answered = PROVIDERS.filter((p) => {
       const r = results.get(p);
-      return r !== undefined && !('reason' in r && r.reason === 'network');
+      return (
+        r !== undefined && !('reason' in r && (r.reason === 'network' || r.reason === 'timeout'))
+      );
     });
     if (answered.length > 0 && answered.every((p) => isRefused(results.get(p)))) {
       await clearSession(db);

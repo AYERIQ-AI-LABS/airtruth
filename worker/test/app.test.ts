@@ -9,8 +9,11 @@ import {
   EXP,
   EXP2,
   failing,
+  FEED_EXP,
+  FEED_EXP2,
   fetchMock,
   handshake,
+  inOrder,
   KEY,
   KEY_ENCODED,
   NOW_SEC,
@@ -175,6 +178,21 @@ describe('GET /v1/aqi/:provider/:stationId', () => {
     const later = await appAt(NOW_SEC + 600, f).request('/v1/aqi/airview/10091', {}, noKey);
     expect(later.status).toBe(200);
     expect(dataCalls(f)).toHaveLength(5);
+  });
+
+  test('after a revoked signature is replaced, GET /v1/session serves the new one', async () => {
+    const f = oaqServer(
+      allOk(),
+      inOrder(handshake(FEED_EXP), handshake(FEED_EXP2)),
+      (s) => s === signature(FEED_EXP2),
+    );
+    expect((await appAt(NOW_SEC, f).request('/v1/aqi/cpcb/103', {}, noKey)).status).toBe(200);
+    const res = await appAt(NOW_SEC, f).request('/v1/session', {}, noKey);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      signature: signature(FEED_EXP2),
+      expiresAt: FEED_EXP2,
+    });
   });
 
   test('GET /aqi/cpcb/103 is 404', async () => {
