@@ -240,7 +240,12 @@ The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/
 - **Handshake proxy.** `GET /v1/session` performs the OAQ handshake with the API key held as a worker secret and returns the signature to the app. The signature is prefix-bound and expires in 24 hours, so exposing it to the client is fine; the key never leaves the worker.
 - **Alert registration.** `PUT /v1/alerts/{installId}` stores: an Expo push token, the digest time and timezone, the threshold band, and the list of places as station ids or rounded coordinates (3 decimals, roughly 100 m). `DELETE /v1/alerts/{installId}` removes it. No names, no emails, no device identifiers beyond the push token.
 - **Scheduler.** A cron trigger every 15 minutes fetches the station feeds once, computes AQI for every registered place, sends digests whose local time has arrived, and sends threshold pushes when a place's band crossed upward since the last run. Pushes go through the Expo Push API. Threshold pushes use hysteresis: a place must drop a full band below the threshold before it can trigger again.
-- **Widget read endpoint.** `GET /v1/aqi/{provider}/{stationId}` returns the computed AQI, band, dominant pollutant and reading age for one station, served from the scheduler's last fetch (never older than 15 minutes). Cached at the edge for 5 minutes. Used by the home screen widgets (section 7.10).
+- **Widget read endpoint.** `GET /v1/aqi/{provider}/{stationId}` returns, for one station:
+  - the computed AQI, band and dominant pollutant;
+  - whether the value is capped ("500+") or partial;
+  - whether the reading is stale, and its age.
+
+  It is served from the worker's feed cache, refreshed at most once every 15 minutes (retried after 60 s while every feed fails). A provider whose feed fails keeps its previous stations, which carry their own reading age. Clients may cache the response for 5 minutes (`max-age=300`); on `workers.dev`, Cloudflare does not cache Worker responses itself. Used by the home screen widgets (section 7.10), which cannot run the AQI package and so take these flags from the worker.
 - Storage is Cloudflare D1 (SQLite), not KV: the free tier of KV allows only 1,000 writes a day, which a launch-week spike would exceed, while D1 allows 100,000. Registrations untouched for 90 days are deleted. If the free Workers CPU limit is hit by the scheduler, the fallback is the paid Workers plan at about USD 5 a month, which is a hosting cost, not monetisation.
 
 The app registers only after the user turns alerts on, and the Settings screen has "Delete my alert registration", which calls DELETE and clears the local token.

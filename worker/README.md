@@ -1,12 +1,21 @@
 # worker
 
-The Cloudflare Worker (Hono + D1) behind AirTruth. Today it serves one
-route, `GET /v1/session`: it performs the OAQ handshake (with the API key,
-when one is set) and hands the app the short-lived signature, so the key
-never ships in the app. Later tasks of
-[the 1.0 plan](../docs/superpowers/plans/2026-10-22-airtruth-1.0.md) add the
-station AQI endpoint, alert registration, the 15-minute scheduler and Expo
-push.
+The Cloudflare Worker (Hono + D1) behind AirTruth. Today it serves two
+routes:
+
+- `GET /v1/session` performs the OAQ handshake (with the API key, when one
+  is set) and hands the app the short-lived signature, so the key never
+  ships in the app.
+- `GET /v1/aqi/:provider/:stationId` returns one station's computed AQI,
+  band, dominant pollutant, `capped`/`complete`/`stale` flags and reading
+  age, for the 1.1 home screen widgets. It reads the five OAQ feeds from a
+  D1 cache refreshed at most every 15 minutes; a provider whose feed fails
+  keeps its previous stations. `404` is an unknown station; `502` means
+  that provider has never been fetched.
+
+Later tasks of
+[the 1.0 plan](../docs/superpowers/plans/2026-10-22-airtruth-1.0.md) add
+alert registration, the 15-minute scheduler and Expo push.
 
 Every route lives under `/v1/`. If the worker cannot get a session with more
 than 30 minutes left, `/v1/session` answers `502` and the app uses OAQ's
@@ -28,6 +37,7 @@ cd worker
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm dev                                   # wrangler dev on http://localhost:8787
 curl -i http://localhost:8787/v1/session
+curl -i http://localhost:8787/v1/aqi/cpcb/103
 ```
 
 Without a key the worker uses OAQ's keyless handshake. To test with a key,
