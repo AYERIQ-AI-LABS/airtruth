@@ -1,5 +1,26 @@
-import { screen } from '@testing-library/react-native';
+import { screen, within, type ReactTestInstance } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import * as ReactNative from 'react-native';
+import { StyleSheet } from 'react-native';
+
+import { TOKENS } from '../src/theme/tokens';
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+function tabButton(label: string) {
+  return screen.getByRole('button', { name: new RegExp(`^${label}, tab, \\d of 5$`) });
+}
+
+// The tab bar container is the nearest ancestor of a tab button that paints a background.
+function tabBarStyle(button: ReactTestInstance) {
+  for (let node = button.parent; node; node = node.parent) {
+    const style = StyleSheet.flatten(node.props.style);
+    if (style?.backgroundColor !== undefined) return style;
+  }
+  throw new Error('no tab bar container with a background');
+}
 
 test('tab layout renders five tabs in order', async () => {
   await renderRouter('./app', { initialUrl: '/' });
@@ -22,4 +43,30 @@ test('the Now tab shows its title as a header', async () => {
 
   expect(screen.getByRole('header', { name: 'Now' })).toBeOnTheScreen();
   expect(screen.getByText('Coming soon.')).toBeOnTheScreen();
+});
+
+// expo-status-bar renders React Native's StatusBar, which renders nothing and
+// hands its props to native through the static pushStackEntry.
+test.each([
+  ['dark', 'light-content'],
+  ['light', 'dark-content'],
+] as const)('a %s theme gets %s status bar icons', async (scheme, barStyle) => {
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+  const push = jest.spyOn(ReactNative.StatusBar, 'pushStackEntry');
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(push).toHaveBeenCalledWith(expect.objectContaining({ barStyle }));
+});
+
+test.each(['dark', 'light'] as const)('the tab bar uses the %s tokens', async (scheme) => {
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+  const t = TOKENS[scheme];
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  const now = tabButton('Now');
+  expect(tabBarStyle(now)).toMatchObject({ backgroundColor: t.tabBar, borderTopColor: t.border });
+  expect(within(now).getByText('Now')).toHaveStyle({ color: t.text });
+  expect(within(tabButton('Places')).getByText('Places')).toHaveStyle({ color: t.muted });
 });
