@@ -68,17 +68,37 @@ describe('checkAdviceFile', () => {
     expect(checkAdviceFile('en', f)).toEqual([expect.stringMatching(/^entries\.severe\.heart: /)]);
   });
 
-  test.each<[string, (f: Draft) => void]>([
-    ['unknown group', (f) => void (f.entries.good!.asthma = f.entries.good!.general!)],
-    ['unknown band', (f) => void (f.entries.Severe = f.entries.severe!)],
-    ['unknown field', (f) => void (f.entries.good!.general!.notes = 'x')],
-    ['blank field', (f) => void (f.entries.good!.general!.mask = '   ')],
-    ['mask over 140', (f) => void (f.entries.good!.general!.mask = 'a'.repeat(141))],
-    ['effects over 200', (f) => void (f.entries.good!.general!.effects = 'a'.repeat(201))],
-  ])('rejects %s', (_name, mutate) => {
+  test.each<[string, (f: Draft) => void, RegExp]>([
+    [
+      'unknown group',
+      (f) => void (f.entries.good!.asthma = f.entries.good!.general!),
+      /^entries\.good: .*"asthma"/,
+    ],
+    ['unknown band', (f) => void (f.entries.Severe = f.entries.severe!), /^entries: .*"Severe"/],
+    [
+      'unknown field',
+      (f) => void (f.entries.good!.general!.notes = 'x'),
+      /^entries\.good\.general: .*"notes"/,
+    ],
+    [
+      'blank field',
+      (f) => void (f.entries.good!.general!.mask = '   '),
+      /^entries\.good\.general\.mask: /,
+    ],
+    [
+      'mask over 140',
+      (f) => void (f.entries.good!.general!.mask = 'a'.repeat(141)),
+      /^entries\.good\.general\.mask: /,
+    ],
+    [
+      'effects over 200',
+      (f) => void (f.entries.good!.general!.effects = 'a'.repeat(201)),
+      /^entries\.good\.general\.effects: /,
+    ],
+  ])('rejects %s at its path', (_name, mutate, path) => {
     const f = validFile();
     mutate(f);
-    expect(checkAdviceFile('en', f)).not.toEqual([]);
+    expect(checkAdviceFile('en', f)).toEqual([expect.stringMatching(path)]);
   });
 
   test('accepts the longest allowed fields', () => {

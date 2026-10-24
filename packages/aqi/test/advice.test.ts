@@ -119,6 +119,11 @@ describe('group-specific advice', () => {
     each(FROM_POOR, ['asthma_copd'], (a) => expect(a.watch_for).toMatch(/wheezing/i));
   });
 
+  test('general is told to stay indoors where it can from poor', () => {
+    // p.15 I.9: "remain indoors".
+    each(FROM_POOR, ['general'], (a) => expect(a.outdoors).toMatch(/stay indoors where you can/i));
+  });
+
   test('everyone is told to stay indoors at severe', () => {
     each(['severe'], GROUPS, (a) => expect(a.outdoors).toMatch(/indoors/i));
   });
@@ -128,6 +133,45 @@ describe('group-specific advice', () => {
       expect(a.indoors).toMatch(/no special precautions/i),
     );
     each(FROM_POOR, GROUPS, (a) => expect(a.indoors).toMatch(/windows/i));
+  });
+});
+
+describe('effects follow the p.7 table', () => {
+  test('low risk at good', () => {
+    each(['good'], GROUPS, (a) => expect(a.effects).toBe('Low risk.'));
+  });
+
+  test('vulnerable people at satisfactory and moderate, for every group', () => {
+    each(['satisfactory', 'moderate'], GROUPS, (a) => {
+      expect(a.effects).toMatch(/vulnerable people/i);
+      expect(a.effects).not.toMatch(/healthy people|short exposure/i);
+    });
+  });
+
+  test('general gets the healthy-people column from poor', () => {
+    each(FROM_POOR, ['general'], (a) => {
+      expect(a.effects).toMatch(/in healthy people on prolonged exposure\.$/);
+      expect(a.effects).not.toMatch(/vulnerable/i);
+    });
+  });
+
+  test('sensitive groups get the vulnerable column, on short exposure, from poor', () => {
+    each(FROM_POOR, SENSITIVE, (a) => {
+      expect(a.effects).toMatch(/vulnerable people, including this group, on short exposure\./);
+      expect(a.effects).not.toMatch(/healthy people/i);
+    });
+  });
+
+  test('effects escalate band by band', () => {
+    const lead: Record<Band, RegExp> = {
+      good: /^Low risk\./,
+      satisfactory: /^Minor breathing discomfort/,
+      moderate: /^Breathing or other health related discomfort/,
+      poor: /^Breathing (or other health related )?discomfort/,
+      very_poor: /^(Pronounced )?[Rr]espiratory (or other )?illness/,
+      severe: /^(Serious )?[Rr]espiratory (or other )?illness/,
+    };
+    for (const b of BAND_KEYS) each([b], GROUPS, (a) => expect(a.effects).toMatch(lead[b]));
   });
 });
 
