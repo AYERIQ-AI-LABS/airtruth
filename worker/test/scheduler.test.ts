@@ -1,6 +1,19 @@
+import type { Place } from '@airtruth/aqi';
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { isDigestDue, localClock, PUSH_GAP_MS, thresholdDecision } from '../src/scheduler';
+import type { StationAqi } from '../src/oaq';
+import {
+  digestBody,
+  isDigestDue,
+  localClock,
+  maskHint,
+  NO_READING_BODY,
+  PUSH_GAP_MS,
+  resolvePlace,
+  thresholdBody,
+  thresholdDecision,
+} from '../src/scheduler';
+import { NOW_IST, station103, stationOf } from './fixtures';
 
 const at = (iso: string) => new Date(iso);
 const kolkata = (digestTime: string, lastDigestDate: string | null = null) => ({
@@ -155,5 +168,141 @@ describe('thresholdDecision', () => {
       recordBand: true,
     });
     expect(thresholdDecision(3, false, 2, 4, null, now).armed).toBe(true);
+  });
+});
+
+describe('resolvePlace', () => {
+  const now = new Date(NOW_IST);
+  const point = (lat: number, lon: number): Place => ({
+    kind: 'point',
+    key: 'p',
+    name: 'Somewhere',
+    alerts: true,
+    lat,
+    lon,
+  });
+  const station: Place = {
+    kind: 'station',
+    key: 'school',
+    name: "Riya's school",
+    alerts: false,
+    provider: 'cpcb',
+    stationId: '103',
+  };
+
+  test('a station place resolves to that station, fresh only', () => {
+    expect(resolvePlace(station, [station103], now)?.aqi).toBe(141);
+    const old = { ...station103, last_seen: '2026-10-24T14:30:00+05:30' };
+    expect(resolvePlace(station, [old], now)).toBeNull();
+    expect(resolvePlace(station, [stationOf('cpcb', '999')], now)).toBeNull();
+  });
+
+  test('a point place resolves to the nearest fresh monitor within 25 km, else null', () => {
+    expect(resolvePlace(point(28.56, 77.274), [station103], now)?.id).toBe('103');
+    expect(resolvePlace(point(28.91, 77.274), [station103], now)).toBeNull();
+  });
+
+  test('nearest results are memoised per rounded point', () => {
+    const cache = new Map<string, StationAqi | null>();
+    resolvePlace(point(28.56, 77.274), [station103], now, cache);
+    resolvePlace({ ...point(28.56, 77.274), key: 'q' }, [station103], now, cache);
+    expect([...cache.keys()]).toEqual(['28.56,77.274']);
+  });
+});
+
+describe('push copy', () => {
+  const reading = (aqi: number, band: StationAqi['band'], extra: Partial<StationAqi> = {}) =>
+    ({
+      provider: 'cpcb',
+      id: '1',
+      name: 'Monitor',
+      aqi,
+      band,
+      dominant: 'pm25',
+      capped: false,
+      complete: true,
+      stale: false,
+      ageMinutes: 10,
+      lastSeen: '2026-10-25T07:00:00+05:30',
+      ...extra,
+    }) satisfies StationAqi;
+  const HINT = 'Consider a close-fitting N95 or N99 outdoors.';
+
+  test('maskHint is the first sentence of the general mask advice for Poor and worse', () => {
+    expect(maskHint('poor')).toBe(HINT);
+    expect(maskHint('severe')).toBe(HINT);
+    expect(maskHint('moderate')).toBeNull();
+    expect(maskHint('good')).toBeNull();
+  });
+
+  test('digestBody formats worst-first with the mask hint', () => {
+    const r = digestBody([
+      { key: 'school', name: "Riya's school", aqi: reading(318, 'very_poor') },
+      { key: 'office', name: 'Office', aqi: reading(276, 'poor') },
+      { key: 'home', name: 'Home', aqi: reading(412, 'severe') },
+    ]);
+    expect(r).toEqual({
+      body: `Severe at Home: 412. ${HINT} Riya's school is Very Poor (318). Office is Poor (276).`,
+      placeKey: 'home',
+    });
+  });
+
+  test('places with no reading come last as (no reading)', () => {
+    const r = digestBody([
+      { key: 'gran', name: 'Gran', aqi: null },
+      { key: 'home', name: 'Home', aqi: reading(150, 'moderate') },
+    ]);
+    expect(r.body).toBe('Moderate at Home: 150. Gran (no reading).');
+  });
+
+  test('capped shows 500+ and partial readings are labelled', () => {
+    const r = digestBody([
+      { key: 'home', name: 'Home', aqi: reading(500, 'severe', { capped: true }) },
+      { key: 'office', name: 'Office', aqi: reading(141, 'moderate', { complete: false }) },
+    ]);
+    expect(r.body).toBe(`Severe at Home: 500+. ${HINT} Office is Moderate (141, partial).`);
+    const solo = digestBody([
+      { key: 'office', name: 'Office', aqi: reading(141, 'moderate', { complete: false }) },
+    ]);
+    expect(solo.body).toBe('Moderate at Office: 141, partial.');
+  });
+
+  test('ties keep registration order', () => {
+    const r = digestBody([
+      { key: 'a', name: 'A', aqi: reading(300, 'poor') },
+      { key: 'b', name: 'B', aqi: reading(300, 'poor') },
+    ]);
+    expect(r.body).toBe(`Poor at A: 300. ${HINT} B is Poor (300).`);
+    expect(r.placeKey).toBe('a');
+  });
+
+  test('when no place has a fresh reading the body is the exact R4 sentence', () => {
+    const r = digestBody([
+      { key: 'home', name: 'Home', aqi: null },
+      { key: 'office', name: 'Office', aqi: null },
+    ]);
+    expect(r).toEqual({ body: NO_READING_BODY, placeKey: 'home' });
+    expect(NO_READING_BODY).toBe(
+      'No fresh air quality reading is available right now. Open AirTruth to retry.',
+    );
+  });
+
+  test('thresholdBody names the place, band and number, with the hint', () => {
+    expect(thresholdBody('Home', reading(318, 'very_poor'))).toBe(
+      `Home is now Very Poor (318). ${HINT}`,
+    );
+    expect(thresholdBody('Home', reading(500, 'severe', { capped: true, complete: false }))).toBe(
+      `Home is now Severe (500+, partial). ${HINT}`,
+    );
+  });
+
+  test('bodies stay under 1,000 characters for 10 places of 40-character names', () => {
+    const places = Array.from({ length: 10 }, (_, i) => ({
+      key: `p${i}`,
+      name: `${'x'.repeat(39)}${i}`,
+      aqi: reading(500 - i, 'severe', { capped: i === 0, complete: false }),
+    }));
+    expect(digestBody(places).body.length).toBeLessThan(1000);
+    expect(digestBody(places).body.length).toBeGreaterThan(400);
   });
 });
