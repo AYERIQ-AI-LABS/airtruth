@@ -8,8 +8,20 @@ import {
   type Place,
   type Station,
 } from '@airtruth/aqi';
-import type { StoredRegistration } from './db';
-import { stationAqi, type StationAqi } from './oaq';
+import { idTag } from './auth';
+import {
+  deleteIdleRegistrations,
+  digestSentStatement,
+  getPlaceStates,
+  listRegistrations,
+  placeStateStatement,
+  registrationDeleteStatements,
+  type PlaceState,
+  type StoredRegistration,
+} from './db';
+import type { Env } from './env';
+import { fetchAllStations, refreshFeeds, stationAqi, type StationAqi } from './oaq';
+import { sendPush, type OutgoingPush } from './push';
 
 /** Push copy for each band. The app's own labels live in its i18n file. */
 export const BAND_NAMES: Readonly<Record<Band, string>> = Object.freeze({
@@ -174,4 +186,161 @@ export function thresholdDecision(
       : { push: false, armed: true, recordBand: false };
   }
   return { push: false, armed: armed || newBand <= threshold - 2, recordBand: true };
+}
+
+/** Seconds Expo may hold a push for an offline phone (D5): after that it is old news. */
+export const DIGEST_TTL_SECONDS = 3600;
+export const THRESHOLD_TTL_SECONDS = 3 * 3600;
+const IDLE_MS = 90 * 86_400_000;
+
+function log(event: string, fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ event, ...fields }));
+}
+
+/** What to record once Expo has accepted a push (D6). */
+type Planned =
+  | { installId: string; kind: 'digest'; date: string }
+  | { installId: string; kind: 'threshold'; placeKey: string; state: PlaceState };
+
+/**
+ * One cron run: force a feed refresh, then for each page of registrations
+ * decide digests and threshold pushes, send them, and write the page's
+ * results in one batch. State is written only for pushes Expo accepted, so
+ * a failed push is retried next tick; an unregistered device is deleted
+ * with its place_state in the same batch. Ends by purging idle registrations.
+ */
+export async function runScheduled(
+  env: Env,
+  now: Date,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ registrations: number; digests: number; thresholdPushes: number }> {
+  const db = env.DB;
+  await refreshFeeds(env, fetchImpl, now, { force: true });
+  const { stations, failed } = await fetchAllStations(env, fetchImpl, now);
+  const nearestCache = new Map<string, StationAqi | null>();
+  let registrations = 0;
+  let digests = 0;
+  let thresholdPushes = 0;
+
+  let cursor: string | null = null;
+  do {
+    const page = await listRegistrations(db, cursor);
+    cursor = page.nextCursor;
+    registrations += page.rows.length;
+    const states = await getPlaceStates(
+      db,
+      page.rows.map((r) => r.installId),
+    );
+    const pushes: OutgoingPush[] = [];
+    const planned: Planned[] = [];
+    const writes: { installId: string; stmt: D1PreparedStatement }[] = [];
+
+    for (const reg of page.rows) {
+      let digestDue: boolean;
+      let date: string;
+      try {
+        digestDue = isDigestDue(reg, now);
+        date = localClock(reg.tz, now).date;
+      } catch {
+        log('registration_bad_tz', { id: await idTag(reg.installId) });
+        continue;
+      }
+      const resolved = reg.places.map((place) => ({
+        place,
+        aqi: resolvePlace(place, stations, now, nearestCache),
+      }));
+
+      if (digestDue && reg.places.length > 0) {
+        const { body, placeKey } = digestBody(
+          resolved.map(({ place, aqi }) => ({ key: place.key, name: place.name, aqi })),
+        );
+        pushes.push({
+          installId: reg.installId,
+          message: {
+            to: reg.pushToken,
+            title: 'Morning air quality',
+            body,
+            data: { type: 'digest', placeKey },
+            channelId: 'alerts',
+            priority: 'default',
+            ttl: DIGEST_TTL_SECONDS,
+          },
+        });
+        planned.push({ installId: reg.installId, kind: 'digest', date });
+      }
+
+      for (const { place, aqi } of resolved) {
+        if (!place.alerts || aqi === null || aqi.band === null) continue;
+        const prev = states.get(reg.installId)?.get(place.key);
+        const newBand = bandIndex(aqi.band);
+        const d = thresholdDecision(
+          prev?.lastBand ?? null,
+          prev?.armed ?? true,
+          newBand,
+          reg.thresholdIndex,
+          prev?.lastPushAt ? new Date(prev.lastPushAt) : null,
+          now,
+        );
+        if (d.push) {
+          pushes.push({
+            installId: reg.installId,
+            message: {
+              to: reg.pushToken,
+              title: 'Air quality alert',
+              body: thresholdBody(place.name, aqi),
+              data: { type: 'threshold', placeKey: place.key },
+              channelId: 'alerts',
+              priority: 'high',
+              ttl: THRESHOLD_TTL_SECONDS,
+            },
+          });
+          planned.push({
+            installId: reg.installId,
+            kind: 'threshold',
+            placeKey: place.key,
+            state: { lastBand: newBand, armed: false, lastPushAt: now.toISOString() },
+          });
+        } else if (d.recordBand) {
+          writes.push({
+            installId: reg.installId,
+            stmt: placeStateStatement(db, reg.installId, place.key, {
+              lastBand: newBand,
+              armed: d.armed,
+              lastPushAt: prev?.lastPushAt ?? null,
+            }),
+          });
+        }
+      }
+    }
+
+    const outcomes = await sendPush(pushes, env, fetchImpl);
+    const unregistered = new Set<string>();
+    outcomes.forEach((o, i) => {
+      if (o.status === 'unregistered') unregistered.add(pushes[i]?.installId ?? '');
+    });
+    planned.forEach((p, i) => {
+      if (outcomes[i]?.status !== 'ok' || unregistered.has(p.installId)) return;
+      if (p.kind === 'digest') {
+        writes.push({ installId: p.installId, stmt: digestSentStatement(db, p.installId, p.date) });
+        digests++;
+      } else {
+        writes.push({
+          installId: p.installId,
+          stmt: placeStateStatement(db, p.installId, p.placeKey, p.state),
+        });
+        thresholdPushes++;
+      }
+    });
+    // A device that is gone takes its registration and every place_state row
+    // with it, and no write of this run may re-create any of them.
+    const statements = [
+      ...writes.filter((w) => !unregistered.has(w.installId)).map((w) => w.stmt),
+      ...[...unregistered].flatMap((id) => registrationDeleteStatements(db, id)),
+    ];
+    if (statements.length > 0) await db.batch(statements);
+  } while (cursor !== null);
+
+  await deleteIdleRegistrations(db, new Date(now.getTime() - IDLE_MS));
+  log('cron_run', { registrations, digests, thresholdPushes, feedsFailed: failed.length });
+  return { registrations, digests, thresholdPushes };
 }

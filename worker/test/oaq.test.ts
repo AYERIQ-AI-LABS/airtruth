@@ -10,6 +10,7 @@ import {
   fetchAllStations,
   PROVIDERS,
   readStations,
+  refreshFeeds,
   stationAqi,
 } from '../src/oaq';
 import {
@@ -323,6 +324,19 @@ describe('the feed cache', () => {
     expect(handshakeCalls(f)).toBe(2);
     expect(dataCalls(f)).toHaveLength(10);
     expect(set.failed).toEqual([...PROVIDERS]);
+  });
+
+  test('force refreshes inside the TTL but not inside the retry lease', async () => {
+    const f = oaqServer(allOk());
+    await refreshFeeds(e, f, at(0));
+    expect(dataCalls(f)).toHaveLength(5);
+    await refreshFeeds(e, f, at(300));
+    expect(dataCalls(f)).toHaveLength(5);
+    await refreshFeeds(e, f, at(300), { force: true });
+    expect(dataCalls(f)).toHaveLength(10);
+    // That forced round took a new 60 s lease, which force still honours.
+    await refreshFeeds(e, f, at(330), { force: true });
+    expect(dataCalls(f)).toHaveLength(10);
   });
 
   test('a stalled feed is aborted after FEED_TIMEOUT_MS', async () => {

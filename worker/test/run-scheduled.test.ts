@@ -1,0 +1,369 @@
+import { RegistrationSchema, type ProviderId, type Station } from '@airtruth/aqi';
+import {
+  createExecutionContext,
+  createScheduledController,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { upsertRegistration } from '../src/db';
+import type { Env } from '../src/env';
+import { createScheduled } from '../src/index';
+import { EXPO_PUSH_URL } from '../src/push';
+import { NO_READING_BODY, runScheduled } from '../src/scheduler';
+import {
+  allOk,
+  expoServer,
+  fetchMock,
+  oaqServer,
+  ok,
+  PUSH_TOKEN,
+  rawRegistration,
+  station103,
+  stationOf,
+  type ExpoTicket,
+} from './fixtures';
+
+const db = env.DB;
+const e: Env = { DB: db };
+const ist = (hhmm: string, day = '2026-10-25') => new Date(`${day}T${hhmm}:00+05:30`);
+const DAY = 86_400_000;
+
+// Station 103 reading Very Poor (PM10 380 gives 337) at 07:15 IST on 25 October.
+const vp103 = (lastSeen = '2026-10-25T07:15:00+05:30'): Station => ({
+  ...station103,
+  last_seen: lastSeen,
+  pm10: 380,
+});
+// A Moderate station in Mumbai, far from 103.
+const mumbai: Station = {
+  ...stationOf('airview', 'm1'),
+  lat: 19.07,
+  lon: 72.87,
+  pm25: 30,
+  pm10: 150,
+  last_seen: '2026-10-25T07:15:00+05:30',
+};
+
+/** One fetch for both upstreams: Expo by URL, everything else to the OAQ fake. */
+function world(
+  stations: { cpcb?: Station[]; airview?: Station[] } = {},
+  ticketFor?: (m: Record<string, unknown>, i: number) => ExpoTicket,
+  expoStatus = 200,
+) {
+  const routes = allOk();
+  const set = (p: ProviderId, s: Station[] | undefined) => {
+    if (s) routes[p] = ok(p, s);
+  };
+  set('cpcb', stations.cpcb ?? [vp103()]);
+  set('airview', stations.airview);
+  const oaq = oaqServer(routes);
+  const expo = expoServer(ticketFor, expoStatus);
+  const f = fetchMock((input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return url === EXPO_PUSH_URL ? expo(input, init) : oaq(input, init);
+  });
+  return Object.assign(f, {
+    expo,
+    routes,
+    setStations: (p: ProviderId, s: Station[]) => {
+      routes[p] = ok(p, s);
+    },
+  });
+}
+
+const homePoint = {
+  kind: 'point',
+  key: 'home',
+  name: 'Home',
+  alerts: true,
+  lat: 28.5512005,
+  lon: 77.2735737,
+};
+const schoolStation = {
+  kind: 'station',
+  key: 'school',
+  name: "Riya's school",
+  alerts: false,
+  provider: 'cpcb',
+  stationId: '103',
+};
+async function register(
+  installId: string,
+  overrides: Record<string, unknown> = {},
+  at: Date = ist('07:00'),
+) {
+  const reg = RegistrationSchema.parse(
+    rawRegistration({ places: [homePoint, schoolStation], ...overrides }),
+  );
+  expect(await upsertRegistration(db, installId, `hash-${installId}`, reg, at)).toBe('saved');
+}
+const setState = (
+  installId: string,
+  key: string,
+  lastBand: number,
+  armed: boolean,
+  lastPushAt: string | null = null,
+) =>
+  db
+    .prepare(
+      'INSERT INTO place_state (install_id, place_key, last_band, armed, last_push_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .bind(installId, key, lastBand, armed ? 1 : 0, lastPushAt)
+    .run();
+const stateOf = (installId: string, key: string) =>
+  db
+    .prepare(
+      'SELECT last_band, armed, last_push_at FROM place_state WHERE install_id = ? AND place_key = ?',
+    )
+    .bind(installId, key)
+    .first<{ last_band: number | null; armed: number; last_push_at: string | null }>();
+const lastDigest = async (installId: string) =>
+  (
+    await db
+      .prepare('SELECT last_digest_date FROM registrations WHERE install_id = ?')
+      .bind(installId)
+      .first<{ last_digest_date: string | null }>()
+  )?.last_digest_date;
+const sentMessages = (w: ReturnType<typeof world>) => w.expo.requests.flatMap((r) => r.body);
+
+const ID = 'install-a000000000';
+
+let logs: string[];
+beforeEach(async () => {
+  await db.batch([
+    db.prepare('DELETE FROM registrations'),
+    db.prepare('DELETE FROM place_state'),
+    db.prepare('DELETE FROM meta'),
+  ]);
+  logs = [];
+  vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+    logs.push(String(line));
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('runScheduled', () => {
+  test('sends one digest and one threshold push for the fixture, updates last_digest_date and place_state', async () => {
+    await register(ID);
+    await setState(ID, 'home', 3, true);
+    const w = world();
+    const now = ist('07:30');
+    expect(await runScheduled(e, now, w)).toEqual({
+      registrations: 1,
+      digests: 1,
+      thresholdPushes: 1,
+    });
+    const msgs = sentMessages(w);
+    expect(msgs).toHaveLength(2);
+    const digest = msgs.find((m) => (m.data as { type: string }).type === 'digest');
+    const threshold = msgs.find((m) => (m.data as { type: string }).type === 'threshold');
+    expect(digest).toMatchObject({
+      to: PUSH_TOKEN,
+      title: 'Morning air quality',
+      channelId: 'alerts',
+      priority: 'default',
+      ttl: 3600,
+    });
+    expect(digest?.body).toMatch(
+      /^Very Poor at Home: 337\. Consider a close-fitting N95 or N99 outdoors\. Riya's school is Very Poor \(337\)\.$/,
+    );
+    expect(threshold).toMatchObject({
+      title: 'Air quality alert',
+      data: { type: 'threshold', placeKey: 'home' },
+      priority: 'high',
+      ttl: 10800,
+    });
+    expect(await lastDigest(ID)).toBe('2026-10-25');
+    expect(await stateOf(ID, 'home')).toEqual({
+      last_band: 4,
+      armed: 0,
+      last_push_at: now.toISOString(),
+    });
+    // school has alerts off: no threshold push and no state.
+    expect(await stateOf(ID, 'school')).toBeNull();
+  });
+
+  test('a second run in the same window sends nothing', async () => {
+    await register(ID);
+    await setState(ID, 'home', 3, true);
+    const w = world();
+    await runScheduled(e, ist('07:30'), w);
+    expect(sentMessages(w)).toHaveLength(2);
+    const again = world();
+    expect(await runScheduled(e, ist('07:40'), again)).toMatchObject({
+      digests: 0,
+      thresholdPushes: 0,
+    });
+    expect(sentMessages(again)).toEqual([]);
+  });
+
+  test('Expo down for one tick: the threshold push is retried next tick and sent once; the digest is not marked sent', async () => {
+    await register(ID);
+    await setState(ID, 'home', 3, true);
+    const down = world({}, undefined, 503);
+    expect(await runScheduled(e, ist('07:30'), down)).toMatchObject({
+      digests: 0,
+      thresholdPushes: 0,
+    });
+    expect(sentMessages(down)).toHaveLength(2);
+    expect(await lastDigest(ID)).toBeNull();
+    expect(await stateOf(ID, 'home')).toEqual({ last_band: 3, armed: 1, last_push_at: null });
+
+    const up = world();
+    expect(await runScheduled(e, ist('07:45'), up)).toMatchObject({
+      digests: 0,
+      thresholdPushes: 1,
+    });
+    const after = world();
+    expect(await runScheduled(e, ist('08:00'), after)).toMatchObject({ thresholdPushes: 0 });
+    expect(sentMessages(after)).toEqual([]);
+  });
+
+  test('a stale place is (no reading) and never pushes; all stale gives the R4 sentence and counts as sent', async () => {
+    await register(ID);
+    await setState(ID, 'home', 3, true);
+    const w = world({ cpcb: [vp103('2026-10-25T05:00:00+05:30')] });
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({
+      digests: 1,
+      thresholdPushes: 0,
+    });
+    expect(sentMessages(w).map((m) => m.body)).toEqual([NO_READING_BODY]);
+    expect(await lastDigest(ID)).toBe('2026-10-25');
+    expect(await stateOf(ID, 'home')).toEqual({ last_band: 3, armed: 1, last_push_at: null });
+  });
+
+  test('D1 calls stay per page, not per registration', async () => {
+    const executions = async (n: number) => {
+      await db.batch([
+        db.prepare('DELETE FROM registrations'),
+        db.prepare('DELETE FROM place_state'),
+        db.prepare('DELETE FROM meta'),
+      ]);
+      for (let i = 0; i < n; i++) await register(`install-${String(i).padStart(3, '0')}0000000000`);
+      let count = 0;
+      const real = new WeakMap<object, D1PreparedStatement>();
+      const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => {
+        const proxy = new Proxy(stmt, {
+          get(target, prop) {
+            if (prop === 'bind') return (...args: unknown[]) => wrap(target.bind(...args));
+            if (prop === 'run' || prop === 'all' || prop === 'first' || prop === 'raw') {
+              const fn = Reflect.get(target, prop) as (...a: unknown[]) => unknown;
+              return (...a: unknown[]) => {
+                count++;
+                return fn.apply(target, a);
+              };
+            }
+            const v: unknown = Reflect.get(target, prop);
+            return typeof v === 'function' ? v.bind(target) : v;
+          },
+        });
+        real.set(proxy, stmt);
+        return proxy;
+      };
+      const counting = new Proxy(db, {
+        get(target, prop) {
+          if (prop === 'prepare') return (sql: string) => wrap(target.prepare(sql));
+          if (prop === 'batch') {
+            return (stmts: D1PreparedStatement[]) => {
+              count++;
+              return target.batch(stmts.map((s) => real.get(s) ?? s));
+            };
+          }
+          const v: unknown = Reflect.get(target, prop);
+          return typeof v === 'function' ? v.bind(target) : v;
+        },
+      });
+      await runScheduled({ DB: counting }, ist('07:30'), world());
+      return count;
+    };
+    const few = await executions(3);
+    const many = await executions(30);
+    expect(few).toBeGreaterThan(0);
+    expect(many).toBe(few);
+  });
+
+  test('DeviceNotRegistered deletes that registration and all its place_state in the page batch, with no orphan re-created', async () => {
+    const office = {
+      kind: 'point',
+      key: 'office',
+      name: 'Office',
+      alerts: true,
+      lat: 19.07,
+      lon: 72.87,
+    };
+    await register(ID, { places: [homePoint, office] });
+    await setState(ID, 'home', 3, true);
+    const w = world({ airview: [mumbai] }, () => ({
+      status: 'error',
+      message: 'gone',
+      details: { error: 'DeviceNotRegistered' },
+    }));
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({
+      digests: 0,
+      thresholdPushes: 0,
+    });
+    expect(await lastDigest(ID)).toBeUndefined();
+    const left = await db.prepare('SELECT count(*) AS n FROM place_state').first<{ n: number }>();
+    expect(left?.n).toBe(0);
+  });
+
+  test('a crossing held back by the 6-hour gap is sent at the first tick after it', async () => {
+    await register(ID, { digestEnabled: false });
+    // Last push at 01:45: the 07:30 tick is 5 h 45 min later (held back), and
+    // the 07:45 tick is 6 h later (sent). The fixture session (FEED_EXP) ends
+    // at 11:02 IST, so the scenario stays in the morning.
+    await setState(ID, 'home', 2, true, ist('01:45').toISOString());
+    const w = world();
+    expect(await runScheduled(e, ist('07:30'), w)).toMatchObject({ thresholdPushes: 0 });
+    expect(await stateOf(ID, 'home')).toMatchObject({ last_band: 2, armed: 1 });
+    expect(await runScheduled(e, ist('07:45'), w)).toMatchObject({ thresholdPushes: 1 });
+    expect(await runScheduled(e, ist('08:00'), w)).toMatchObject({ thresholdPushes: 0 });
+  });
+
+  test('idle registrations are purged at the end of the run', async () => {
+    await register('install-old0000000', {}, new Date(ist('07:30').getTime() - 91 * DAY));
+    await register(ID);
+    await runScheduled(e, ist('07:30'), world());
+    const ids = (
+      await db.prepare('SELECT install_id FROM registrations').all<{ install_id: string }>()
+    ).results;
+    expect(ids.map((r) => r.install_id)).toEqual([ID]);
+  });
+
+  test('logs carry no token or place name', async () => {
+    await register(ID);
+    await setState(ID, 'home', 3, true);
+    await runScheduled(e, ist('07:30'), world());
+    expect(logs.length).toBeGreaterThan(0);
+    for (const line of logs) {
+      for (const secret of [PUSH_TOKEN, 'Home', "Riya's school", 'N95', ID]) {
+        expect(line).not.toContain(secret);
+      }
+    }
+    const run = logs
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l.event === 'cron_run');
+    expect(run).toMatchObject({ registrations: 1, digests: 1, thresholdPushes: 1, feedsFailed: 0 });
+  });
+});
+
+describe('the cron export', () => {
+  test('scheduled() runs runScheduled under waitUntil, with the injected fetch', async () => {
+    await register(ID);
+    const w = world();
+    const controller = createScheduledController({
+      scheduledTime: ist('07:30').getTime(),
+      cron: '*/15 * * * *',
+    });
+    const ctx = createExecutionContext();
+    await createScheduled({ fetch: w })(controller, e, ctx);
+    await waitOnExecutionContext(ctx);
+    // The digest, plus the threshold push: home has alerts on, no prior state,
+    // and reads Very Poor, so its first observation is a crossing.
+    expect(sentMessages(w)).toHaveLength(2);
+    expect(logs.some((l) => l.includes('"event":"cron_run"'))).toBe(true);
+  });
+});

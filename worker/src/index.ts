@@ -6,6 +6,7 @@ import { bearerSecret, idTag, sameHash, sha256Hex } from './auth';
 import { deleteRegistration, getSecretHash, upsertRegistration } from './db';
 import type { Env } from './env';
 import { readStations, refreshFeeds, stationAqi } from './oaq';
+import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 
 export interface AppDeps {
@@ -139,4 +140,24 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   return app;
 }
 
-export default createApp();
+/** The 15-minute cron trigger (`wrangler.toml` `[triggers]`), with `fetch` injectable like the routes. */
+export function createScheduled(deps: AppDeps = {}): ExportedHandlerScheduledHandler<Env> {
+  // A local binding, as in createApp: workerd rejects fetch called as a method.
+  const doFetch = deps.fetch ?? fetch;
+  return (controller, env, ctx) => {
+    ctx.waitUntil(
+      runScheduled(env, new Date(controller.scheduledTime), doFetch).then(
+        () => undefined,
+        (err: unknown) => {
+          // The name only: a message may carry a URL or a token.
+          log('cron_failed', { name: err instanceof Error ? err.name : 'unknown' });
+        },
+      ),
+    );
+  };
+}
+
+export default {
+  fetch: createApp().fetch,
+  scheduled: createScheduled(),
+} satisfies ExportedHandler<Env>;

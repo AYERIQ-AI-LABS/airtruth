@@ -107,10 +107,7 @@ export async function upsertRegistration(
 }
 
 export async function deleteRegistration(db: D1Database, installId: string): Promise<void> {
-  await db.batch([
-    db.prepare('DELETE FROM place_state WHERE install_id = ?').bind(installId),
-    db.prepare('DELETE FROM registrations WHERE install_id = ?').bind(installId),
-  ]);
+  await db.batch(registrationDeleteStatements(db, installId));
 }
 
 interface RegistrationRow {
@@ -182,4 +179,86 @@ export async function deleteIdleRegistrations(db: D1Database, before: Date): Pro
     db.prepare('DELETE FROM registrations WHERE updated_at < ?').bind(cutoff),
   ]);
   return removed?.meta.changes ?? 0;
+}
+
+/** Threshold hysteresis for one place of one install (Task 9). */
+export interface PlaceState {
+  lastBand: number | null;
+  armed: boolean;
+  lastPushAt: string | null;
+}
+
+/** The place_state rows of a page of installs, in one query: install → place key → state. */
+export async function getPlaceStates(
+  db: D1Database,
+  installIds: readonly string[],
+): Promise<Map<string, Map<string, PlaceState>>> {
+  const out = new Map<string, Map<string, PlaceState>>();
+  if (installIds.length === 0) return out;
+  const rows = (
+    await db
+      .prepare(
+        'SELECT install_id, place_key, last_band, armed, last_push_at FROM place_state WHERE install_id IN (SELECT value FROM json_each(?))',
+      )
+      .bind(JSON.stringify(installIds))
+      .all<{
+        install_id: string;
+        place_key: string;
+        last_band: number | null;
+        armed: number;
+        last_push_at: string | null;
+      }>()
+  ).results;
+  for (const r of rows) {
+    let places = out.get(r.install_id);
+    if (!places) out.set(r.install_id, (places = new Map()));
+    places.set(r.place_key, {
+      lastBand: r.last_band,
+      armed: r.armed === 1,
+      lastPushAt: r.last_push_at,
+    });
+  }
+  return out;
+}
+
+/** Marks today's digest sent, as a statement for the scheduler's page batch. */
+export function digestSentStatement(
+  db: D1Database,
+  installId: string,
+  date: string,
+): D1PreparedStatement {
+  return db
+    .prepare('UPDATE registrations SET last_digest_date = ? WHERE install_id = ?')
+    .bind(date, installId);
+}
+
+/**
+ * Upserts one place's hysteresis state, but only while the registration still
+ * exists: a DELETE that lands mid-run must not leave an orphan row behind.
+ */
+export function placeStateStatement(
+  db: D1Database,
+  installId: string,
+  placeKey: string,
+  state: PlaceState,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO place_state (install_id, place_key, last_band, armed, last_push_at)
+SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM registrations WHERE install_id = ?)
+ON CONFLICT(install_id, place_key) DO UPDATE SET
+  last_band = excluded.last_band, armed = excluded.armed, last_push_at = excluded.last_push_at`,
+    )
+    .bind(installId, placeKey, state.lastBand, state.armed ? 1 : 0, state.lastPushAt, installId);
+}
+
+/** Deletes an install (its place_state first) as statements for a batch. */
+export function registrationDeleteStatements(
+  db: D1Database,
+  installId: string,
+): D1PreparedStatement[] {
+  return [
+    db.prepare('DELETE FROM place_state WHERE install_id = ?').bind(installId),
+    db.prepare('DELETE FROM registrations WHERE install_id = ?').bind(installId),
+  ];
 }

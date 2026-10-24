@@ -139,11 +139,16 @@ export async function refreshFeeds(
   env: Env,
   fetchImpl: typeof fetch = fetch,
   now: Date = new Date(),
+  opts: { force?: boolean } = {},
 ): Promise<void> {
   const db = env.DB;
   const nowSec = toSeconds(now);
   const state = await readState(db);
-  if (state?.refreshedAt != null && state.refreshedAt > nowSec - FEED_TTL_SECONDS) return;
+  // The cron forces a round (Task 9, D10): a request-triggered refresh just
+  // before a tick must not leave alert data a whole TTL old. The retry lease
+  // below still applies, so OAQ never sees more than one round per 60 s.
+  const fresh = state?.refreshedAt != null && state.refreshedAt > nowSec - FEED_TTL_SECONDS;
+  if (fresh && !opts.force) return;
   if (nowSec < Number(await getMeta(db, RETRY_AT_KEY))) return;
   // A lease, taken before any fetch: a round that never finishes (on Workers
   // Free, parsing can exceed the CPU limit and kill the invocation) still
