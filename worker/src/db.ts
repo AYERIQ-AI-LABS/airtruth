@@ -8,6 +8,10 @@ export async function getMeta(db: D1Database, key: string): Promise<string | nul
   return row?.value ?? null;
 }
 
+export async function deleteMeta(db: D1Database, key: string): Promise<void> {
+  await db.prepare('DELETE FROM meta WHERE key = ?').bind(key).run();
+}
+
 export async function setMeta(db: D1Database, key: string, value: string): Promise<void> {
   await db
     .prepare(

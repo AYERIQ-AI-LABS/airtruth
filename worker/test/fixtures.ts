@@ -1,5 +1,6 @@
-import type { Station } from '@airtruth/aqi';
+import type { ProviderId, Station } from '@airtruth/aqi';
 import { vi } from 'vitest';
+import { HANDSHAKE_URL } from '../src/session';
 
 // Unix seconds. EXP is 17.5 h after T0; EXP2 is the next day's signature.
 export const T0 = 1792600000;
@@ -70,3 +71,70 @@ export const station103: Station = {
   nh3: null,
   nox: null,
 };
+
+/** A station of provider `p` with id `id`, otherwise station 103's values. */
+export const stationOf = (p: ProviderId, id: string): Station => ({
+  ...station103,
+  provider: p,
+  id,
+});
+
+/** The live feed envelope. */
+export const feed = (provider: ProviderId, stations: unknown[]) => ({
+  provider,
+  generated_at: '2026-10-24T17:16:25+05:30',
+  stations,
+});
+
+export const ok = (provider: ProviderId, stations: unknown[]): Responder =>
+  respond(feed(provider, stations));
+
+/** One station per provider; CPCB's is station 103. */
+export const allOk = (): Record<ProviderId, Responder> => ({
+  cpcb: ok('cpcb', [station103]),
+  airview: ok('airview', [stationOf('airview', '10091')]),
+  oaq: ok('oaq', [stationOf('oaq', '44112')]),
+  airnet: ok('airnet', [stationOf('airnet', '12031')]),
+  aurassure: ok('aurassure', [stationOf('aurassure', '14151')]),
+});
+
+/** Answers with each responder in turn, then keeps answering with the last. */
+export const inOrder =
+  (...responders: Responder[]): Responder =>
+  (input, init) => {
+    const next = responders.length > 1 ? responders.shift() : responders[0];
+    return next!(input, init);
+  };
+
+const urlOf = (input: RequestInfo | URL): string =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+/**
+ * A fake OAQ. The handshake URL goes to `handshakeResponder`. A data URL is
+ * routed by its `provider=` segment and must carry an accepted signature,
+ * or it gets the live 403 (P2); a provider with no route gets 404. `routes`
+ * is read on every call, so tests change a provider between rounds.
+ */
+export function oaqServer(
+  routes: Partial<Record<ProviderId, Responder>>,
+  handshakeResponder: Responder = handshake(FEED_EXP),
+  accepts: (signature: string) => boolean = (s) =>
+    s === signature(FEED_EXP) || s === signature(FEED_EXP2),
+) {
+  return fetchMock((input, init) => {
+    const url = urlOf(input);
+    if (url.startsWith(HANDSHAKE_URL)) return handshakeResponder(input, init);
+    const sig = url.slice(url.indexOf('?') + 1);
+    if (!accepts(sig)) return respond('<Error><Code>AccessDenied</Code></Error>', 403)(input, init);
+    const p = /provider=([a-z]+)\//.exec(url)?.[1] as ProviderId | undefined;
+    const route = p === undefined ? undefined : routes[p];
+    return (route ?? respond('not found', 404))(input, init);
+  });
+}
+
+/** The calls of a fake OAQ that were data URLs, not handshakes. */
+export const dataCalls = (f: ReturnType<typeof fetchMock>): string[] =>
+  f.mock.calls.map(([input]) => urlOf(input)).filter((u) => !u.startsWith(HANDSHAKE_URL));
+
+export const handshakeCalls = (f: ReturnType<typeof fetchMock>): number =>
+  f.mock.calls.filter(([input]) => urlOf(input).startsWith(HANDSHAKE_URL)).length;

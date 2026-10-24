@@ -1,8 +1,34 @@
 import { computeAqi, concentrationsOf, type Station } from '@airtruth/aqi';
+import { env } from 'cloudflare:workers';
 import fc from 'fast-check';
-import { describe, expect, test } from 'vitest';
-import { stationAqi } from '../src/oaq';
-import { NOW_IST, station103 } from './fixtures';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { getMeta, setMeta } from '../src/db';
+import type { Env } from '../src/env';
+import {
+  FEED_TIMEOUT_MS,
+  feedUrl,
+  fetchAllStations,
+  PROVIDERS,
+  readStations,
+  stationAqi,
+} from '../src/oaq';
+import {
+  allOk,
+  dataCalls,
+  FEED_EXP,
+  FEED_EXP2,
+  handshake,
+  handshakeCalls,
+  inOrder,
+  NOW_IST,
+  NOW_SEC,
+  oaqServer,
+  ok,
+  respond,
+  signature,
+  station103,
+  stationOf,
+} from './fixtures';
 
 const now = new Date(NOW_IST);
 const seen = (last_seen: string): Station => ({ ...station103, last_seen });
@@ -99,5 +125,220 @@ describe('stationAqi', () => {
         },
       ),
     );
+  });
+});
+
+describe('the feed cache', () => {
+  const e: Env = { DB: env.DB };
+  const at = (offsetSeconds: number) => new Date((NOW_SEC + offsetSeconds) * 1000);
+  const session = {
+    baseUrl: 'https://oaq.notf.in/v1/',
+    signature: signature(FEED_EXP),
+    expiresAt: FEED_EXP,
+  };
+  const ids = (stations: Station[]) => stations.map((s) => `${s.provider}/${s.id}`);
+
+  let logs: string[];
+  beforeEach(async () => {
+    await env.DB.prepare('DELETE FROM meta').run();
+    logs = [];
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+      logs.push(String(line));
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const logged = (event: string) =>
+    logs.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l.event === event);
+
+  test('fetches the five feeds with the signature appended', async () => {
+    const f = oaqServer(allOk());
+    const set = await fetchAllStations(e, f, at(0));
+    expect(dataCalls(f).sort()).toEqual(PROVIDERS.map((p) => feedUrl(session, p)).sort());
+    expect(handshakeCalls(f)).toBe(1);
+    expect(set.stations).toHaveLength(5);
+    expect(set.failed).toEqual([]);
+    expect(set.refreshedAt).toBe(NOW_SEC);
+  });
+
+  test('a provider answering 500 is skipped and the other four are served', async () => {
+    const f = oaqServer({ ...allOk(), airview: respond('down', 500) });
+    const set = await fetchAllStations(e, f, at(0));
+    expect(set.failed).toEqual(['airview']);
+    expect(ids(set.stations)).not.toContain('airview/10091');
+    expect(set.stations).toHaveLength(4);
+    expect(logged('feed_failed')).toEqual([
+      { event: 'feed_failed', provider: 'airview', reason: 'http', status: 500 },
+    ]);
+  });
+
+  test('a second call within 15 minutes does not refetch; at 15 minutes it does', async () => {
+    const f = oaqServer(allOk());
+    await fetchAllStations(e, f, at(0));
+    expect(dataCalls(f)).toHaveLength(5);
+    await fetchAllStations(e, f, at(899));
+    expect(dataCalls(f)).toHaveLength(5);
+    await fetchAllStations(e, f, at(900));
+    expect(dataCalls(f)).toHaveLength(10);
+  });
+
+  const throwing = () => Promise.reject(new TypeError('connect failed'));
+  test.each([
+    ['500', respond('down', 500)],
+    ['200 html', respond('<html>maintenance</html>')],
+    ['200 {}', respond({})],
+    ['wrong provider', ok('airview', [stationOf('airview', '1')])],
+    ['empty stations', ok('cpcb', [])],
+    ['fetch throwing', throwing],
+  ])('a broken CPCB feed (%s) keeps its previous stations', async (_name, broken) => {
+    const routes = allOk();
+    const f = oaqServer(routes);
+    await fetchAllStations(e, f, at(0));
+    routes.cpcb = broken;
+    routes.airview = ok('airview', [stationOf('airview', 'round-2')]);
+    const set = await fetchAllStations(e, f, at(900));
+    expect(set.failed).toEqual(['cpcb']);
+    expect(ids(set.stations)).toContain('cpcb/103');
+    expect(ids(set.stations)).toContain('airview/round-2');
+    expect(ids(set.stations)).not.toContain('airview/10091');
+  });
+
+  test('rejected stations are logged and the rest kept', async () => {
+    const f = oaqServer({ ...allOk(), cpcb: ok('cpcb', [station103, { id: 7 }]) });
+    const set = await fetchAllStations(e, f, at(0));
+    expect(logged('feed_rejected_stations')).toEqual([
+      { event: 'feed_rejected_stations', provider: 'cpcb', rejected: 1 },
+    ]);
+    expect(ids(set.stations)).toContain('cpcb/103');
+    expect(set.failed).toEqual([]);
+  });
+
+  test('every provider failing backs off 60 s and serves the last stations', async () => {
+    const routes = allOk();
+    const f = oaqServer(routes);
+    await fetchAllStations(e, f, at(0));
+    for (const p of PROVIDERS) routes[p] = respond('down', 500);
+    const down = await fetchAllStations(e, f, at(900));
+    expect(ids(down.stations)).toContain('cpcb/103');
+    expect(down.failed).toEqual([...PROVIDERS]);
+    expect(down.refreshedAt).toBe(NOW_SEC);
+    expect(dataCalls(f)).toHaveLength(10);
+    const backedOff = await fetchAllStations(e, f, at(959));
+    expect(dataCalls(f)).toHaveLength(10);
+    expect(backedOff.failed).toEqual([...PROVIDERS]);
+    await fetchAllStations(e, f, at(960));
+    expect(dataCalls(f)).toHaveLength(15);
+  });
+
+  test('a failed cache write fails that provider and keeps its old row', async () => {
+    const f = oaqServer(allOk());
+    await fetchAllStations(e, f, at(0));
+    // A D1 whose upsert throws for the feed:cpcb key, as an over-size value would.
+    const db = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop !== 'prepare') {
+          const value: unknown = Reflect.get(target, prop);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+        return (sql: string) => {
+          const stmt = target.prepare(sql);
+          if (!sql.startsWith('INSERT')) return stmt;
+          return {
+            bind: (...args: unknown[]) => {
+              if (args[0] === 'feed:cpcb') throw new Error('statement too long');
+              return stmt.bind(...args);
+            },
+          };
+        };
+      },
+    });
+    const set = await fetchAllStations({ DB: db }, f, at(900));
+    expect(set.failed).toEqual(['cpcb']);
+    expect(ids(set.stations)).toContain('cpcb/103');
+    expect(logged('feed_cache_write_failed')).toEqual([
+      { event: 'feed_cache_write_failed', provider: 'cpcb' },
+    ]);
+  });
+
+  test('corrupt feeds_state and feeds_retry_at never block a refresh', async () => {
+    await setMeta(env.DB, 'feeds_state', '{oops');
+    await setMeta(env.DB, 'feeds_retry_at', 'abc');
+    const f = oaqServer(allOk());
+    const set = await fetchAllStations(e, f, at(0));
+    expect(dataCalls(f)).toHaveLength(5);
+    expect(set.failed).toEqual([]);
+  });
+
+  test('no session and no cache gives an empty set, not an error', async () => {
+    const f = oaqServer(allOk(), respond('upstream down', 503));
+    const set = await fetchAllStations(e, f, at(0));
+    expect(set).toEqual({ stations: [], refreshedAt: null, failed: [...PROVIDERS] });
+    expect(handshakeCalls(f)).toBe(1);
+    expect(dataCalls(f)).toHaveLength(0);
+    const rows = await env.DB.prepare("SELECT key FROM meta WHERE key LIKE 'feed:%'").all();
+    expect(rows.results).toEqual([]);
+  });
+
+  test('a revoked signature re-handshakes once and retries once', async () => {
+    const f = oaqServer(
+      allOk(),
+      inOrder(handshake(FEED_EXP), handshake(FEED_EXP2)),
+      (s) => s === signature(FEED_EXP2),
+    );
+    const set = await fetchAllStations(e, f, at(0));
+    expect(handshakeCalls(f)).toBe(2);
+    expect(dataCalls(f)).toHaveLength(10);
+    expect(set.failed).toEqual([]);
+    expect(set.stations).toHaveLength(5);
+    expect(await getMeta(env.DB, 'session')).toContain(String(FEED_EXP2));
+  });
+
+  test('a second refusal does not loop', async () => {
+    const f = oaqServer(allOk(), inOrder(handshake(FEED_EXP), handshake(FEED_EXP2)), () => false);
+    const set = await fetchAllStations(e, f, at(0));
+    expect(handshakeCalls(f)).toBe(2);
+    expect(dataCalls(f)).toHaveLength(10);
+    expect(set.failed).toEqual([...PROVIDERS]);
+  });
+
+  test('a stalled feed is aborted after FEED_TIMEOUT_MS', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // Never answers; rejects only when its signal aborts, as fetch does.
+    const stalled = (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      });
+    const f = oaqServer({ ...allOk(), cpcb: stalled });
+    const pending = fetchAllStations(e, f, at(0));
+    await vi.waitFor(() => {
+      expect(f).toHaveBeenCalledTimes(6);
+    });
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
+    expect((await pending).failed).toEqual(['cpcb']);
+  });
+
+  test('feed rows round-trip, and a corrupt one reads as missing', async () => {
+    await fetchAllStations(e, oaqServer(allOk()), at(0));
+    expect(await readStations(env.DB, 'cpcb')).toEqual([station103]);
+    await setMeta(env.DB, 'feed:cpcb', '{oops');
+    expect(await readStations(env.DB, 'cpcb')).toBeNull();
+  });
+
+  test('logs carry no URL or signature', async () => {
+    const routes = allOk();
+    const f = oaqServer(routes);
+    await fetchAllStations(e, f, at(0));
+    routes.cpcb = respond('down', 500);
+    await fetchAllStations(e, f, at(900));
+    expect(logs.length).toBeGreaterThan(0);
+    for (const line of logs) {
+      expect(line).not.toContain('oaq.notf.in');
+      expect(line).not.toContain('Signature=');
+      expect(line).not.toContain('Expires=');
+    }
   });
 });

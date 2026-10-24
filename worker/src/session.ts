@@ -2,7 +2,7 @@
 // and expires in 24 hours, so it is safe to hand to the app; the API key is
 // not, and appears only in the handshake URL (never in a log, error or row).
 import { z } from 'zod';
-import { getMeta, setMeta } from './db';
+import { deleteMeta, getMeta, setMeta } from './db';
 import type { Env } from './env';
 
 export const HANDSHAKE_URL =
@@ -104,6 +104,15 @@ async function handshake(env: Env, fetchImpl: typeof fetch, now: Date): Promise<
   }
   const session: Session = { ...parsed.data, expiresAt: Number(expires) };
   return isFresh(session, now) ? session : { reason: 'expires_too_soon' };
+}
+
+/**
+ * Forgets the stored session, so the next `getSession` handshakes (still
+ * subject to the retry backoff). Used when OAQ refuses the signature on every
+ * feed: `GET /v1/session` must stop handing that signature to the app.
+ */
+export async function clearSession(db: D1Database): Promise<void> {
+  await deleteMeta(db, SESSION_KEY);
 }
 
 /**
