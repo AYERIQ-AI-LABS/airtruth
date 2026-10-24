@@ -128,8 +128,8 @@ async function sessionOrNull(
 /**
  * Refetches the five feeds when the cache is older than 15 minutes and no
  * backoff is running. Each provider that succeeds replaces its row; one that
- * fails keeps its previous row. When every provider fails, nothing is
- * replaced and no new round starts for 60 s.
+ * fails keeps its previous row. When every provider fails, or a round never
+ * finishes, nothing is replaced and no new round starts for 60 s.
  */
 export async function refreshFeeds(
   env: Env,
@@ -141,6 +141,11 @@ export async function refreshFeeds(
   const state = await readState(db);
   if (state?.refreshedAt != null && state.refreshedAt > nowSec - FEED_TTL_SECONDS) return;
   if (nowSec < Number(await getMeta(db, RETRY_AT_KEY))) return;
+  // A lease, taken before any fetch: a round that never finishes (on Workers
+  // Free, parsing can exceed the CPU limit and kill the invocation) still
+  // holds off the next one for 60 s, instead of every request refetching.
+  // A round that succeeds sets refreshedAt, which governs from then on.
+  await setMeta(db, RETRY_AT_KEY, String(nowSec + FEED_RETRY_SECONDS));
 
   const results = new Map<ProviderId, Fetched>();
   const fetchAll = async (session: Session, providers: readonly ProviderId[]) => {

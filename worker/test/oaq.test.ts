@@ -321,6 +321,23 @@ describe('the feed cache', () => {
     expect((await pending).failed).toEqual(['cpcb']);
   });
 
+  test('a round that never finishes (killed for CPU) still holds off the next one for 60 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const hang = () => new Promise<Response>(() => undefined);
+    const routes = { cpcb: hang, airview: hang, oaq: hang, airnet: hang, aurassure: hang };
+    const f = oaqServer(routes);
+    // Abandoned, as a CPU-killed invocation is: it never writes its result.
+    void fetchAllStations(e, f, at(0));
+    await vi.waitFor(() => {
+      expect(f).toHaveBeenCalledTimes(6);
+    });
+    Object.assign(routes, allOk());
+    await fetchAllStations(e, f, at(30));
+    expect(dataCalls(f)).toHaveLength(5);
+    await fetchAllStations(e, f, at(60));
+    expect(dataCalls(f)).toHaveLength(10);
+  });
+
   test('feed rows round-trip, and a corrupt one reads as missing', async () => {
     await fetchAllStations(e, oaqServer(allOk()), at(0));
     expect(await readStations(env.DB, 'cpcb')).toEqual([station103]);
