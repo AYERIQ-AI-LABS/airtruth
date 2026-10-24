@@ -1,5 +1,8 @@
-import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { Screen } from '../../src/components/Screen';
 
 export default function AboutScreen() {
-  return <View />;
+  const { t } = useTranslation();
+  return <Screen title={t('tabs.about')} subtitle={t('screens.placeholder')} />;
 }

@@ -1,0 +1,12 @@
+{
+  "tabs": {
+    "now": "Now",
+    "places": "Places",
+    "map": "Map",
+    "trend": "Trend",
+    "about": "About"
+  },
+  "screens": {
+    "placeholder": "Coming soon."
+  }
+}

@@ -19,7 +19,7 @@ Run `pnpm check` before calling any change done. Passing `pnpm test` alone is no
 
 ## Layout
 
-A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) holds the pure domain logic (CPCB AQI, station validity, geo) that the app and the worker share. It ships TS source with no build step, and its public API is the `src/index.ts` barrel. `worker/` (`@airtruth/worker`: Cloudflare Worker, Hono + D1, tested in workerd with `@cloudflare/vitest-plugin`) has the `/v1` app, the D1 migrations and the OAQ session proxy; later plan tasks add feeds, alerts and the scheduler. `app/` (Expo Router, from plan Task 10) is a README-only placeholder until its task lands. The app fetches the OAQ feeds directly and computes AQI on the device. The worker holds the OAQ key, runs alerts and serves widgets. Specs and plans are in `docs/`, and repo tooling is in `scripts/`. Workspace-specific rules are in `.claude/rules/` and load when you touch those paths.
+A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) holds the pure domain logic (CPCB AQI, station validity, geo) that the app and the worker share. It ships TS source with no build step, and its public API is the `src/index.ts` barrel. `worker/` (`@airtruth/worker`: Cloudflare Worker, Hono + D1, tested in workerd with `@cloudflare/vitest-plugin`) has the `/v1` app, the D1 migrations and the OAQ session proxy; later plan tasks add feeds, alerts and the scheduler. `app/` (`@airtruth/app`: Expo SDK 58 + Expo Router, Jest with `jest-expo` and React Native Testing Library) has the tab shell, theme tokens and i18n; later plan tasks add the screens. The app fetches the OAQ feeds directly and computes AQI on the device. The worker holds the OAQ key, runs alerts and serves widgets. Specs and plans are in `docs/`, and repo tooling is in `scripts/`. Workspace-specific rules are in `.claude/rules/` and load when you touch those paths.
 
 ## Conventions
 
@@ -51,5 +51,5 @@ A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) 
 
 - A new worktree has no `node_modules`. Run `pnpm install --frozen-lockfile` before testing.
 - The pre-commit hook runs ESLint and Prettier on staged files and folds its rewrites into the commit. Check them with `git show HEAD`, not `git diff`, which shows nothing afterwards.
+- Run `expo install`, `expo install --check` and `expo-doctor` with `EXPO_OFFLINE=1` set on the same command line. Online, they take Expo's newest patches, which can be under pnpm's one-day release age, and pnpm then quietly writes `minimumReleaseAgeExclude` entries. Never commit those (Task 10 plan, D4).
 - After you edit `eslint.config.js`, run `pnpm lint:smoke`. It proves the config on app-, worker- and package-shaped files that do not exist in the repo yet.
-- pnpm skips a workspace directory that has no `package.json`, so the README-only `app/` is still a placeholder.

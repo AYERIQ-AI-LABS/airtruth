@@ -1,5 +1,8 @@
-import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { Screen } from '../../src/components/Screen';
 
 export default function PlacesScreen() {
-  return <View />;
+  const { t } = useTranslation();
+  return <Screen title={t('tabs.places')} subtitle={t('screens.placeholder')} />;
 }
