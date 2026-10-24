@@ -1,4 +1,4 @@
-import { screen, within, type ReactTestInstance } from '@testing-library/react-native';
+import { screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
@@ -14,7 +14,7 @@ function tabButton(label: string) {
 }
 
 // The tab bar container is the nearest ancestor of a tab button that paints a background.
-function tabBarStyle(button: ReactTestInstance) {
+function tabBarStyle(button: ReturnType<typeof screen.getByRole>) {
   for (let node = button.parent; node; node = node.parent) {
     const style = StyleSheet.flatten(node.props.style);
     if (style?.backgroundColor !== undefined) return style;
