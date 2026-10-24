@@ -11,6 +11,16 @@ allowBuilds:
   '@parcel/watcher': false
   unrs-resolver: false
 
+# The app's Jest stack installs @types/jsdom. vitest's types import 'jsdom'
+# optionally and find it through the hidden hoist folder (node_modules/.pnpm/node_modules),
+# which adds lib.dom to the worker's typecheck, where DOM's SubtleCrypto hides
+# Cloudflare's timingSafeEqual. Nothing here runs vitest in jsdom, so keep
+# @types/jsdom out of that folder. Jest's packages list it as a direct
+# dependency, so the app still gets it.
+hoistPattern:
+  - '*'
+  - '!@types/jsdom'
+
 # Dev-tooling advisories reached only through @expo/cli, not the app bundle.
 # Accepted in docs/governance/accepted-risks.md (S4); revisit on every Expo SDK bump and at Task 22.
 audit:
