@@ -72,6 +72,10 @@ test.each([
   ['no Expires', respond({ baseUrl: BASE, signature: 'URLPrefix=a&KeyName=k&Signature=s' })],
   ['Expires=abc', respond({ baseUrl: BASE, signature: 'URLPrefix=a&Expires=abc&Signature=s' })],
   ['http baseUrl', respond({ baseUrl: 'http://oaq.notf.in/v1/', signature: signature(EXP) })],
+  [
+    'Expires beyond a safe integer',
+    respond({ baseUrl: BASE, signature: 'URLPrefix=a&Expires=99999999999999999999&Signature=s' }),
+  ],
 ])('malformed handshake (%s) never yields a session', async (_name, impl) => {
   const f = fetchMock(impl);
   await expect(getSession(noKey, f, at(T0))).rejects.toBeInstanceOf(SessionUnavailableError);
@@ -103,6 +107,9 @@ test('failed refresh returns the stored session while unexpired, throws once exp
   expect(stored.expiresAt).toBe(EXP);
   f.mockImplementation(failing);
   expect(await getSession(noKey, f, at(EXP - 600))).toEqual(stored);
+  expect(f).toHaveBeenCalledTimes(2);
+  // Inside the 60 s backoff: the stored session again, with no handshake.
+  expect(await getSession(noKey, f, at(EXP - 570))).toEqual(stored);
   expect(f).toHaveBeenCalledTimes(2);
   await expect(getSession(noKey, f, at(EXP))).rejects.toBeInstanceOf(SessionUnavailableError);
   expect(f).toHaveBeenCalledTimes(3);

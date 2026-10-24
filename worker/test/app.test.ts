@@ -39,6 +39,16 @@ test('GET /v1/session returns the session JSON with a 5-minute public cache', as
   expect(res.headers.get('cache-control')).toBe('public, max-age=300');
 });
 
+test('the cache lifetime never outlasts the session being fresh', async () => {
+  const f = fetchMock(handshake(EXP));
+  expect((await appAt(T0, f).request('/v1/session', {}, noKey)).status).toBe(200);
+  // 120 s before the 30-minute margin: an HTTP cache may keep it 120 s, not 300.
+  const res = await appAt(EXP - 1800 - 120, f).request('/v1/session', {}, noKey);
+  expect(res.status).toBe(200);
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(res.headers.get('cache-control')).toBe('public, max-age=120');
+});
+
 test('GET /session is 404', async () => {
   const res = await appAt(T0, fetchMock(handshake(EXP))).request('/session', {}, noKey);
   expect(res.status).toBe(404);

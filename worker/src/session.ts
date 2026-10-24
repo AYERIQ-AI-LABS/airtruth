@@ -84,7 +84,11 @@ async function handshake(env: Env, fetchImpl: typeof fetch, now: Date): Promise<
   const parsed = HandshakeSchema.safeParse(body);
   if (!parsed.success) return { reason: 'invalid_body' };
   const expires = new URLSearchParams(parsed.data.signature).get('Expires');
-  if (expires == null || !/^\d+$/.test(expires)) return { reason: 'no_expires' };
+  // A safe integer only: anything the stored-row schema would reject would be
+  // re-fetched on every request, with no backoff.
+  if (expires == null || !/^\d+$/.test(expires) || !Number.isSafeInteger(Number(expires))) {
+    return { reason: 'no_expires' };
+  }
   const session: Session = { ...parsed.data, expiresAt: Number(expires) };
   return isFresh(session, now) ? session : { reason: 'expires_too_soon' };
 }

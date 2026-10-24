@@ -1,7 +1,7 @@
 // The worker's HTTP app. Every route lives under the /v1 sub-app (A6).
 import { Hono } from 'hono';
 import type { Env } from './env';
-import { getSession, isFresh, SessionUnavailableError } from './session';
+import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 
 export interface AppDeps {
   fetch?: typeof fetch;
@@ -27,8 +27,10 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
       const session = await getSession(c.env, doFetch, t);
       if (isFresh(session, t)) {
         const { baseUrl, signature, expiresAt } = session;
+        // No cache may keep it past the point where it stops being fresh.
+        const freshFor = expiresAt - Math.floor(t.getTime() / 1000) - REFRESH_MARGIN_SECONDS;
         return c.json({ baseUrl, signature, expiresAt }, 200, {
-          'Cache-Control': 'public, max-age=300',
+          'Cache-Control': `public, max-age=${Math.min(300, freshFor)}`,
         });
       }
     } catch (e) {

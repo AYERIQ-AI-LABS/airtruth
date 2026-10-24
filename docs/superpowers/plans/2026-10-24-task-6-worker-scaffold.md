@@ -184,7 +184,7 @@ README.md  .claude/rules/worker.md  CLAUDE.md (Layout)  docs/...  (Task 3 sync)
   - `createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }>`. The root app has only `app.route('/v1', v1)` and `app.onError`. `export default createApp()`; Task 9 later turns the default export into `{ fetch: app.fetch, scheduled }`.
   - `GET /v1/session`:
     - It reads `const t = now()` once and passes `t` to both `getSession` and `isFresh`.
-    - If the session is fresh: `200` with exactly `{ baseUrl, signature, expiresAt }` and `Cache-Control: public, max-age=300`.
+    - If the session is fresh: `200` with exactly `{ baseUrl, signature, expiresAt }` and `Cache-Control: public, max-age=min(300, expiresAt − now − 1800)` (so no HTTP cache keeps it past the point where it stops being fresh) (added by the final review).
     - If the session is not fresh, or `SessionUnavailableError` is thrown: `502 { error: 'upstream' }` with `Cache-Control: no-store`.
   - `onError`: `500 { error: 'internal' }` with `Cache-Control: no-store`, and logs `unhandled_error` `{ name }`.
 
