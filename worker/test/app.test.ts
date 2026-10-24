@@ -1,9 +1,11 @@
 import { env } from 'cloudflare:workers';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Env } from '../src/env';
 import { createApp } from '../src/index';
 import {
+  allOk,
   at,
+  dataCalls,
   EXP,
   EXP2,
   failing,
@@ -11,6 +13,9 @@ import {
   handshake,
   KEY,
   KEY_ENCODED,
+  NOW_SEC,
+  oaqServer,
+  respond,
   signature,
   T0,
 } from './fixtures';
@@ -115,4 +120,65 @@ test('an unexpected error is 500 internal with no detail', async () => {
   const output = spies.flatMap((s) => s.mock.calls.flat().map(String)).join('\n');
   expect(output).toContain('unhandled_error');
   expect(output).not.toContain('boom secret');
+});
+
+describe('GET /v1/aqi/:provider/:stationId', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  test('GET /v1/aqi/cpcb/103 returns the station AQI with a 5-minute public cache', async () => {
+    const res = await appAt(NOW_SEC, oaqServer(allOk())).request('/v1/aqi/cpcb/103', {}, noKey);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      provider: 'cpcb',
+      id: '103',
+      name: 'CRRI Mathura Road, Delhi - IITM',
+      aqi: 141,
+      band: 'moderate',
+      dominant: 'pm10',
+      capped: false,
+      complete: true,
+      stale: false,
+      ageMinutes: 30,
+      lastSeen: '2026-10-24T17:00:00+05:30',
+    });
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+  });
+
+  test('an unknown station is 404 no-store', async () => {
+    const res = await appAt(NOW_SEC, oaqServer(allOk())).request('/v1/aqi/cpcb/999999', {}, noKey);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'unknown station' });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  test('an unknown provider is 404 and reads nothing', async () => {
+    const f = oaqServer(allOk());
+    const res = await appAt(NOW_SEC, f).request('/v1/aqi/nope/103', {}, noKey);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'unknown station' });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  test('a provider never fetched is 502 upstream, not 404', async () => {
+    const f = oaqServer({ ...allOk(), cpcb: respond('down', 500) });
+    const res = await appAt(NOW_SEC, f).request('/v1/aqi/cpcb/103', {}, noKey);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'upstream' });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  test('two requests within 15 minutes fetch the feeds once', async () => {
+    const f = oaqServer(allOk());
+    expect((await appAt(NOW_SEC, f).request('/v1/aqi/cpcb/103', {}, noKey)).status).toBe(200);
+    const later = await appAt(NOW_SEC + 600, f).request('/v1/aqi/airview/10091', {}, noKey);
+    expect(later.status).toBe(200);
+    expect(dataCalls(f)).toHaveLength(5);
+  });
+
+  test('GET /aqi/cpcb/103 is 404', async () => {
+    const res = await appAt(NOW_SEC, oaqServer(allOk())).request('/aqi/cpcb/103', {}, noKey);
+    expect(res.status).toBe(404);
+  });
 });

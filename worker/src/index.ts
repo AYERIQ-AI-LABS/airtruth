@@ -1,6 +1,8 @@
 // The worker's HTTP app. Every route lives under the /v1 sub-app (A6).
+import { ProviderId } from '@airtruth/aqi';
 import { Hono } from 'hono';
 import type { Env } from './env';
+import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 
 export interface AppDeps {
@@ -37,6 +39,22 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
       if (!(e instanceof SessionUnavailableError)) throw e;
     }
     return c.json({ error: 'upstream' }, 502, NO_STORE);
+  });
+
+  // The widgets' read path (spec §7.10). It refreshes the feeds when due, so
+  // it works without the cron; only the one provider row it needs is parsed.
+  v1.get('/aqi/:provider/:stationId', async (c) => {
+    const provider = ProviderId.safeParse(c.req.param('provider'));
+    if (!provider.success) return c.json({ error: 'unknown station' }, 404, NO_STORE);
+    const t = now();
+    await refreshFeeds(c.env, doFetch, t);
+    const stations = await readStations(c.env.DB, provider.data);
+    // No row at all: the worker cannot tell whether the station exists.
+    if (stations === null) return c.json({ error: 'upstream' }, 502, NO_STORE);
+    const id = c.req.param('stationId');
+    const station = stations.find((s) => s.id === id);
+    if (!station) return c.json({ error: 'unknown station' }, 404, NO_STORE);
+    return c.json(stationAqi(station, t), 200, { 'Cache-Control': 'public, max-age=300' });
   });
 
   const app = new Hono<{ Bindings: Env }>();
