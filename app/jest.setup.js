@@ -5,3 +5,9 @@ jest.mock('expo-font', () => ({
   isLoaded: () => true,
   loadAsync: () => Promise.resolve(),
 }));
+
+// react-native-mmkv imports react-native-nitro-modules at module level, and
+// Nitro looks up its native module there, which throws under Jest. MMKV itself
+// switches to an in-memory store under Jest, so it never calls Nitro
+// (Task 12 plan, P1).
+jest.mock('react-native-nitro-modules', () => ({ NitroModules: {} }));
