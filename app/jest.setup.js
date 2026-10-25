@@ -19,3 +19,19 @@ jest.mock('expo-crypto', () => ({
   ...jest.requireActual('expo-crypto'),
   getRandomValues: (array) => require('node:crypto').getRandomValues(array),
 }));
+
+// jest-expo's expo-constants mock has an empty expoConfig ({}), so the app
+// version and app.json's extra (the config public key) were missing in every
+// test. Give it app.json's expo object, as a device build has (Task 11b, P10).
+// extra.workerUrl stays absent, so WORKER_URL stays null.
+jest.mock('expo-constants', () => {
+  const actual = jest.requireActual('expo-constants');
+  const expoConfig = require('./app.json').expo;
+  return {
+    __esModule: true,
+    ...actual,
+    default: Object.assign(Object.create(Object.getPrototypeOf(actual.default)), actual.default, {
+      expoConfig,
+    }),
+  };
+});

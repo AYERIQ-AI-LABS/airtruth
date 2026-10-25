@@ -1,6 +1,12 @@
+import * as ed from '@noble/ed25519';
+import { sha512 } from '@noble/hashes/sha2.js';
 import * as Font from 'expo-font';
 import * as Crypto from 'expo-crypto';
 import { createMMKV } from 'react-native-mmkv';
+
+import appJson from '../app.json';
+import { WORKER_URL } from '../src/api/config';
+import { APP_VERSION, extra } from '../src/platform/constants';
 
 // jest.setup.js stubs only what @expo/vector-icons needs; the rest of expo-font
 // must stay real, or later code using it fails with "is not a function".
@@ -26,4 +32,19 @@ test('the expo-crypto mock fills random bytes and keeps the other exports', () =
   expect(a).not.toEqual(b);
   expect(typeof Crypto.randomUUID).toBe('function');
   expect(typeof Crypto.digestStringAsync).toBe('function');
+});
+
+// jest-expo's expo-constants mock has an empty expoConfig, so the app version
+// and the config public key were missing in every test (Task 11b, P10).
+// jest.setup.js puts app.json's expo object there, as a device build has it.
+test('expoConfig under Jest is app.json: version 1.0.0, the real public key, no worker URL', () => {
+  expect(APP_VERSION).toBe('1.0.0');
+  expect(extra.configPublicKey).toBe(appJson.expo.extra.configPublicKey);
+  expect(WORKER_URL).toBeNull();
+});
+
+// @noble/* ship ESM only; jest.config.js lets babel transform them (Task 11b, P1).
+test('@noble/ed25519 and @noble/hashes import under Jest', () => {
+  expect(typeof ed.verify).toBe('function');
+  expect(typeof sha512).toBe('function');
 });
