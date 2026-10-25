@@ -27,7 +27,8 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  // 16 matches the mockup's 12 px side padding at its 262 px phone width.
+  root: { flex: 1, paddingHorizontal: 16 },
   title: { fontSize: 22, fontWeight: '700' },
   subtitle: { fontSize: 14 },
 });

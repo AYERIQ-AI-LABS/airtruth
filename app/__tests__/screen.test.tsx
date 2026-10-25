@@ -19,6 +19,14 @@ test('Screen shows title and subtitle on the theme background', async () => {
   expect(root).toHaveStyle({ backgroundColor: TOKENS.light.bg });
 });
 
+// On a phone the title sat flush against the left edge. The mockup pads the
+// screen by 12 px at 262 px wide, which is about 16 on a real phone.
+test('Screen keeps its content 16 from the side edges', async () => {
+  const { root } = await render(<Screen title="T" subtitle="S" />);
+
+  expect(root).toHaveStyle({ paddingHorizontal: 16 });
+});
+
 test('Screen text scales with the OS font size', async () => {
   await render(<Screen title="T" subtitle="S" />);
 
