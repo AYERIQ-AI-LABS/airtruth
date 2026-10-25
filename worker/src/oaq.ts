@@ -43,13 +43,14 @@ export function feedUrl(session: Session, p: ProviderId): string {
 
 const STATE_KEY = 'feeds_state';
 const RETRY_AT_KEY = 'feeds_retry_at';
-const rowKey = (p: ProviderId): string => `feed:${p}`;
+/** The D1 `meta` key of one provider's cached stations. */
+export const feedRowKey = (p: ProviderId): string => `feed:${p}`;
 
 const FeedsStateSchema = z.object({
   refreshedAt: z.number().int().nullable(),
   failed: z.array(ProviderId),
 });
-type FeedsState = z.infer<typeof FeedsStateSchema>;
+export type FeedsState = z.infer<typeof FeedsStateSchema>;
 
 type Failure =
   | { reason: 'network' | 'timeout' | 'invalid_body' | 'wrong_provider' | 'empty' }
@@ -58,7 +59,8 @@ type Fetched = { stations: Station[] } | Failure;
 
 const toSeconds = (now: Date): number => Math.floor(now.getTime() / 1000);
 
-async function readState(db: D1Database): Promise<FeedsState | null> {
+/** The last round's state (refreshedAt, failed), validated; null when missing or corrupt. */
+export async function readFeedsState(db: D1Database): Promise<FeedsState | null> {
   const raw = await getMeta(db, STATE_KEY);
   if (raw == null) return null;
   try {
@@ -141,7 +143,7 @@ export async function refreshFeeds(
 ): Promise<void> {
   const db = env.DB;
   const nowSec = toSeconds(now);
-  const state = await readState(db);
+  const state = await readFeedsState(db);
   // The cron forces a round (Task 9, D10): a request-triggered refresh just
   // before a tick must not leave alert data a whole TTL old. The retry lease
   // below still applies, so OAQ never sees more than one round per 60 s.
@@ -192,7 +194,7 @@ export async function refreshFeeds(
       continue;
     }
     try {
-      await setMeta(db, rowKey(p), JSON.stringify(r.stations));
+      await setMeta(db, feedRowKey(p), JSON.stringify(r.stations));
       stations += r.stations.length;
       metric(env, 'feed_ok', { provider: p });
     } catch {
@@ -221,7 +223,7 @@ export async function refreshFeeds(
  * re-validated (that would cost more CPU than a Free-plan request has).
  */
 export async function readStations(db: D1Database, p: ProviderId): Promise<Station[] | null> {
-  const raw = await getMeta(db, rowKey(p));
+  const raw = await getMeta(db, feedRowKey(p));
   if (raw == null) return null;
   try {
     const rows: unknown = JSON.parse(raw);
@@ -239,7 +241,7 @@ export async function fetchAllStations(
 ): Promise<StationSet> {
   await refreshFeeds(env, fetchImpl, now);
   const rows = await Promise.all(PROVIDERS.map((p) => readStations(env.DB, p)));
-  const state = await readState(env.DB);
+  const state = await readFeedsState(env.DB);
   return {
     stations: rows.flatMap((r) => r ?? []),
     refreshedAt: state?.refreshedAt ?? null,

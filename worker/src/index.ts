@@ -10,6 +10,8 @@ import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 import { withCronLock } from './lock';
 import { ConfigKeyError, readConfigBody, signConfig } from './config';
+import { FEEDS_CACHE_CONTROL, feedsLatestBody } from './feeds';
+import { healthReport } from './health';
 import { log } from './log';
 import { checkReceipts } from './receipts';
 
@@ -63,6 +65,24 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     const station = stations.find((s) => s.id === id);
     if (!station) return c.json({ error: 'unknown station' }, 404, NO_STORE);
     return c.json(stationAqi(station, t), 200, { 'Cache-Control': 'public, max-age=300' });
+  });
+
+  // The proxy feed (A1). Refreshes when due, like /aqi, then splices the
+  // cached rows without parsing them.
+  v1.get('/feeds/latest', async (c) => {
+    await refreshFeeds(c.env, doFetch, now());
+    const body = await feedsLatestBody(c.env.DB);
+    if (body === null) return c.json({ error: 'upstream' }, 502, NO_STORE);
+    return c.body(body, 200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': FEEDS_CACHE_CONTROL,
+    });
+  });
+
+  // Health (R2): D1 reachable, feeds and cron at most 30 minutes old.
+  v1.get('/health', async (c) => {
+    const { status, body } = await healthReport(c.env.DB, now());
+    return c.json(body, status, NO_STORE);
   });
 
   // Signed remote config (A3). Nothing is served unless the stored text is
