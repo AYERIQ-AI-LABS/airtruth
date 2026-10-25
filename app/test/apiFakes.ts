@@ -1,8 +1,9 @@
+import { createMMKV } from 'react-native-mmkv';
+
 // Shared fakes for the API tests: a URL-routed fetch that honours abort
 // signals, and an ApiDeps with a fixed clock.
 import { OAQ_BASE } from '../src/api/config';
 import type { ApiDeps } from '../src/api/deps';
-import { createMemoryStore } from '../src/api/memoryStore';
 
 export const NOW = Date.parse('2026-10-25T12:00:00Z');
 export const NOW_SEC = NOW / 1000;
@@ -61,7 +62,8 @@ export function makeDeps(
 } {
   return {
     fetch: fakeFetch(route),
-    store: createMemoryStore(),
+    // Under Jest, createMMKV returns MMKV's own in-memory mock, fresh per call.
+    store: createMMKV(),
     now: () => NOW,
     random: () => 1,
     budget: { take: () => true },

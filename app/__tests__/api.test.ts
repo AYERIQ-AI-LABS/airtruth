@@ -1,7 +1,14 @@
 import type { ProviderId } from '@airtruth/aqi';
-import { focusManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import {
+  dehydrate,
+  focusManager,
+  QueryClientProvider,
+  useIsRestoring,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { render, renderHook, waitFor } from '@testing-library/react-native';
-import { createElement, type ReactNode } from 'react';
+import { createElement, useEffect, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { ApiProviders } from '../src/api/ApiProviders';
@@ -9,13 +16,14 @@ import { HANDSHAKE_URL, OAQ_BASE, PROVIDERS } from '../src/api/config';
 import { ApiDepsContext, useApiDeps } from '../src/api/context';
 import type { ApiDeps } from '../src/api/deps';
 import { ApiError } from '../src/api/errors';
-import { createMemoryStore } from '../src/api/memoryStore';
 import { createQueryPersister, PERSIST_BUSTER, PERSIST_MAX_AGE_MS } from '../src/api/persister';
 import { BUNDLED_PROVIDERS, mergeProviders } from '../src/api/providers';
 import { useAllStations, useLast24h, useProviders } from '../src/api/queries';
 import { createQueryClient, watchAppFocus } from '../src/api/queryClient';
 import { Last24hSchema } from '../src/api/schemas';
 import { feedPath, fetchAllStations, type StationsResult } from '../src/api/stations';
+import { storage } from '../src/store/storage';
+import { createMMKV } from 'react-native-mmkv';
 import { json, makeDeps, NOW, NOW_SEC, signature, status, type Answer } from '../test/apiFakes';
 import fixture from './fixtures/last24h-cpcb-103.json';
 
@@ -227,7 +235,7 @@ describe('query client', () => {
 
   test('createQueryPersister round-trips through the store under "queryCache"', async () => {
     jest.useFakeTimers();
-    const store = createMemoryStore();
+    const store = createMMKV();
     const persister = createQueryPersister(store);
     const client = {
       timestamp: NOW,
@@ -367,5 +375,72 @@ describe('ApiProviders', () => {
     expect(seen.length).toBeGreaterThanOrEqual(2);
     expect(seen[1]!.store).toBe(seen[0]!.store);
     expect(seen[1]!.budget).toBe(seen[0]!.budget);
+  });
+});
+
+describe('ApiProviders with the app storage', () => {
+  // The providers own their client; tests that touch it clear it, or its
+  // 24-hour gc timers keep Jest alive.
+  afterEach(() => {
+    storage.remove('queryCache');
+    storage.remove('session');
+  });
+
+  test('the API store is the app MMKV storage', async () => {
+    const seen: ApiDeps[] = [];
+    function Probe() {
+      seen.push(useApiDeps());
+      return null;
+    }
+    await render(createElement(ApiProviders, null, createElement(Probe)));
+    expect(seen[0]!.store).toBe(storage);
+  });
+
+  test('the query cache is saved to storage under "queryCache"', async () => {
+    function Probe() {
+      const client = useQueryClient();
+      clients.push(client);
+      // As in the app: data arrives from a fetch, after the saved cache is
+      // restored and the provider has subscribed (its effect runs after ours).
+      const restoring = useIsRestoring();
+      useEffect(() => {
+        if (restoring) return;
+        const timer = setTimeout(() => client.setQueryData(['providers'], BUNDLED_PROVIDERS), 0);
+        return () => clearTimeout(timer);
+      }, [client, restoring]);
+      return null;
+    }
+    const view = await render(createElement(ApiProviders, null, createElement(Probe)));
+    await waitFor(() => expect(storage.getString('queryCache')).toContain('Aurassure'), {
+      timeout: 3000,
+    });
+    await view.unmount();
+  });
+
+  test('a saved cache is restored on start, so the last result shows offline', async () => {
+    const saved = createQueryClient();
+    saved.setQueryData(['providers'], [{ id: 'cpcb', name: 'CPCB', attribution: 'From last run' }]);
+    const persister = createQueryPersister(storage);
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: PERSIST_BUSTER,
+      clientState: dehydrate(saved),
+    });
+    saved.clear();
+    await waitFor(() => expect(storage.getString('queryCache')).toContain('From last run'), {
+      timeout: 3000,
+    });
+    let restored: unknown;
+    function Probe() {
+      const client = useQueryClient();
+      clients.push(client);
+      // Re-renders when the restore finishes.
+      const restoring = useIsRestoring();
+      restored = restoring ? undefined : client.getQueryData(['providers']);
+      return null;
+    }
+    const view = await render(createElement(ApiProviders, null, createElement(Probe)));
+    await waitFor(() => expect(JSON.stringify(restored)).toContain('From last run'));
+    await view.unmount();
   });
 });

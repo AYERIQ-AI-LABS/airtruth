@@ -1,38 +1,44 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { storage } from '../store/storage';
 import { RetryBudget } from './client';
 import { WORKER_URL } from './config';
 import { ApiDepsContext } from './context';
 import type { ApiDeps } from './deps';
-import { createMemoryStore } from './memoryStore';
+import { createQueryPersister, PERSIST_BUSTER, PERSIST_MAX_AGE_MS } from './persister';
 import { createQueryClient, watchAppFocus } from './queryClient';
 
 /**
  * The query client and the API's outside world, built once per app. The root
  * layout re-renders on every theme change; rebuilding these then would drop
- * the session, reset the retry budget and break the single-flight.
- *
- * Until Task 12's MMKV store lands, the store is in memory and the query
- * cache is not persisted (Task 11 plan, D2): the PR that merges second swaps
- * in `storage` and `PersistQueryClientProvider` with `createQueryPersister`.
+ * the session, reset the retry budget and break the single-flight. The query
+ * cache is saved to MMKV and restored on start, so offline shows the last result.
  */
 export function ApiProviders({ children }: { children: ReactNode }) {
-  const [{ client, deps }] = useState(() => {
+  const [{ client, deps, persistOptions }] = useState(() => {
     const api: ApiDeps = {
       fetch: (input, init) => fetch(input, init),
-      store: createMemoryStore(),
+      store: storage,
       now: Date.now,
       random: Math.random,
       budget: new RetryBudget(),
       workerUrl: WORKER_URL,
     };
-    return { client: createQueryClient(), deps: api };
+    return {
+      client: createQueryClient(),
+      deps: api,
+      persistOptions: {
+        persister: createQueryPersister(storage),
+        maxAge: PERSIST_MAX_AGE_MS,
+        buster: PERSIST_BUSTER,
+      },
+    };
   });
   useEffect(() => watchAppFocus(), []);
   return (
-    <QueryClientProvider client={client}>
+    <PersistQueryClientProvider client={client} persistOptions={persistOptions}>
       <ApiDepsContext.Provider value={deps}>{children}</ApiDepsContext.Provider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }
