@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { RemoteConfigSchema } from '../src/index';
+import {
+  compareVersions,
+  CONFIG_MAX_BYTES,
+  DEFAULT_REMOTE_CONFIG,
+  isUpdateRequired,
+  MAX_FLAGS,
+  RemoteConfigSchema,
+} from '../src/index';
 
 const DEFAULT = {
   version: 1,
@@ -64,6 +71,128 @@ describe('RemoteConfigSchema', () => {
     fc.assert(
       fc.property(config, (c) => {
         expect(RemoteConfigSchema.parse(JSON.parse(JSON.stringify(c)))).toEqual(c);
+      }),
+    );
+  });
+});
+
+describe('DEFAULT_REMOTE_CONFIG (Task 11b D7)', () => {
+  test('is the seeded default, parses unchanged and is deep-frozen', () => {
+    expect(DEFAULT_REMOTE_CONFIG).toEqual(DEFAULT);
+    expect(RemoteConfigSchema.parse(DEFAULT_REMOTE_CONFIG)).toEqual(DEFAULT_REMOTE_CONFIG);
+    expect(Object.isFrozen(DEFAULT_REMOTE_CONFIG)).toBe(true);
+    expect(Object.isFrozen(DEFAULT_REMOTE_CONFIG.flags)).toBe(true);
+  });
+});
+
+describe('config size (Task 11b D4)', () => {
+  const flagName = (i: number) => `f${String(i).padStart(39, '0')}`;
+  const flags = (n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [flagName(i), false]));
+
+  test(`flags: ${MAX_FLAGS} entries pass, ${MAX_FLAGS + 1} fail`, () => {
+    expect(RemoteConfigSchema.safeParse({ ...DEFAULT, flags: flags(MAX_FLAGS) }).success).toBe(
+      true,
+    );
+    expect(RemoteConfigSchema.safeParse({ ...DEFAULT, flags: flags(MAX_FLAGS + 1) }).success).toBe(
+      false,
+    );
+  });
+
+  test('the largest valid config serialises under CONFIG_MAX_BYTES', () => {
+    const big = '9'.repeat(20);
+    const largest = {
+      ...DEFAULT,
+      minAppVersion: `${big}.${big}.${big}`,
+      // A control character is escaped to six bytes (\u0001), the most any character takes.
+      maintenanceMessage: '\u0001'.repeat(280),
+      flags: flags(MAX_FLAGS),
+    };
+    expect(RemoteConfigSchema.safeParse(largest).success).toBe(true);
+    const bytes = new TextEncoder().encode(JSON.stringify(largest)).length;
+    expect(bytes).toBeLessThan(CONFIG_MAX_BYTES / 2);
+  });
+});
+
+describe('compareVersions and isUpdateRequired (Task 11b D10)', () => {
+  test.each([
+    ['1.0.0', '1.0.1', true],
+    ['1.0.1', '1.0.0', false],
+    ['1.0.0', '1.0.0', false],
+    ['1.9.0', '1.10.0', true],
+    ['2.0.0', '1.99.99', false],
+    ['01.0.0', '1.0.0', false],
+    ['1.0.0', '01.0.1', true],
+    ['1.0.0', '99999999999999999999.0.0', true],
+    ['99999999999999999999.0.0', '99999999999999999998.0.0', false],
+    [null, '9.0.0', false],
+    ['1.0.0-beta', '9.0.0', false],
+    ['1.0', '9.0.0', false],
+    ['', '9.0.0', false],
+    [' 1.0.0', '9.0.0', false],
+  ])('isUpdateRequired(%j, %j) is %j', (current, min, want) => {
+    expect(isUpdateRequired(current, min)).toBe(want);
+  });
+
+  const part = fc.bigInt({ min: 0n, max: 10n ** 20n });
+  const tuple = fc.tuple(part, part, part);
+  const str = ([a, b, c]: readonly [bigint, bigint, bigint]) => `${a}.${b}.${c}`;
+  const order = (x: readonly bigint[], y: readonly bigint[]): -1 | 0 | 1 => {
+    for (let i = 0; i < 3; i++) {
+      if (x[i]! < y[i]!) return -1;
+      if (x[i]! > y[i]!) return 1;
+    }
+    return 0;
+  };
+
+  test('agrees with the numeric tuple order (so it is reflexive and antisymmetric)', () => {
+    fc.assert(
+      fc.property(tuple, tuple, (a, b) => {
+        expect(compareVersions(str(a), str(b))).toBe(order(a, b));
+        expect(compareVersions(str(b), str(a))).toBe(-order(a, b) || 0);
+        expect(compareVersions(str(a), str(a))).toBe(0);
+      }),
+    );
+  });
+
+  test('is transitive', () => {
+    fc.assert(
+      fc.property(tuple, tuple, tuple, (a, b, c) => {
+        const ab = compareVersions(str(a), str(b))!;
+        const bc = compareVersions(str(b), str(c))!;
+        if (ab <= 0 && bc <= 0) expect(compareVersions(str(a), str(c))).toBeLessThanOrEqual(0);
+      }),
+    );
+  });
+
+  test('leading zeros do not change the order', () => {
+    fc.assert(
+      fc.property(tuple, fc.nat(3), (a, zeros) => {
+        const padded = a.map((p) => '0'.repeat(zeros) + String(p)).join('.');
+        expect(compareVersions(padded, str(a))).toBe(0);
+      }),
+    );
+  });
+
+  test('a bump of any part is required', () => {
+    fc.assert(
+      fc.property(tuple, ([a, b, c]) => {
+        const v = str([a, b, c]);
+        expect(isUpdateRequired(v, str([a, b, c + 1n]))).toBe(true);
+        expect(isUpdateRequired(v, str([a, b + 1n, 0n]))).toBe(true);
+        expect(isUpdateRequired(v, str([a + 1n, 0n, 0n]))).toBe(true);
+        expect(isUpdateRequired(v, v)).toBe(false);
+      }),
+    );
+  });
+
+  test('a string that is not x.y.z is never ordered and never blocks', () => {
+    const notVersion = fc.string().filter((s) => !/^\d+\.\d+\.\d+$/.test(s));
+    fc.assert(
+      fc.property(notVersion, tuple, (bad, a) => {
+        expect(compareVersions(bad, str(a))).toBeNull();
+        expect(compareVersions(str(a), bad)).toBeNull();
+        expect(isUpdateRequired(bad, str(a))).toBe(false);
       }),
     );
   });

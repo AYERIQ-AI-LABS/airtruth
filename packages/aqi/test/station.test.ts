@@ -11,6 +11,7 @@ import {
   kindOf,
   NOW_STALE_MINUTES,
   parseFeed,
+  parseProxyFeed,
   parseTimestamp,
   STALE_MINUTES,
   validity,
@@ -202,4 +203,45 @@ test('isValidForNearest rejects future, stale, location-less and reading-less st
   expect(
     isValidForNearest(at({ pm25: null, pm10: null, no2: null, co: null, o3: null }), now),
   ).toBe(false);
+});
+
+describe('parseProxyFeed (Task 11b D16)', () => {
+  const cpcb = live.cpcb.stations[0]!;
+  const aurassure = live.aurassure.stations[0]!;
+
+  test('keeps valid stations of any provider in order and counts bad ones', () => {
+    const f = parseProxyFeed({
+      generatedAt: '2026-10-26T06:00:00.000Z',
+      stations: [cpcb, { id: 1 }, aurassure, { ...cpcb, provider: 'nope' }],
+    });
+    expect(f.generatedAt).toBe('2026-10-26T06:00:00.000Z');
+    expect(f.stations.map((s) => [s.provider, s.id])).toEqual([
+      ['cpcb', cpcb.id],
+      ['aurassure', aurassure.id],
+    ]);
+    expect(f.rejected).toBe(2);
+  });
+
+  test('keeps keys the schema does not name', () => {
+    const f = parseProxyFeed({ generatedAt: 'x', stations: [cpcb] });
+    expect(f.stations[0]).toHaveProperty('nox', null);
+  });
+
+  test.each([
+    ['no stations', { generatedAt: 'x' }],
+    ['no generatedAt', { stations: [] }],
+    ['stations not an array', { generatedAt: 'x', stations: {} }],
+    ['a direct feed envelope', live.cpcb],
+    ['null', null],
+  ])('throws a ZodError on %s', (_, json) => {
+    expect(() => parseProxyFeed(json)).toThrow(ZodError);
+  });
+
+  test('a body with no stations parses to an empty list', () => {
+    expect(parseProxyFeed({ generatedAt: 'x', stations: [] })).toEqual({
+      generatedAt: 'x',
+      stations: [],
+      rejected: 0,
+    });
+  });
 });

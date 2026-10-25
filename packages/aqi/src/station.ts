@@ -217,3 +217,38 @@ export function isValidForNearest(s: Station, now: Date): boolean {
  * counts at all; the two stay separate.
  */
 export const NOW_STALE_MINUTES = 90;
+
+/**
+ * The worker's `GET /v1/feeds/latest` envelope (A1): every cached station of
+ * the five networks in one list, so no `provider` or `generated_at` of its own.
+ */
+export const ProxyFeedSchema = z.looseObject({
+  generatedAt: z.string(),
+  stations: z.array(z.unknown()),
+});
+
+export interface ParsedProxyFeed {
+  generatedAt: string;
+  stations: Station[];
+  /** Stations dropped because they failed the schema. */
+  rejected: number;
+}
+
+/**
+ * Parses the proxy feed as `parseFeed` parses a provider's: a malformed
+ * envelope throws (`ZodError`); a malformed station is dropped and counted.
+ */
+export function parseProxyFeed(json: unknown): ParsedProxyFeed {
+  const feed = ProxyFeedSchema.parse(json);
+  const stations: Station[] = [];
+  let rejected = 0;
+  for (const raw of feed.stations) {
+    const result = StationSchema.safeParse(raw);
+    if (result.success) {
+      stations.push(result.data);
+    } else {
+      rejected += 1;
+    }
+  }
+  return { generatedAt: feed.generatedAt, stations, rejected };
+}

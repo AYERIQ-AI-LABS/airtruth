@@ -1,6 +1,6 @@
 // Signed remote config (A3): `meta.config`, served byte for byte with an
 // Ed25519 signature the app checks against the public key it ships with.
-import { RemoteConfigSchema } from '@airtruth/aqi';
+import { CONFIG_MAX_BYTES, RemoteConfigSchema } from '@airtruth/aqi';
 import { getMeta } from './db';
 import { log } from './log';
 
@@ -12,13 +12,18 @@ export class ConfigKeyError extends Error {
 }
 
 /**
- * The stored config text, exactly as written, when it parses and matches
- * RemoteConfigSchema; otherwise null (logged), so nothing invalid is signed.
+ * The stored config text, exactly as written, when it parses, matches
+ * RemoteConfigSchema and fits CONFIG_MAX_BYTES (the app's limit, Task 11b D4);
+ * otherwise null (logged), so nothing invalid is signed.
  */
 export async function readConfigBody(db: D1Database): Promise<string | null> {
   const text = await getMeta(db, CONFIG_KEY);
   if (text === null) {
     log('config_invalid', { reason: 'missing' });
+    return null;
+  }
+  if (new TextEncoder().encode(text).length > CONFIG_MAX_BYTES) {
+    log('config_invalid', { reason: 'size' });
     return null;
   }
   let parsed: unknown;

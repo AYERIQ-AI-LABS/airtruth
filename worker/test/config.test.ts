@@ -1,4 +1,4 @@
-import { RemoteConfigSchema } from '@airtruth/aqi';
+import { CONFIG_MAX_BYTES, DEFAULT_REMOTE_CONFIG, RemoteConfigSchema } from '@airtruth/aqi';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { generateConfigKey } from '../scripts/config-key';
@@ -142,4 +142,34 @@ test('generateConfigKey makes a key pair in the formats the route and the app us
   expect(k.privateKey).toMatch(/^[A-Za-z0-9+/]{64}$/);
   expect(k.publicKey).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(k.privateKey).not.toBe(keys.privateKey);
+});
+
+describe('the config shared with the app (Task 11b)', () => {
+  test('the migration seed equals DEFAULT_REMOTE_CONFIG, the app bundled default', () => {
+    expect(seeded).not.toBeNull();
+    expect(JSON.parse(seeded!)).toEqual(DEFAULT_REMOTE_CONFIG);
+  });
+
+  test('a stored body over CONFIG_MAX_BYTES is 503 no-store, never signed, logged with reason size', async () => {
+    // Valid JSON and on-schema, made too long by whitespace a hand edit could add.
+    const long = SEEDED.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES));
+    expect(RemoteConfigSchema.safeParse(JSON.parse(long)).success).toBe(true);
+    await setMeta(db, CONFIG_KEY, long);
+    const res = await get();
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('x-config-signature')).toBeNull();
+    expect(
+      logs.some((l) => l.includes('"event":"config_invalid"') && l.includes('"reason":"size"')),
+    ).toBe(true);
+  });
+
+  test('a body of exactly CONFIG_MAX_BYTES is still served', async () => {
+    const exact = SEEDED.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES - SEEDED.length));
+    expect(new TextEncoder().encode(exact).length).toBe(CONFIG_MAX_BYTES);
+    await setMeta(db, CONFIG_KEY, exact);
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(exact);
+  });
 });

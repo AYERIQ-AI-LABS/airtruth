@@ -24,14 +24,16 @@ export {
   kindOf,
   NOW_STALE_MINUTES,
   parseFeed,
+  parseProxyFeed,
   parseTimestamp,
   PLAUSIBLE_MAX,
   ProviderId,
+  ProxyFeedSchema,
   STALE_MINUTES,
   StationSchema,
   validity,
 } from './station';
-export type { Located, ParsedFeed, Station, StationKind } from './station';
+export type { Located, ParsedFeed, ParsedProxyFeed, Station, StationKind } from './station';
 export {
   CITY_SPLIT_KM,
   cityAverage,
@@ -62,7 +64,14 @@ export {
 } from './advice/schema';
 export type { Advice, AdviceFile, Group } from './advice/schema';
 export { DISCLAIMER_EN, getAdvice } from './advice';
-export { RemoteConfigSchema } from './config';
+export {
+  compareVersions,
+  CONFIG_MAX_BYTES,
+  DEFAULT_REMOTE_CONFIG,
+  isUpdateRequired,
+  MAX_FLAGS,
+  RemoteConfigSchema,
+} from './config';
 export type { RemoteConfig } from './config';
 export {
   DigestTimeSchema,
