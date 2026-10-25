@@ -57,7 +57,10 @@ ask for an API key and to check that our usage pattern is acceptable to you.
    with a proxied data path behind a remote-config switch, so we can turn it
    on at any time without a store release.
 4. Is there anything in how we attribute OAQ and the networks that you would
-   like changed?
+   like changed? In particular, `meta/providers.json` currently lists CPCB,
+   Airnet and Aurassure but not AirView+ or OAQ Bengaluru. What attribution
+   strings should we show for those two? Until we hear from you, the app shows
+   "Google AirView+ community sensors" and "OAQ Bengaluru".
 
 Thank you for building and opening up this data. AirTruth exists because OAQ
 does, and we would like to be a well-behaved client of it.
