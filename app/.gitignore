@@ -1,0 +1,3 @@
+# `expo start` (typed routes) writes this file unless it already lists expo-env.d.ts.
+# Every other ignore rule lives in the root .gitignore.
+expo-env.d.ts
