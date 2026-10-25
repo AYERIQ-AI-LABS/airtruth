@@ -13,6 +13,8 @@ import { ConfigKeyError, readConfigBody, signConfig } from './config';
 import { FEEDS_CACHE_CONTROL, feedsLatestBody } from './feeds';
 import { healthReport } from './health';
 import { log } from './log';
+import { metric, routeLabel } from './metrics';
+import { rateLimit } from './ratelimit';
 import { checkReceipts } from './receipts';
 
 export interface AppDeps {
@@ -29,6 +31,13 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   const now = deps.now ?? (() => new Date());
 
   const v1 = new Hono<{ Bindings: Env }>();
+
+  // Rate limits (S2), registered before the routes so they run first: a
+  // limited request costs no D1 call, and a PUT body is never read.
+  v1.use('/alerts/*', rateLimit('RL_ALERTS'));
+  for (const path of ['/session', '/aqi/*', '/feeds/*', '/config', '/health']) {
+    v1.use(path, rateLimit('RL_READ'));
+  }
 
   // A session inside its last 30 minutes is never handed out: the app would
   // treat it as due for refresh and ask again on every fetch. It takes the
@@ -176,6 +185,19 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   });
 
   const app = new Hono<{ Bindings: Env }>();
+  // One request metric per request (O2), outermost so 429s and 500s count.
+  // The route is a fixed label: a path can carry an install id.
+  app.use('*', async (c, next) => {
+    const startedAt = Date.now();
+    await next();
+    metric(
+      c.env,
+      'request',
+      { route: routeLabel(c.req.path), status: String(c.res.status) },
+      1,
+      Date.now() - startedAt,
+    );
+  });
   app.route('/v1', v1);
   app.onError((err, c) => {
     // The name only: a message may carry a URL, a key or a query.

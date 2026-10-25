@@ -234,3 +234,16 @@ export function receiptsServer(
   });
   return Object.assign(f, { requests });
 }
+
+/** A Rate Limiting binding that allows `limit` calls per key, in memory (Task 9b). */
+export function fakeLimiter(limit: number) {
+  const counts = new Map<string, number>();
+  const binding: RateLimit = {
+    limit: ({ key }: RateLimitOptions) => {
+      const n = (counts.get(key) ?? 0) + 1;
+      counts.set(key, n);
+      return Promise.resolve({ success: n <= limit });
+    },
+  };
+  return Object.assign(binding, { counts });
+}
