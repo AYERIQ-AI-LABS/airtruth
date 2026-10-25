@@ -9,15 +9,28 @@ Android ships in 1.0; every line of app code must also build for iOS.
 Run these from the repository root:
 
 ```bash
-pnpm --filter @airtruth/app start      # Metro dev server, prints a QR code
+pnpm --filter @airtruth/app start      # Metro for the development build, prints a QR code
 pnpm --filter @airtruth/app test       # Jest (jest-expo) + React Native Testing Library
 pnpm --filter @airtruth/app typecheck  # tsc --noEmit
 ```
 
-For a first look, install Expo Go (SDK 58) on an Android phone and scan the
-QR code that `start` prints. Later tasks add native modules (MapLibre, MMKV)
-that Expo Go cannot load; from then on the app runs in an EAS development
-build.
+The app does not run in Expo Go: it uses MMKV, a native module that Expo Go
+cannot load. It runs in an EAS development build instead (project
+`ayeriq-ai-labs/airtruth`, profiles in `eas.json`). Install the latest
+`development` APK from the project's builds page on expo.dev (or with
+`adb install`), then run `start` and open the app; `expo-dev-client` makes
+`expo start` serve the development build. JavaScript changes reload through
+Metro. Only a change to native code (adding or upgrading a native package, or
+a config plugin) needs a new build, from `app/`:
+
+```bash
+pnpm dlx eas-cli@25 build --profile development --platform android           # dev APK
+pnpm dlx eas-cli@25 build --profile development-simulator --platform ios     # iOS compile check
+```
+
+Builds need an Expo login (`pnpm dlx eas-cli@25 login`) with access to the
+`ayeriq-ai-labs` account; the free tier allows 15 Android and 15 iOS builds a
+month.
 
 When you add or upgrade an Expo package, run `expo install` with
 `EXPO_OFFLINE=1` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo install …`).
