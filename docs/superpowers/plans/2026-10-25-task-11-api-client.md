@@ -22,7 +22,7 @@ Baseline: `main` at `74e8e66`. Branch `feat/app-api-client`, worktree `.claude/w
 6. **P6: MMKV under Jest.** `react-native-mmkv` 4.3.2 mocks itself when `JEST_WORKER_ID` is set, but its index imports `react-native-nitro-modules`, which throws under jest-expo unless `jest.mock('react-native-nitro-modules', () => ({ NitroModules: {} }))` is in `jest.setup.js`. The Task 12 session confirmed this and adds that line. This task imports no MMKV code, so it needs neither.
 7. **P7: TanStack Query retries by default** (3 retries per query). Left on, that multiplies `fetchJson`'s own attempts to 12 per feed and bypasses the R1 budget (D4).
 
-## Decisions (owner sign-off before Task 1 starts)
+## Decisions (signed off by the owner on 25 October, 21:30 IST)
 
 | #   | Question | Recommended |
 | --- | -------- | ----------- |
