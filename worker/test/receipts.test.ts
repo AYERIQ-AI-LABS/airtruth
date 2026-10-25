@@ -234,3 +234,13 @@ test('logs carry no ticket id, token or install id', async () => {
     }
   }
 });
+
+test('a malformed receipt value is treated as no receipt and does not stall the others', async () => {
+  await ticket('bad', A, ago(60));
+  await ticket('good', A, ago(30));
+  const f = fetchMock(() =>
+    Promise.resolve(Response.json({ data: { bad: null, good: { status: 'ok' } } })),
+  );
+  expect(await checkReceipts(e, NOW, f)).toMatchObject({ checked: 2 });
+  expect(await tickets()).toEqual(['bad']);
+});

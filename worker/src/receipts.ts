@@ -130,7 +130,10 @@ export async function checkReceipts(
   const removals: { index: number; installId: string }[] = [];
   let missing = 0;
   for (const row of rows) {
-    const r = receipts[row.ticket_id];
+    const value: unknown = receipts[row.ticket_id];
+    // Anything but an object counts as no receipt yet, so one malformed value
+    // can never stall the oldest-first window.
+    const r = typeof value === 'object' && value !== null ? (value as Receipt) : undefined;
     if (r === undefined) {
       if (row.created_at <= expiredIso) {
         missing++;

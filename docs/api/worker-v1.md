@@ -10,9 +10,10 @@ On 1.0 the host is `https://airtruth.<account>.workers.dev`. The app reads the w
   - `/v1/alerts/*`: 60 requests a minute.
   - `/v1/session`, `/v1/aqi/*`, `/v1/feeds/*`, `/v1/config` and `/v1/health`: 300 a minute.
   - Over the limit: `429 {"error":"rate_limited"}` with `Retry-After: 60` and `Cache-Control: no-store`.
+  - If the limiter itself fails, requests go through: the limits guard against abuse and must not cause an outage.
   - The limits are approximate. `docs/governance/cloudflare-rate-limits.md` explains why.
 - **Unexpected errors:** `500 {"error":"internal"}`, `no-store`. The log line carries the error's name only.
-- **Error bodies:** every error is `{"error": "<code>"}` and is never cached.
+- **Error bodies:** every error is `{"error": "<code>"}`, plus `issues` (zod issues) on a 400 `invalid registration`, and is never cached.
 
 ## Routes
 
@@ -84,7 +85,7 @@ The signed remote config (A3).
   - `minAppVersion`;
   - `dataPath`: `direct` or `proxy`;
   - `defaultMapEngine`: `google` or `maplibre`;
-  - `maintenanceMessage`: a string or null;
+  - `maintenanceMessage`: a string of 1–280 characters, or null;
   - `flags`: a map from an identifier to a boolean.
 - **Signature:** `X-Config-Signature` is the base64url Ed25519 signature of the exact response bytes. The private key is the worker secret `CONFIG_SIGNING_KEY`, and the app checks the signature with the public key in `app/app.json` `expo.extra.configPublicKey`.
 

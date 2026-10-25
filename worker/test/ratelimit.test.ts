@@ -145,3 +145,15 @@ test('a throwing METRICS binding does not fail the request', async () => {
   expect(res.status).toBe(503);
   expect(await res.json()).toMatchObject({ d1: 'ok' });
 });
+
+test('a failing limiter lets the request through and logs it', async () => {
+  const lines: string[] = [];
+  vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+    lines.push(String(line));
+  });
+  const broken: RateLimit = { limit: () => Promise.reject(new Error('binding down')) };
+  const res = await app.request('/v1/health', {}, { DB: db, RL_READ: broken });
+  expect(res.status).toBe(503);
+  expect(await res.json()).toMatchObject({ d1: 'ok' });
+  expect(lines).toContain(JSON.stringify({ event: 'rate_limit_error' }));
+});
