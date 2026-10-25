@@ -1,0 +1,188 @@
+import {
+  CITY_SPLIT_KM,
+  haversineKm,
+  MAX_PLACES,
+  PLACE_NAME_MAX,
+  placeName,
+  ProviderId,
+} from '@airtruth/aqi';
+import { z } from 'zod';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+import { randomId } from '../platform/crypto';
+import { storage, zustandStorage, type KeyValueStore } from './storage';
+
+interface PlaceBase {
+  key: string;
+  name: string;
+  /** Threshold pushes for this place; the morning digest covers every place. */
+  alerts: boolean;
+  createdAt: number;
+}
+
+export type StationPlace = PlaceBase & {
+  kind: 'station';
+  provider: ProviderId;
+  stationId: string;
+  lat: number;
+  lon: number;
+};
+export type PointPlace = PlaceBase & { kind: 'point'; lat: number; lon: number };
+/** lat/lon is the city's centroid when it was saved; findCity matches it later (Task 13). */
+export type CityPlace = PlaceBase & { kind: 'city'; city: string; lat: number; lon: number };
+export type Place = StationPlace | PointPlace | CityPlace;
+
+/** Omit applied to each member of a union, so the kinds stay apart. */
+export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+export type NewPlace = DistributiveOmit<Place, 'key' | 'createdAt'>;
+
+export class PlacesFullError extends Error {
+  constructor() {
+    super(`at most ${MAX_PLACES} places`);
+  }
+}
+
+export class PlaceNameError extends Error {
+  constructor() {
+    super('a place needs a name');
+  }
+}
+
+export interface PlacesState {
+  places: Place[];
+  selectedKey: string | null;
+  add(p: NewPlace): Place;
+  remove(key: string): void;
+  rename(key: string, name: string): void;
+  reorder(keys: string[]): void;
+  toggleAlerts(key: string): void;
+  select(key: string | null): void;
+}
+
+type StoredPlaces = Pick<PlacesState, 'places' | 'selectedKey'>;
+
+const KEY = 'places';
+
+const base = {
+  key: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  name: z.string().min(1).max(PLACE_NAME_MAX),
+  alerts: z.boolean(),
+  createdAt: z.number(),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+};
+const StoredPlace = z.discriminatedUnion('kind', [
+  z.object({
+    ...base,
+    kind: z.literal('station'),
+    provider: ProviderId,
+    stationId: z.string().min(1).max(64),
+  }),
+  z.object({ ...base, kind: z.literal('point') }),
+  z.object({ ...base, kind: z.literal('city'), city: z.string().min(1) }),
+]);
+
+// Invalid entries are dropped one by one and the rest keep their order; the
+// selection survives only if it still names a kept place (plan D4, P5).
+function restore(persisted: unknown): StoredPlaces {
+  const raw = (persisted ?? {}) as { places?: unknown; selectedKey?: unknown };
+  const places: Place[] = [];
+  for (const entry of Array.isArray(raw.places) ? raw.places : []) {
+    const parsed = StoredPlace.safeParse(entry);
+    if (parsed.success && !places.some((p) => p.key === parsed.data.key)) places.push(parsed.data);
+  }
+  const selectedKey = places.some((p) => p.key === raw.selectedKey)
+    ? (raw.selectedKey as string)
+    : null;
+  return { places, selectedKey };
+}
+
+// The same station, or the same city whose centroid has drifted less than a
+// city's split distance, is one place: tapping a result twice must not take
+// two of the ten slots (plan D8). Points are never merged.
+function sameAs(saved: Place, p: NewPlace): boolean {
+  if (saved.kind === 'station' && p.kind === 'station') {
+    return saved.provider === p.provider && saved.stationId === p.stationId;
+  }
+  if (saved.kind === 'city' && p.kind === 'city') {
+    return saved.city === p.city && haversineKm(saved, p) <= CITY_SPLIT_KM;
+  }
+  return false;
+}
+
+function nameOf(raw: string): string {
+  const name = placeName(raw);
+  if (name === null) throw new PlaceNameError();
+  return name;
+}
+
+export function createPlacesStore(
+  kv: KeyValueStore,
+  deps: { now?: () => number; newKey?: () => string } = {},
+) {
+  const now = deps.now ?? Date.now;
+  const newKey = deps.newKey ?? (() => randomId(12));
+  const update = (places: Place[], key: string, change: (p: Place) => Place) =>
+    places.map((p) => (p.key === key ? change(p) : p));
+
+  return create<PlacesState>()(
+    persist(
+      (set, get) => ({
+        places: [],
+        selectedKey: null,
+        add: (p) => {
+          const name = nameOf(p.name);
+          const { places } = get();
+          const existing = places.find((saved) => sameAs(saved, p));
+          if (existing) return existing;
+          if (places.length >= MAX_PLACES) throw new PlacesFullError();
+          let key = newKey();
+          while (places.some((saved) => saved.key === key)) key = newKey();
+          const place = { ...p, name, key, createdAt: now() } as Place;
+          set({ places: [...places, place] });
+          return place;
+        },
+        remove: (key) =>
+          set(({ places, selectedKey }) => ({
+            places: places.filter((p) => p.key !== key),
+            selectedKey: selectedKey === key ? null : selectedKey,
+          })),
+        rename: (key, raw) => {
+          const name = nameOf(raw);
+          set(({ places }) => ({ places: update(places, key, (p) => ({ ...p, name })) }));
+        },
+        reorder: (keys) => {
+          const { places } = get();
+          const byKey = new Map(places.map((p) => [p.key, p]));
+          if (
+            keys.length !== places.length ||
+            new Set(keys).size !== keys.length ||
+            !keys.every((k) => byKey.has(k))
+          ) {
+            throw new Error('reorder needs every saved place key exactly once');
+          }
+          set({ places: keys.flatMap((k) => byKey.get(k) ?? []) });
+        },
+        toggleAlerts: (key) =>
+          set(({ places }) => ({
+            places: update(places, key, (p) => ({ ...p, alerts: !p.alerts })),
+          })),
+        select: (key) => {
+          if (key === null || get().places.some((p) => p.key === key)) set({ selectedKey: key });
+        },
+      }),
+      {
+        name: KEY,
+        version: 1,
+        storage: zustandStorage<StoredPlaces>(kv),
+        partialize: ({ places, selectedKey }) => ({ places, selectedKey }),
+        // Another version reaches merge, which validates it, instead of being dropped.
+        migrate: (persisted) => persisted as StoredPlaces,
+        merge: (persisted, current) => ({ ...current, ...restore(persisted) }),
+      },
+    ),
+  );
+}
+
+export const usePlaces = createPlacesStore(storage);

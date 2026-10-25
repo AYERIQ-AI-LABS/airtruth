@@ -1,6 +1,12 @@
-import { InstallIdSchema } from '@airtruth/aqi';
+import { InstallIdSchema, PlaceSchema } from '@airtruth/aqi';
 import { createMMKV, type MMKV } from 'react-native-mmkv';
 
+import {
+  createPlacesStore,
+  PlaceNameError,
+  PlacesFullError,
+  type NewPlace,
+} from '../src/store/places';
 import { createSettingsStore, DEFAULT_SETTINGS } from '../src/store/settings';
 
 // Each createMMKV() under Jest is a fresh in-memory store (plan P1), so a test
@@ -94,5 +100,211 @@ describe('settings', () => {
   test('a blob of another version is validated, not dropped', () => {
     kv.set('settings', JSON.stringify({ state: { theme: 'light' }, version: 0 }));
     expect(createSettingsStore(kv, { newId: counter('A') }).getState().theme).toBe('light');
+  });
+});
+
+describe('places', () => {
+  const NOW = 1_761_400_000_000;
+  const point = (i: number): NewPlace => ({
+    kind: 'point',
+    name: `Point ${i}`,
+    alerts: false,
+    lat: 28 + i / 100,
+    lon: 77,
+  });
+  const station: NewPlace = {
+    kind: 'station',
+    name: 'CRRI Mathura Road',
+    alerts: true,
+    provider: 'cpcb',
+    stationId: '103',
+    lat: 28.551,
+    lon: 77.274,
+  };
+  const delhi = (lat = 28.61, lon = 77.21): NewPlace => ({
+    kind: 'city',
+    name: 'Delhi',
+    alerts: false,
+    city: 'Delhi',
+    lat,
+    lon,
+  });
+  const sequence =
+    (...ks: string[]) =>
+    () =>
+      ks.shift()!;
+  const make = (newKey: () => string = counter('k')) =>
+    createPlacesStore(kv, { now: () => NOW, newKey });
+  const keys = (store: ReturnType<typeof make>) => store.getState().places.map((p) => p.key);
+
+  test('add stores a trimmed name, a key and createdAt, and appends in order', () => {
+    const store = make(sequence('home', 'crri'));
+    const home = store.getState().add({ ...point(0), name: '  Home  ' });
+    store.getState().add(station);
+    expect(home).toEqual({ ...point(0), name: 'Home', key: 'home', createdAt: NOW });
+    expect(store.getState().places.map((p) => p.name)).toEqual(['Home', 'CRRI Mathura Road']);
+    expect(store.getState().places[0]).toEqual(home);
+  });
+
+  test('the 11th add throws PlacesFullError and keeps 10', () => {
+    const store = make();
+    for (let i = 0; i < 10; i++) store.getState().add(point(i));
+    expect(() => store.getState().add(point(10))).toThrow(PlacesFullError);
+    expect(store.getState().places).toHaveLength(10);
+  });
+
+  test('adding a saved station again returns the existing place', () => {
+    const store = make();
+    const first = store.getState().add(station);
+    const again = store.getState().add({ ...station, name: 'Another name' });
+    expect(again).toEqual(first);
+    expect(store.getState().places).toHaveLength(1);
+  });
+
+  test('adding a city with the same name within 50 km returns the existing place', () => {
+    const store = make();
+    const first = store.getState().add(delhi());
+    // The centroid moved about 3 km since it was saved.
+    expect(store.getState().add(delhi(28.637, 77.21))).toEqual(first);
+    expect(store.getState().places).toHaveLength(1);
+  });
+
+  test('a same-name city 200 km away, and a second point at the same spot, are added', () => {
+    const store = make();
+    store.getState().add(delhi());
+    store.getState().add(delhi(30.41, 77.21));
+    store.getState().add(point(1));
+    store.getState().add(point(1));
+    expect(store.getState().places).toHaveLength(4);
+  });
+
+  test('add and rename cap names at 40 and reject blank names', () => {
+    const store = make();
+    const p = store.getState().add({ ...point(0), name: 'x'.repeat(50) });
+    expect(p.name).toBe('x'.repeat(40));
+    expect(() => store.getState().add({ ...point(1), name: '   ' })).toThrow(PlaceNameError);
+    expect(store.getState().places).toHaveLength(1);
+
+    store.getState().rename(p.key, `  ${'y'.repeat(45)} `);
+    expect(store.getState().places[0]!.name).toBe('y'.repeat(40));
+    expect(() => store.getState().rename(p.key, '')).toThrow(PlaceNameError);
+    expect(store.getState().places[0]!.name).toBe('y'.repeat(40));
+  });
+
+  test('a key collision re-draws', () => {
+    const store = make(sequence('k', 'k', 'm'));
+    store.getState().add(point(0));
+    store.getState().add(point(1));
+    expect(keys(store)).toEqual(['k', 'm']);
+  });
+
+  test('remove deletes, and removing the selected place clears the selection', () => {
+    const store = make();
+    const a = store.getState().add(point(0));
+    const b = store.getState().add(point(1));
+    store.getState().select(b.key);
+    store.getState().remove(a.key);
+    expect(keys(store)).toEqual([b.key]);
+    expect(store.getState().selectedKey).toBe(b.key);
+    store.getState().remove(b.key);
+    expect(store.getState().places).toEqual([]);
+    expect(store.getState().selectedKey).toBeNull();
+  });
+
+  describe('reorder', () => {
+    const three = () => {
+      const store = make(sequence('a', 'b', 'c'));
+      for (let i = 0; i < 3; i++) store.getState().add(point(i));
+      return store;
+    };
+
+    test('applies a permutation', () => {
+      const store = three();
+      store.getState().reorder(['c', 'a', 'b']);
+      expect(keys(store)).toEqual(['c', 'a', 'b']);
+    });
+
+    test.each([[['b']], [['a', 'b', 'c', 'x']], [['a', 'a', 'b']], [['a', 'b', 'x']]])(
+      'reorder(%j) throws and changes nothing',
+      (order) => {
+        const store = three();
+        expect(() => store.getState().reorder(order)).toThrow();
+        expect(keys(store)).toEqual(['a', 'b', 'c']);
+      },
+    );
+  });
+
+  test('toggleAlerts flips one place', () => {
+    const store = make();
+    const a = store.getState().add(point(0));
+    store.getState().add(point(1));
+    store.getState().toggleAlerts(a.key);
+    expect(store.getState().places.map((p) => p.alerts)).toEqual([true, false]);
+    store.getState().toggleAlerts(a.key);
+    expect(store.getState().places.map((p) => p.alerts)).toEqual([false, false]);
+  });
+
+  test('select sets and clears, and an unknown key leaves the selection', () => {
+    const store = make();
+    const a = store.getState().add(point(0));
+    store.getState().select(a.key);
+    expect(store.getState().selectedKey).toBe(a.key);
+    store.getState().select('nope');
+    expect(store.getState().selectedKey).toBe(a.key);
+    store.getState().select(null);
+    expect(store.getState().selectedKey).toBeNull();
+  });
+
+  test('rename, toggleAlerts and remove of an unknown key change nothing', () => {
+    const store = make();
+    store.getState().add(point(0));
+    const before = store.getState().places;
+    store.getState().rename('nope', 'X');
+    store.getState().toggleAlerts('nope');
+    store.getState().remove('nope');
+    expect(store.getState().places).toEqual(before);
+  });
+
+  test('places and selection survive store re-creation', () => {
+    const store = make();
+    store.getState().add(station);
+    const c = store.getState().add(delhi());
+    store.getState().select(c.key);
+    const again = make();
+    expect(again.getState().places).toEqual(store.getState().places);
+    expect(again.getState().selectedKey).toBe(c.key);
+  });
+
+  test('a stored blob drops invalid places and a dangling selection', () => {
+    const good = { ...point(0), key: 'good', createdAt: NOW };
+    const bad = {
+      kind: 'point',
+      key: 'bad',
+      name: 'No lat',
+      alerts: false,
+      lon: 77,
+      createdAt: NOW,
+    };
+    kv.set(
+      'places',
+      JSON.stringify({ state: { places: [bad, good], selectedKey: 'bad' }, version: 1 }),
+    );
+    const store = make();
+    expect(store.getState().places).toEqual([good]);
+    expect(store.getState().selectedKey).toBeNull();
+  });
+
+  test('a non-array places blob gives an empty list', () => {
+    kv.set('places', JSON.stringify({ state: { places: 'x', selectedKey: 3 }, version: 1 }));
+    const store = make();
+    expect(store.getState().places).toEqual([]);
+    expect(store.getState().selectedKey).toBeNull();
+  });
+
+  test('keys from the real generator satisfy PlaceSchema keys', () => {
+    const p = createPlacesStore(kv).getState().add(point(0));
+    expect(p.key).toHaveLength(12);
+    const { createdAt: _c, ...registration } = { ...p, lat: 0, lon: 0 };
+    expect(PlaceSchema.safeParse(registration).success).toBe(true);
   });
 });
