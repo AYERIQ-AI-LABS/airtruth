@@ -9,8 +9,10 @@ import {
   isStale,
   isValidForNearest,
   kindOf,
+  NOW_STALE_MINUTES,
   parseFeed,
   parseTimestamp,
+  STALE_MINUTES,
   validity,
   type Station,
 } from '../src';
@@ -135,6 +137,19 @@ test('isStale at 120 minutes false, at 121 true; null and future are stale', () 
   expect(isStale(at({ last_seen: 'garbage' }), now)).toBe(true);
   expect(isStale(at({ last_seen: '2027-01-01T00:00:00+05:30' }), now)).toBe(true);
   expect(isStale(crri!, now, 30)).toBe(true);
+});
+test('NOW_STALE_MINUTES is 90, below STALE_MINUTES', () => {
+  expect(NOW_STALE_MINUTES).toBe(90);
+  expect(NOW_STALE_MINUTES).toBeLessThan(STALE_MINUTES);
+});
+test.each([
+  ['17:01', 89, false],
+  ['17:00', 90, false],
+  ['16:59', 91, true],
+])('isStale at NOW_STALE_MINUTES: last_seen %s (%i minutes old) is stale %s', (hm, _, stale) => {
+  expect(isStale(at({ last_seen: `2026-10-23T${hm}:00+05:30` }), now, NOW_STALE_MINUTES)).toBe(
+    stale,
+  );
 });
 test('concentrationsOf keeps only usable pollutant values', () => {
   expect(concentrationsOf(crri!)).toEqual({

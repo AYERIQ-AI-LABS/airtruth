@@ -215,3 +215,23 @@ export function cityAverage(group: CityGroup): CityAverage | null {
     maxCapped: results.some((r) => r.capped),
   };
 }
+
+export interface NearestCity {
+  group: CityGroup;
+  distanceKm: number;
+}
+
+/**
+ * The group whose centroid is closest to `at`, at any distance (Now's
+ * "nearest city with coverage"). On equal distance the earlier group wins;
+ * null for no groups or a non-finite `at`.
+ */
+export function nearestCity(groups: readonly CityGroup[], at: LatLon): NearestCity | null {
+  if (!Number.isFinite(at.lat) || !Number.isFinite(at.lon)) return null;
+  let best: NearestCity | null = null;
+  for (const group of groups) {
+    const distanceKm = haversineKm(at, group.centroid);
+    if (best === null || distanceKm < best.distanceKm) best = { group, distanceKm };
+  }
+  return best;
+}

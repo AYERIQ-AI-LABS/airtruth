@@ -22,6 +22,7 @@ export {
   isReporting,
   isValidForNearest,
   kindOf,
+  NOW_STALE_MINUTES,
   parseFeed,
   parseTimestamp,
   PLAUSIBLE_MAX,
@@ -38,10 +39,19 @@ export {
   findCity,
   haversineKm,
   NEAREST_MAX_KM,
+  nearestCity,
   nearestStation,
   sameCity,
 } from './geo';
-export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions, StationFilter } from './geo';
+export type {
+  CityAverage,
+  CityGroup,
+  LatLon,
+  Nearest,
+  NearestCity,
+  NearestOptions,
+  StationFilter,
+} from './geo';
 export {
   AdviceFileSchema,
   BAND_KEYS,
