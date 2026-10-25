@@ -21,16 +21,20 @@ export const SESSION_TIMEOUT_MS = 10_000;
 /** After a failed refresh, a still-valid stored session serves without retrying for this long. */
 export const REFRESH_BACKOFF_MS = 60_000;
 
-/** `extra.workerUrl` as an https origin without a trailing slash; null when absent or invalid. */
+/**
+ * The origin of `extra.workerUrl` (no path, no trailing slash) when it is an
+ * https URL; null when absent or invalid. A path would double `/v1/` in every
+ * route (Task 11b D17, #73).
+ */
 export function workerUrlFrom(extra: Record<string, unknown>): string | null {
   const raw = extra.workerUrl;
   if (typeof raw !== 'string') return null;
   try {
-    if (new URL(raw).protocol !== 'https:') return null;
+    const url = new URL(raw);
+    return url.protocol === 'https:' ? url.origin : null;
   } catch {
     return null;
   }
-  return raw.replace(/\/+$/, '');
 }
 
 export const WORKER_URL = workerUrlFrom(extra);
