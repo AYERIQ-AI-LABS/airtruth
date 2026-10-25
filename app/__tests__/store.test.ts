@@ -3,6 +3,7 @@ import { createMMKV, type MMKV } from 'react-native-mmkv';
 
 import {
   createPlacesStore,
+  PlaceInvalidError,
   PlaceNameError,
   PlacesFullError,
   type NewPlace,
@@ -106,6 +107,15 @@ describe('settings', () => {
     const a = createSettingsStore(createMMKV({ id: 'one' })).getState().installId;
     const b = createSettingsStore(createMMKV({ id: 'two' })).getState().installId;
     expect(a).not.toBe(b);
+  });
+
+  test('a valid stored blob is not rewritten on re-creation', () => {
+    createSettingsStore(kv, { newId: counter('A') })
+      .getState()
+      .set('theme', 'dark');
+    const set = jest.spyOn(kv, 'set');
+    createSettingsStore(kv, { newId: counter('B') });
+    expect(set).not.toHaveBeenCalled();
   });
 
   test('a valid stored installId is reused without drawing a new one', () => {
@@ -330,9 +340,24 @@ describe('places', () => {
     ['out-of-range latitude', { lat: 91 }],
   ])('add rejects a place it could not restore (%s) and changes nothing', (_, bad) => {
     const store = make();
-    expect(() => store.getState().add({ ...point(0), ...bad })).toThrow();
+    expect(() => store.getState().add({ ...point(0), ...bad })).toThrow(PlaceInvalidError);
     expect(store.getState().places).toEqual([]);
     expect(make().getState().places).toEqual([]);
+  });
+
+  test('a valid stored blob is not rewritten on re-creation', () => {
+    const store = make();
+    const a = store.getState().add(point(0));
+    store.getState().select(a.key);
+    const set = jest.spyOn(kv, 'set');
+    make();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  test('the first launch over empty storage writes nothing', () => {
+    const set = jest.spyOn(kv, 'set');
+    make();
+    expect(set).not.toHaveBeenCalled();
   });
 
   test('a corrupt places blob still ends hydrated and is rewritten', () => {

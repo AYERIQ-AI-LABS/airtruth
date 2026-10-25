@@ -42,6 +42,13 @@ export class PlaceNameError extends Error {
   }
 }
 
+/** A place the store could not restore on the next launch, e.g. a NaN or out-of-range coordinate. */
+export class PlaceInvalidError extends Error {
+  constructor() {
+    super('a place needs valid coordinates and fields');
+  }
+}
+
 export interface PlacesState {
   places: Place[];
   selectedKey: string | null;
@@ -89,10 +96,11 @@ function restore(persisted: unknown): StoredPlaces & { repaired: boolean } {
     ? (raw.selectedKey as string)
     : null;
   // Stored places are written in the schema's own shape, so any difference
-  // means something was dropped or cleaned.
+  // means something was dropped or cleaned. Empty storage needs no write.
   const repaired =
+    persisted != null &&
     JSON.stringify({ places, selectedKey }) !==
-    JSON.stringify({ places: raw.places, selectedKey: raw.selectedKey });
+      JSON.stringify({ places: raw.places, selectedKey: raw.selectedKey });
   return { places, selectedKey, repaired };
 }
 
@@ -139,7 +147,9 @@ export function createPlacesStore(
           while (places.some((saved) => saved.key === key)) key = newKey();
           // Checked against the schema restore() uses, so a place that would be
           // dropped on the next launch (NaN, out-of-range) fails here instead.
-          const place = StoredPlace.parse({ ...p, name, key, createdAt: now() });
+          const parsed = StoredPlace.safeParse({ ...p, name, key, createdAt: now() });
+          if (!parsed.success) throw new PlaceInvalidError();
+          const place = parsed.data;
           set({ places: [...places, place] });
           return place;
         },

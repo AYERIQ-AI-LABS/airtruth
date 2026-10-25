@@ -4,11 +4,11 @@ import {
   cityGroups,
   computeAqi,
   findCity,
-  sameCity,
   haversineKm,
   isStale,
   nearestStation,
   parseFeed,
+  sameCity,
   type Located,
   type Station,
 } from '../src';

@@ -36,10 +36,10 @@ export {
   cityAverage,
   cityGroups,
   findCity,
-  sameCity,
   haversineKm,
   NEAREST_MAX_KM,
   nearestStation,
+  sameCity,
 } from './geo';
 export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions, StationFilter } from './geo';
 export {
