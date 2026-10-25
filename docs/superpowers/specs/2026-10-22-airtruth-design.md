@@ -191,7 +191,7 @@ A pushed sheet: the six bands as rows with range, colour, name, one-line health 
 See the OAQ API reference. Summary of what the app uses:
 
 - `brokerData?action=api_session` returns a 24-hour signature. Obtained through the AirTruth worker (section 11), cached on device until 30 minutes before expiry.
-- `meta/providers.json` for attribution strings.
+- `meta/providers.json` for attribution strings. On 25 October it lists only cpcb, airnet and aurassure, so the app merges it over a bundled list of all five; the `airview` and `oaq` strings are provisional until OAQ gives the official wording (#50).
 - `provider={p}/meta/hierarchy.json` for each provider, for search and for city centroids. Fetched once per day.
 - `provider={p}/live/global/all_stations_latest.json` for each of the five providers, merged into one station list. This is the main feed. Fetched on app open, on pull to refresh, and at most once per 15 minutes in the foreground.
 - `provider={p}/live/sensors/{id}/last24h.json` for the Trend 24 h view. The file holds the station's last 96 readings, which can be days old; the app keeps only those from the last 24 hours.
