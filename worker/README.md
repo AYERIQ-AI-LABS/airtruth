@@ -21,9 +21,15 @@ routes:
   keeps only its SHA-256, and the first PUT claims the id. The request
   schema is `RegistrationSchema` in `@airtruth/aqi`.
 
-Later tasks of
-[the 1.0 plan](../docs/superpowers/plans/2026-10-22-airtruth-1.0.md) add the
-15-minute scheduler and Expo push.
+The 15-minute cron (`[triggers]` in `wrangler.toml`) sends each
+registration's morning digest once per local day and a threshold push when a
+place with alerts on crosses up into its threshold band, through the Expo
+Push API (`EXPO_ACCESS_TOKEN` is optional: needed only with Expo's enhanced
+push security). Only fresh readings count; when no place has one, the digest
+says so. A device Expo reports as unregistered is deleted.
+
+To run the cron locally: `pnpm exec wrangler dev --test-scheduled`, then
+`curl "http://localhost:8787/__scheduled?cron=*/15+*+*+*+*"`.
 
 Every route lives under `/v1/`. If the worker cannot get a session with more
 than 30 minutes left, `/v1/session` answers `502` and the app uses OAQ's
