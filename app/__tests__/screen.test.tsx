@@ -1,8 +1,13 @@
+import '../src/i18n';
+
+import { DEFAULT_REMOTE_CONFIG, type RemoteConfig } from '@airtruth/aqi';
 import { render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 
 import { Screen } from '../src/components/Screen';
+import { RemoteConfigContext } from '../src/config/useRemoteConfig';
 import { TOKENS } from '../src/theme/tokens';
 
 afterEach(() => {
@@ -34,4 +39,34 @@ test('Screen text scales with the OS font size', async () => {
     expect(el.props.allowFontScaling).not.toBe(false);
     expect(StyleSheet.flatten(el.props.style).height).toBeUndefined();
   }
+});
+
+// Task 11b, Task 6 (D14): the maintenance message on every Screen.
+function withConfig(config: Partial<RemoteConfig>, children: ReactNode) {
+  return (
+    <RemoteConfigContext.Provider value={{ ...DEFAULT_REMOTE_CONFIG, ...config }}>
+      {children}
+    </RemoteConfigContext.Provider>
+  );
+}
+
+test('Screen shows the maintenance message with its label, an alert role and neutral colours', async () => {
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+  await render(withConfig({ maintenanceMessage: 'Data may be late today.' }, <Screen title="T" />));
+  const banner = screen.getByRole('alert', { name: 'Service notice: Data may be late today.' });
+  expect(banner).toHaveStyle({ backgroundColor: TOKENS.light.surface2 });
+  expect(screen.getByText('Service notice')).toBeTruthy();
+  expect(screen.getByText('Data may be late today.')).toHaveStyle({ color: TOKENS.light.text });
+  expect(StyleSheet.flatten(banner.props.style).height).toBeUndefined();
+});
+
+test('Screen shows no banner when maintenanceMessage is null', async () => {
+  await render(withConfig({ maintenanceMessage: null }, <Screen title="T" />));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('Service notice')).toBeNull();
+});
+
+test('Screen with banner={false} shows no banner', async () => {
+  await render(withConfig({ maintenanceMessage: 'X' }, <Screen title="T" banner={false} />));
+  expect(screen.queryByRole('alert')).toBeNull();
 });
