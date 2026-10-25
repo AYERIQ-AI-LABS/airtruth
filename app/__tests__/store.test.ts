@@ -102,6 +102,31 @@ describe('settings', () => {
     expect(createSettingsStore(kv, { newId: counter('A') }).persist.hasHydrated()).toBe(true);
   });
 
+  test('two installs get different ids from the real generator', () => {
+    const a = createSettingsStore(createMMKV({ id: 'one' })).getState().installId;
+    const b = createSettingsStore(createMMKV({ id: 'two' })).getState().installId;
+    expect(a).not.toBe(b);
+  });
+
+  test('a valid stored installId is reused without drawing a new one', () => {
+    createSettingsStore(kv, { newId: () => 'A'.repeat(32) });
+    const newId = jest.fn(() => 'B'.repeat(32));
+    expect(createSettingsStore(kv, { newId }).getState().installId).toBe('A'.repeat(32));
+    expect(newId).not.toHaveBeenCalled();
+  });
+
+  test('a bad field dropped on load is also cleaned out of storage', () => {
+    kv.set(
+      'settings',
+      JSON.stringify({
+        state: { installId: 'C'.repeat(32), thresholdBand: 'bogus', theme: 'dark' },
+        version: 1,
+      }),
+    );
+    createSettingsStore(kv, { newId: counter('A') });
+    expect(stored('settings').state).toMatchObject({ thresholdBand: 'very_poor', theme: 'dark' });
+  });
+
   test('a blob of another version is validated, not dropped', () => {
     kv.set('settings', JSON.stringify({ state: { theme: 'light' }, version: 0 }));
     expect(createSettingsStore(kv, { newId: counter('A') }).getState().theme).toBe('light');
@@ -315,6 +340,62 @@ describe('places', () => {
     const store = make();
     expect(store.persist.hasHydrated()).toBe(true);
     expect(stored('places').state).toEqual({ places: [], selectedKey: null });
+  });
+
+  test('a stored blob with a repeated key keeps the first entry', () => {
+    const first = { ...point(0), key: 'dup', createdAt: NOW };
+    const second = { ...point(1), key: 'dup', createdAt: NOW };
+    kv.set(
+      'places',
+      JSON.stringify({ state: { places: [first, second], selectedKey: null }, version: 1 }),
+    );
+    expect(make().getState().places).toEqual([first]);
+  });
+
+  test('entries dropped on load are also cleaned out of storage', () => {
+    const good = { ...point(0), key: 'good', createdAt: NOW };
+    const bad = {
+      kind: 'point',
+      key: 'bad',
+      name: 'No lat',
+      alerts: false,
+      lon: 77,
+      createdAt: NOW,
+    };
+    kv.set(
+      'places',
+      JSON.stringify({ state: { places: [bad, good], selectedKey: 'bad' }, version: 1 }),
+    );
+    make();
+    expect(stored('places').state).toEqual({ places: [good], selectedKey: null });
+  });
+
+  test('a city saved with different case and spacing is the same city', () => {
+    const store = make();
+    const first = store.getState().add(delhi());
+    const again: NewPlace = {
+      kind: 'city',
+      name: 'Delhi',
+      alerts: false,
+      city: ' delhi ',
+      lat: 28.62,
+      lon: 77.2,
+    };
+    expect(store.getState().add(again)).toEqual(first);
+    expect(store.getState().places).toHaveLength(1);
+  });
+
+  test('re-adding a saved station with a blank name returns the saved place', () => {
+    const store = make();
+    const first = store.getState().add(station);
+    expect(store.getState().add({ ...station, name: '  ' })).toEqual(first);
+  });
+
+  test('renaming an unknown key is a no-op even with a blank name', () => {
+    const store = make();
+    store.getState().add(point(0));
+    expect(() => store.getState().rename('nope', '')).not.toThrow();
+    expect(store.getState().places[0]!.name).toBe('Point 0');
   });
 
   test('a non-array places blob gives an empty list', () => {

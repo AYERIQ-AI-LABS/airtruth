@@ -144,6 +144,11 @@ export function cityGroups(
  * to `near` (the centroid saved with the place) and within CITY_SPLIT_KM of it.
  * Null when that city has no reporting station there now.
  */
+/** Two saved cities are one when findCity would match them: same name, within CITY_SPLIT_KM. */
+export function sameCity(a: LatLon & { city: string }, b: LatLon & { city: string }): boolean {
+  return cityKey(a.city) === cityKey(b.city) && haversineKm(a, b) <= CITY_SPLIT_KM;
+}
+
 export function findCity(
   groups: readonly CityGroup[],
   city: string,

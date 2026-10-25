@@ -60,22 +60,16 @@ const StoredSettings = z.object({
   installId: InstallIdSchema.optional().catch(undefined),
 });
 
-function storedInstallId(kv: KeyValueStore): unknown {
-  try {
-    return (JSON.parse(kv.getString(KEY) ?? 'null') as { state?: { installId?: unknown } } | null)
-      ?.state?.installId;
-  } catch {
-    return undefined;
-  }
-}
-
 export function createSettingsStore(kv: KeyValueStore, deps: { newId?: () => string } = {}) {
   const newId = deps.newId ?? (() => randomId(32));
+  // Set by merge when the stored blob needed a default somewhere.
+  let repaired = false;
   const store = create<SettingsState>()(
     persist(
       (set) => ({
         ...DEFAULT_SETTINGS,
-        installId: newId(),
+        // Filled below from storage, or drawn once if storage has none.
+        installId: '',
         set: (key, value) => {
           if (key === 'digestTime') DigestTimeSchema.parse(value);
           set({ [key]: value } as Pick<Settings, typeof key>);
@@ -90,17 +84,26 @@ export function createSettingsStore(kv: KeyValueStore, deps: { newId?: () => str
         migrate: (persisted) => persisted as Settings,
         merge: (persisted, current) => {
           const parsed = StoredSettings.safeParse(persisted);
-          if (!parsed.success) return current;
+          if (!parsed.success) {
+            repaired = true;
+            return current;
+          }
+          const raw = persisted as Record<string, unknown>;
+          repaired = Object.entries(parsed.data).some(([k, v]) => raw[k] !== v);
           const { installId, ...values } = parsed.data;
           return { ...current, ...values, installId: installId ?? current.installId };
         },
       },
     ),
   );
-  // persist writes only on a change, so a new, corrupt or invalid blob would
-  // leave the generated installId unsaved and a new one would be drawn on the
-  // next launch (plan P2, P5). Write the state back now.
-  if (storedInstallId(kv) !== store.getState().installId) store.setState({});
+  // persist writes only on a change, so an id drawn here, or a blob merge had
+  // to repair, would otherwise stay unsaved, and the next launch would draw a
+  // new id or repair the same blob again (plan P2, P5).
+  if (!InstallIdSchema.safeParse(store.getState().installId).success) {
+    store.setState({ installId: newId() });
+  } else if (repaired) {
+    store.setState({});
+  }
   finishHydration(store);
   return store;
 }

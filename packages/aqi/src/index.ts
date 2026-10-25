@@ -36,6 +36,7 @@ export {
   cityAverage,
   cityGroups,
   findCity,
+  sameCity,
   haversineKm,
   NEAREST_MAX_KM,
   nearestStation,

@@ -1,11 +1,4 @@
-import {
-  CITY_SPLIT_KM,
-  haversineKm,
-  MAX_PLACES,
-  PLACE_NAME_MAX,
-  placeName,
-  ProviderId,
-} from '@airtruth/aqi';
+import { MAX_PLACES, PLACE_NAME_MAX, placeName, ProviderId, sameCity } from '@airtruth/aqi';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -85,7 +78,7 @@ const StoredPlace = z.discriminatedUnion('kind', [
 
 // Invalid entries are dropped one by one and the rest keep their order; the
 // selection survives only if it still names a kept place (plan D4, P5).
-function restore(persisted: unknown): StoredPlaces {
+function restore(persisted: unknown): StoredPlaces & { repaired: boolean } {
   const raw = (persisted ?? {}) as { places?: unknown; selectedKey?: unknown };
   const places: Place[] = [];
   for (const entry of Array.isArray(raw.places) ? raw.places : []) {
@@ -95,19 +88,22 @@ function restore(persisted: unknown): StoredPlaces {
   const selectedKey = places.some((p) => p.key === raw.selectedKey)
     ? (raw.selectedKey as string)
     : null;
-  return { places, selectedKey };
+  // Stored places are written in the schema's own shape, so any difference
+  // means something was dropped or cleaned.
+  const repaired =
+    JSON.stringify({ places, selectedKey }) !==
+    JSON.stringify({ places: raw.places, selectedKey: raw.selectedKey });
+  return { places, selectedKey, repaired };
 }
 
-// The same station, or the same city whose centroid has drifted less than a
-// city's split distance, is one place: tapping a result twice must not take
-// two of the ten slots (plan D8). Points are never merged.
+// The same station, or the same city by findCity's rule (sameCity), is one
+// place: tapping a result twice must not take two of the ten slots (plan D8).
+// Points are never merged.
 function sameAs(saved: Place, p: NewPlace): boolean {
   if (saved.kind === 'station' && p.kind === 'station') {
     return saved.provider === p.provider && saved.stationId === p.stationId;
   }
-  if (saved.kind === 'city' && p.kind === 'city') {
-    return saved.city === p.city && haversineKm(saved, p) <= CITY_SPLIT_KM;
-  }
+  if (saved.kind === 'city' && p.kind === 'city') return sameCity(saved, p);
   return false;
 }
 
@@ -125,6 +121,8 @@ export function createPlacesStore(
   const newKey = deps.newKey ?? (() => randomId(12));
   const update = (places: Place[], key: string, change: (p: Place) => Place) =>
     places.map((p) => (p.key === key ? change(p) : p));
+  // Set by merge when the stored blob had entries to drop or clean.
+  let repaired = false;
 
   const store = create<PlacesState>()(
     persist(
@@ -132,11 +130,11 @@ export function createPlacesStore(
         places: [],
         selectedKey: null,
         add: (p) => {
-          const name = nameOf(p.name);
           const { places } = get();
           const existing = places.find((saved) => sameAs(saved, p));
           if (existing) return existing;
           if (places.length >= MAX_PLACES) throw new PlacesFullError();
+          const name = nameOf(p.name);
           let key = newKey();
           while (places.some((saved) => saved.key === key)) key = newKey();
           // Checked against the schema restore() uses, so a place that would be
@@ -151,6 +149,7 @@ export function createPlacesStore(
             selectedKey: selectedKey === key ? null : selectedKey,
           })),
         rename: (key, raw) => {
+          if (!get().places.some((p) => p.key === key)) return;
           const name = nameOf(raw);
           set(({ places }) => ({ places: update(places, key, (p) => ({ ...p, name })) }));
         },
@@ -181,10 +180,17 @@ export function createPlacesStore(
         partialize: ({ places, selectedKey }) => ({ places, selectedKey }),
         // Another version reaches merge, which validates it, instead of being dropped.
         migrate: (persisted) => persisted as StoredPlaces,
-        merge: (persisted, current) => ({ ...current, ...restore(persisted) }),
+        merge: (persisted, current) => {
+          const { places, selectedKey, repaired: changed } = restore(persisted);
+          repaired = changed;
+          return { ...current, places, selectedKey };
+        },
       },
     ),
   );
+  // persist writes only on a change; save the cleaned blob now so the next
+  // launch does not repair the same one again.
+  if (repaired) store.setState({});
   finishHydration(store);
   return store;
 }

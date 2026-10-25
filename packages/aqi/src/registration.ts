@@ -18,13 +18,16 @@ export function roundCoord(x: number): number {
 /** Longest place name, in UTF-16 code units (`String.length`). */
 export const PLACE_NAME_MAX = 40;
 
+// A high surrogate with no low one after it, or a low one with no high one before it.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
 /**
- * The name the app stores and sends: trimmed and cut to PLACE_NAME_MAX. A
- * trailing high surrogate (half an emoji left by the cut, or by the input) is
- * dropped. `null` when nothing is left.
+ * The name the app stores and sends: lone surrogates removed, trimmed and cut
+ * to PLACE_NAME_MAX. A high surrogate the cut leaves at the end (half an
+ * emoji) is dropped too. `null` when nothing is left.
  */
 export function placeName(raw: string): string | null {
-  let name = raw.trim().slice(0, PLACE_NAME_MAX);
+  let name = raw.replace(LONE_SURROGATE, '').trim().slice(0, PLACE_NAME_MAX);
   if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1);
   name = name.trimEnd();
   return name === '' ? null : name;

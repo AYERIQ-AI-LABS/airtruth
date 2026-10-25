@@ -11,3 +11,11 @@ jest.mock('expo-font', () => ({
 // switches to an in-memory store under Jest, so it never calls Nitro
 // (Task 12 plan, P1).
 jest.mock('react-native-nitro-modules', () => ({ NitroModules: {} }));
+
+// jest-expo's automock leaves getRandomValues' array untouched (all zeros),
+// so every "random" id under Jest would be "AAAA…". Fill it from Node's
+// crypto instead; tests that need fixed bytes mock expo-crypto themselves.
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  getRandomValues: (array) => require('node:crypto').getRandomValues(array),
+}));
