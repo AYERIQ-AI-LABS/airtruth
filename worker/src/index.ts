@@ -8,6 +8,7 @@ import type { Env } from './env';
 import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
+import { withCronLock } from './lock';
 import { log } from './log';
 
 export interface AppDeps {
@@ -142,8 +143,11 @@ export function createScheduled(deps: AppDeps = {}): ExportedHandlerScheduledHan
   // A local binding, as in createApp: workerd rejects fetch called as a method.
   const doFetch = deps.fetch ?? fetch;
   return (controller, env, ctx) => {
+    const now = new Date(controller.scheduledTime);
     ctx.waitUntil(
-      runScheduled(env, new Date(controller.scheduledTime), doFetch).then(
+      withCronLock(env.DB, now, async () => {
+        await runScheduled(env, now, doFetch);
+      }).then(
         () => undefined,
         (err: unknown) => {
           // The name only: a message may carry a URL or a token.

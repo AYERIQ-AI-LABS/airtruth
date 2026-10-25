@@ -6,11 +6,11 @@ import {
 } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { upsertRegistration } from '../src/db';
+import { getMeta, upsertRegistration } from '../src/db';
 import type { Env } from '../src/env';
 import { createScheduled } from '../src/index';
 import { EXPO_PUSH_URL } from '../src/push';
-import { NO_READING_BODY, runScheduled } from '../src/scheduler';
+import { CRON_LAST_RUN_KEY, NO_READING_BODY, runScheduled } from '../src/scheduler';
 import {
   allOk,
   expoServer,
@@ -21,6 +21,7 @@ import {
   rawRegistration,
   station103,
   stationOf,
+  metricsSpy,
   type ExpoTicket,
 } from './fixtures';
 
@@ -408,6 +409,54 @@ describe('runScheduled', () => {
   });
 });
 
+describe('run bookkeeping', () => {
+  test('runScheduled sets cron_last_run and logs durationMs', async () => {
+    await register(ID);
+    await runScheduled(e, ist('07:30'), world());
+    expect(await getMeta(db, CRON_LAST_RUN_KEY)).toBe(String(ist('07:30').getTime() / 1000));
+    const run = logs
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l.event === 'cron_run');
+    expect(typeof run?.durationMs).toBe('number');
+  });
+
+  test('a run writes cron_run, digest_sent and threshold_sent metrics with counts', async () => {
+    await register(ID);
+    const m = metricsSpy();
+    await runScheduled({ ...e, METRICS: m.binding }, ist('07:30'), world());
+    const point = (name: string) => m.points.find((p) => p.indexes?.[0] === name);
+    expect(point('cron_run')?.doubles?.[0]).toBe(1);
+    expect(point('digest_sent')?.doubles?.[0]).toBe(1);
+    expect(point('threshold_sent')?.doubles?.[0]).toBe(1);
+  });
+
+  test('a page whose pushes all failed writes push_fail with send_failed', async () => {
+    await register(ID);
+    const m = metricsSpy();
+    await runScheduled({ ...e, METRICS: m.binding }, ist('07:30'), world({}, undefined, 500));
+    const fails = m.points.filter((p) => p.indexes?.[0] === 'push_fail');
+    expect(fails).toEqual([
+      { indexes: ['push_fail'], blobs: ['', '', '', 'send_failed'], doubles: [2, 0] },
+    ]);
+    expect(m.points.some((p) => p.indexes?.[0] === 'digest_sent')).toBe(false);
+  });
+
+  test('an unregistered ticket writes push_fail with DeviceNotRegistered', async () => {
+    await register(ID);
+    const m = metricsSpy();
+    const w = world({}, () => ({
+      status: 'error',
+      message: 'gone',
+      details: { error: 'DeviceNotRegistered' },
+    }));
+    await runScheduled({ ...e, METRICS: m.binding }, ist('07:30'), w);
+    const fails = m.points.filter((p) => p.indexes?.[0] === 'push_fail');
+    expect(fails).toEqual([
+      { indexes: ['push_fail'], blobs: ['', '', '', 'DeviceNotRegistered'], doubles: [2, 0] },
+    ]);
+  });
+});
+
 describe('the cron export', () => {
   test('scheduled() runs runScheduled under waitUntil, with the injected fetch', async () => {
     await register(ID);
@@ -423,5 +472,23 @@ describe('the cron export', () => {
     // and reads Very Poor, so its first observation is a crossing.
     expect(sentMessages(w)).toHaveLength(2);
     expect(logs.some((l) => l.includes('"event":"cron_run"'))).toBe(true);
+  });
+
+  test('scheduled() twice with the same scheduledTime sends once', async () => {
+    await register(ID);
+    const w = world();
+    const controller = createScheduledController({
+      scheduledTime: ist('07:30').getTime(),
+      cron: '*/15 * * * *',
+    });
+    const scheduled = createScheduled({ fetch: w });
+    const a = createExecutionContext();
+    const b = createExecutionContext();
+    await scheduled(controller, e, a);
+    await scheduled(controller, e, b);
+    await waitOnExecutionContext(a);
+    await waitOnExecutionContext(b);
+    expect(sentMessages(w)).toHaveLength(2);
+    expect(logs.filter((l) => l.includes('"event":"cron_skipped"'))).toHaveLength(1);
   });
 });

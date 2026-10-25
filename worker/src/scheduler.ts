@@ -16,6 +16,7 @@ import {
   listRegistrations,
   placeStateStatement,
   registrationDeleteStatements,
+  setMeta,
   type PlaceState,
   type StoredRegistration,
 } from './db';
@@ -23,6 +24,7 @@ import type { Env } from './env';
 import { fetchAllStations, refreshFeeds, stationAqi, type StationAqi } from './oaq';
 import { sendPush, type OutgoingPush } from './push';
 import { log } from './log';
+import { metric } from './metrics';
 
 /** Push copy for each band. The app's own labels live in its i18n file. */
 export const BAND_NAMES: Readonly<Record<Band, string>> = Object.freeze({
@@ -193,6 +195,8 @@ export function thresholdDecision(
 export const DIGEST_TTL_SECONDS = 3600;
 export const THRESHOLD_TTL_SECONDS = 3 * 3600;
 const IDLE_MS = 90 * 86_400_000;
+/** Unix seconds of the last completed run, for /v1/health (Task 9b). */
+export const CRON_LAST_RUN_KEY = 'cron_last_run';
 
 /** What to record once Expo has accepted a push (D6). */
 type Planned =
@@ -218,6 +222,7 @@ export async function runScheduled(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ registrations: number; digests: number; thresholdPushes: number }> {
   const db = env.DB;
+  const startedAt = Date.now();
   await refreshFeeds(env, fetchImpl, now, { force: true });
   const { stations, failed } = await fetchAllStations(env, fetchImpl, now);
   const nearestCache = new Map<string, StationAqi | null>();
@@ -319,9 +324,17 @@ export async function runScheduled(
 
     const outcomes = await sendPush(pushes, env, fetchImpl);
     const unregistered = new Set<string>();
+    let sendFailed = 0;
+    let deadTokens = 0;
     outcomes.forEach((o, i) => {
-      if (o.status === 'unregistered') unregistered.add(pushes[i]?.installId ?? '');
+      if (o.status === 'unregistered') {
+        unregistered.add(pushes[i]?.installId ?? '');
+        deadTokens++;
+      } else if (o.status === 'failed') sendFailed++;
     });
+    if (sendFailed > 0) metric(env, 'push_fail', { reason: 'send_failed' }, sendFailed);
+    if (deadTokens > 0) metric(env, 'push_fail', { reason: 'DeviceNotRegistered' }, deadTokens);
+    const before = { digests, thresholdPushes };
     planned.forEach((p, i) => {
       if (outcomes[i]?.status !== 'ok' || unregistered.has(p.installId)) return;
       if (p.kind === 'digest') {
@@ -335,6 +348,10 @@ export async function runScheduled(
         thresholdPushes++;
       }
     });
+    if (digests > before.digests) metric(env, 'digest_sent', {}, digests - before.digests);
+    if (thresholdPushes > before.thresholdPushes) {
+      metric(env, 'threshold_sent', {}, thresholdPushes - before.thresholdPushes);
+    }
     // A device that is gone takes its registration and every place_state row
     // with it, and no write of this run may re-create any of them.
     const statements = [
@@ -345,6 +362,15 @@ export async function runScheduled(
   } while (cursor !== null);
 
   await deleteIdleRegistrations(db, new Date(now.getTime() - IDLE_MS));
-  log('cron_run', { registrations, digests, thresholdPushes, feedsFailed: failed.length });
+  await setMeta(db, CRON_LAST_RUN_KEY, String(Math.floor(now.getTime() / 1000)));
+  const durationMs = Date.now() - startedAt;
+  metric(env, 'cron_run', {}, 1, durationMs);
+  log('cron_run', {
+    registrations,
+    digests,
+    thresholdPushes,
+    feedsFailed: failed.length,
+    durationMs,
+  });
   return { registrations, digests, thresholdPushes };
 }
