@@ -145,8 +145,8 @@ docs (Task 7)
   - `isUpdateRequired(current: string | null, min: string): boolean` (D10);
   - `ProxyFeedSchema`; `interface ParsedProxyFeed { generatedAt: string; stations: Station[]; rejected: number }`; `parseProxyFeed(json: unknown): ParsedProxyFeed` (D16).
 
-- [ ] **Step 1: Stub** the exports: the default as `{}` cast, `compareVersions` → `0`, `isUpdateRequired` → `false`, `ProxyFeedSchema` as the real envelope, and `parseProxyFeed` → `{ generatedAt: '', stations: [], rejected: 0 }`. This way the tests fail on assertions.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 1: Stub** the exports: the default as `{}` cast, `compareVersions` → `0`, `isUpdateRequired` → `false`, `ProxyFeedSchema` as the real envelope, and `parseProxyFeed` → `{ generatedAt: '', stations: [], rejected: 0 }`. This way the tests fail on assertions.
+- [x] **Step 2: Write the failing tests.**
 
 ```ts
 // config.test.ts
@@ -183,10 +183,10 @@ test('a stored body over CONFIG_MAX_BYTES is 503 no-store, logged config_invalid
 test('the /v1/feeds/latest body parses with parseProxyFeed and loses no station', ...); // rejected 0, ids match the rows
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/aqi test` and `pnpm --filter @airtruth/worker exec vitest run test/config.test.ts test/feeds.test.ts`. Expected: the new tests FAIL on assertions.
-- [ ] **Step 4: Implement** per D7, D10 and D16. `compareVersions` matches `/^(\d+)\.(\d+)\.(\d+)$/`, strips leading zeros (keeping one `0`), and compares by length, then lexically. Deep-freeze the default (`Object.freeze` on `flags`, then on the object).
-- [ ] **Step 5: Run** both workspaces' tests → PASS, old tests too.
-- [ ] **Step 6: Commit** `feat(aqi): default remote config, version gate and proxy feed parser`. The commit also carries the worker size check; it is the aqi limit's other half.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/aqi test` and `pnpm --filter @airtruth/worker exec vitest run test/config.test.ts test/feeds.test.ts`. Expected: the new tests FAIL on assertions.
+- [x] **Step 4: Implement** per D7, D10 and D16. `compareVersions` matches `/^(\d+)\.(\d+)\.(\d+)$/`, strips leading zeros (keeping one `0`), and compares by length, then lexically. Deep-freeze the default (`Object.freeze` on `flags`, then on the object).
+- [x] **Step 5: Run** both workspaces' tests → PASS, old tests too.
+- [x] **Step 6: Commit** `feat(aqi): default remote config, version gate and proxy feed parser`. The commit also carries the worker size check; it is the aqi limit's other half.
 
 ### Task 2: noble, the Jest transform and `verifyConfigSignature`
 
@@ -200,9 +200,9 @@ test('the /v1/feeds/latest body parses with parseProxyFeed and loses no station'
 
 - Produces: `verifyConfigSignature(body: string, signature: string, publicKey: string | null): boolean`; `base64UrlBytes(text: string, bytes: number): Uint8Array | null` (null unless the text is in the unpadded base64url alphabet, of the right length, and decodes to that many bytes; it pads before `atob`, D4); `APP_VERSION: string | null` (D11).
 
-- [ ] **Step 1: Install** from `app/`: `pnpm add @noble/ed25519@3.2.0 @noble/hashes@2.4.0` and `pnpm add -D fast-check@4.10.2`, then pin all three exactly (no caret). Check that `git diff` shows no `minimumReleaseAgeExclude`. Update `app/jest.config.js` per D3, and `app/jest.setup.js` with the `expo-constants` mock (P10): `jest.mock('expo-constants', () => { const actual = jest.requireActual('expo-constants'); return { __esModule: true, ...actual, default: { ...actual.default, expoConfig: require('./app.json').expo } }; })`.
-- [ ] **Step 2: Stub** `verifyConfigSignature` → `true` and `base64UrlBytes` → `new Uint8Array(bytes)`, so the rejection tests fail on assertions. The positive tests (the RFC vector, a WebCrypto signature, the non-ASCII body, the app key decoding) pass against this stub before any implementation. They are not counted as seen failing; they guard the implementation from rejecting everything (Fable review R14). The `jestSetup` rows for `APP_VERSION` and the key fail first, until the mock lands.
-- [ ] **Step 3: Write the failing tests.** Keys come from `webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])` in `beforeAll`. Export the raw public key as base64url, and sign as `signConfig` in `worker/src/config.ts` does. No key material is committed except the public RFC 8032 vector.
+- [x] **Step 1: Install** from `app/`: `pnpm add @noble/ed25519@3.2.0 @noble/hashes@2.4.0` and `pnpm add -D fast-check@4.10.2`, then pin all three exactly (no caret). Check that `git diff` shows no `minimumReleaseAgeExclude`. Update `app/jest.config.js` per D3, and `app/jest.setup.js` with the `expo-constants` mock (P10): `jest.mock('expo-constants', () => { const actual = jest.requireActual('expo-constants'); return { __esModule: true, ...actual, default: { ...actual.default, expoConfig: require('./app.json').expo } }; })`.
+- [x] **Step 2: Stub** `verifyConfigSignature` → `true` and `base64UrlBytes` → `new Uint8Array(bytes)`, so the rejection tests fail on assertions. The positive tests (the RFC vector, a WebCrypto signature, the non-ASCII body, the app key decoding) pass against this stub before any implementation. They are not counted as seen failing; they guard the implementation from rejecting everything (Fable review R14). The `jestSetup` rows for `APP_VERSION` and the key fail first, until the mock lands.
+- [x] **Step 3: Write the failing tests.** Keys come from `webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])` in `beforeAll`. Export the raw public key as base64url, and sign as `signConfig` in `worker/src/config.ts` does. No key material is committed except the public RFC 8032 vector.
 
 ```ts
 test('jest transforms @noble/ed25519 (D3)', () => expect(typeof ed.verify).toBe('function')); // jestSetup.test.ts
@@ -221,10 +221,10 @@ test('fast-check: any body, signature or key string never throws', ...);
 test('app.json configPublicKey decodes to 32 bytes', () => expect(base64UrlBytes(appJson.expo.extra.configPublicKey, 32)).not.toBeNull());
 ```
 
-- [ ] **Step 4: Run** `pnpm --filter @airtruth/app exec jest __tests__/jestSetup.test.ts __tests__/configVerify.test.ts` → FAIL on assertions.
-- [ ] **Step 5: Implement** per D1, D2 and D4. `ed.hashes.sha512 = sha512` runs once, at module load. `verify(sig, new TextEncoder().encode(body), key, { zip215: false })` sits in a `try`, and a throw gives `false` (P3).
-- [ ] **Step 6: Run** the same command, then `pnpm check` → green.
-- [ ] **Step 7: Commit** `feat(app): Ed25519 check of the remote config signature`.
+- [x] **Step 4: Run** `pnpm --filter @airtruth/app exec jest __tests__/jestSetup.test.ts __tests__/configVerify.test.ts` → FAIL on assertions.
+- [x] **Step 5: Implement** per D1, D2 and D4. `ed.hashes.sha512 = sha512` runs once, at module load. `verify(sig, new TextEncoder().encode(body), key, { zip215: false })` sits in a `try`, and a throw gives `false` (P3).
+- [x] **Step 6: Run** the same command, then `pnpm check` → green.
+- [x] **Step 7: Commit** `feat(app): Ed25519 check of the remote config signature`.
 
 ### Task 3: `loadRemoteConfig`, the cache, the refresh rule and the worker URL origin
 
@@ -239,8 +239,8 @@ test('app.json configPublicKey decodes to 32 bytes', () => expect(base64UrlBytes
 - Consumes: `ApiDeps` and `KeyValueStore` (Task 11/12), `extra` (platform constants), `RemoteConfigSchema` and `DEFAULT_REMOTE_CONFIG`, `verifyConfigSignature`.
 - Produces: `CONFIG_PUBLIC_KEY: string | null` (from `extra.configPublicKey`, a string or `null`); `REMOTE_CONFIG_KEY = 'remoteConfig'`; `CONFIG_TIMEOUT_MS = 10_000`; `CONFIG_REFRESH_MS = 3_600_000`; `SHORT_REFRESH_MS = 300_000`; `type ConfigFailure = 'network' | 'response'`; `type ConfigDeps`; `readCachedConfig(store)`; `initialConfig(deps)`; `isRefreshDue(record, now, blocked)`; `loadRemoteConfig(deps)` (D5, D6, D8). `CONFIG_MAX_BYTES` comes from `@airtruth/aqi`.
 
-- [ ] **Step 1: Stub** `loadRemoteConfig` → `DEFAULT_REMOTE_CONFIG`, `readCachedConfig` → `null`, `isRefreshDue` → `false`, and leave `workerUrlFrom` unchanged.
-- [ ] **Step 2: Write the failing tests.** Use `makeDeps` from `app/test/apiFakes.ts` with `publicKey` added. A helper `signed(body, key)` returns a `Response` with the signature header, made as in Task 2.
+- [x] **Step 1: Stub** `loadRemoteConfig` → `DEFAULT_REMOTE_CONFIG`, `readCachedConfig` → `null`, `isRefreshDue` → `false`, and leave `workerUrlFrom` unchanged.
+- [x] **Step 2: Write the failing tests.** Use `makeDeps` from `app/test/apiFakes.ts` with `publicKey` added. A helper `signed(body, key)` returns a `Response` with the signature header, made as in Task 2.
 
 ```ts
 test('workerUrl null → bundled default, no fetch, nothing written', ...);
@@ -273,10 +273,10 @@ test.each([['https://w.example/v1/', 'https://w.example'], ['https://w.example:8
   'workerUrlFrom keeps only the origin of %s', ...); // D17
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/remoteConfig.test.ts __tests__/apiConfig.test.ts` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D5, D6, D8 and D17. The timeout clears in `finally`, as `attempt` in `client.ts` does. The body is cancelled on a non-200. Nothing is logged: the app has no logging, and a URL never goes into an error.
-- [ ] **Step 5: Run** → PASS, then `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): load, verify and cache the remote config`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/remoteConfig.test.ts __tests__/apiConfig.test.ts` → FAIL on assertions.
+- [x] **Step 4: Implement** per D5, D6, D8 and D17. The timeout clears in `finally`, as `attempt` in `client.ts` does. The body is cancelled on a non-200. Nothing is logged: the app has no logging, and a URL never goes into an error.
+- [x] **Step 5: Run** → PASS, then `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): load, verify and cache the remote config`.
 
 ### Task 4: `RemoteConfigProvider`, `useRemoteConfig` and the foreground refresh
 
@@ -291,8 +291,8 @@ test.each([['https://w.example/v1/', 'https://w.example'], ['https://w.example:8
 - Consumes: `useApiDeps`, `useQueryClient`, `readCachedConfig`, `isRefreshDue`, `loadRemoteConfig`, `isUpdateRequired`.
 - Produces: `RemoteConfigContext` (default `DEFAULT_REMOTE_CONFIG`); `RemoteConfigProvider({ children, publicKey = CONFIG_PUBLIC_KEY, appVersion = APP_VERSION })`; `useRemoteConfig(): RemoteConfig`.
 
-- [ ] **Step 1: Stub** a provider that always supplies `DEFAULT_REMOTE_CONFIG` and never fetches.
-- [ ] **Step 2: Write the failing tests.** Wrap the hook in `QueryClientProvider`, `ApiDepsContext.Provider` with `makeDeps` (a mutable `now`) and the provider. Drive `AppState` with the `jest.spyOn(AppState, 'addEventListener')` pattern from `api.test.ts`.
+- [x] **Step 1: Stub** a provider that always supplies `DEFAULT_REMOTE_CONFIG` and never fetches.
+- [x] **Step 2: Write the failing tests.** Wrap the hook in `QueryClientProvider`, `ApiDepsContext.Provider` with `makeDeps` (a mutable `now`) and the provider. Drive `AppState` with the `jest.spyOn(AppState, 'addEventListener')` pattern from `api.test.ts`.
 
 ```ts
 test('outside any provider, useRemoteConfig is the bundled default', ...);
@@ -307,10 +307,10 @@ test('a dataPath change invalidates ["stations"]; an identical config does not',
 test('the listener is removed on unmount', ...);
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/remoteConfigProvider.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D8 and D9. Keep the config in `useState`, and replace it only when the new config's `JSON.stringify` differs, so consumers do not re-render on every check. The deps are `{ ...useApiDeps(), publicKey }`, built in a `useMemo`. In `_layout.tsx`, wrap the existing tree in `RemoteConfigProvider` inside `ApiProviders`.
-- [ ] **Step 5: Run** → PASS; `pnpm check` → green (the `tabs` test renders the real layout with `workerUrl` null, so it makes no request).
-- [ ] **Step 6: Commit** `feat(app): remote config provider with hourly foreground refresh`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/remoteConfigProvider.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** per D8 and D9. Keep the config in `useState`, and replace it only when the new config's `JSON.stringify` differs, so consumers do not re-render on every check. The deps are `{ ...useApiDeps(), publicKey }`, built in a `useMemo`. In `_layout.tsx`, wrap the existing tree in `RemoteConfigProvider` inside `ApiProviders`.
+- [x] **Step 5: Run** → PASS; `pnpm check` → green (the `tabs` test renders the real layout with `workerUrl` null, so it makes no request).
+- [x] **Step 6: Commit** `feat(app): remote config provider with hourly foreground refresh`.
 
 ### Task 5: The data path in `useAllStations`
 
@@ -323,8 +323,8 @@ test('the listener is removed on unmount', ...);
 
 - Produces: `fetchProxyStations(deps: ApiDeps, previous?: StationsResult): Promise<StationsResult>` (D16). `useAllStations()` is unchanged in signature, return type, key, stale time and gc time (D15).
 
-- [ ] **Step 1: Stub** `fetchProxyStations` → throws `new Error('not implemented')`. `useAllStations` does not yet read the config.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 1: Stub** `fetchProxyStations` → throws `new Error('not implemented')`. `useAllStations` does not yet read the config.
+- [x] **Step 2: Write the failing tests.**
 
 ```ts
 test('fetchProxyStations reads `${WORKER}/v1/feeds/latest` unsigned and returns its stations', ...);
@@ -337,10 +337,10 @@ test("dataPath 'proxy' with workerUrl null uses the five direct feeds", ...);
 test("dataPath 'direct' (the default) is unchanged", ...); // the five feeds, as before
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/api.test.ts` → the new tests FAIL on assertions, and the old ones pass.
-- [ ] **Step 4: Implement** per D15 and D16.
-- [ ] **Step 5: Run** → PASS; `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): proxy data path from remote config`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/api.test.ts` → the new tests FAIL on assertions, and the old ones pass.
+- [x] **Step 4: Implement** per D15 and D16.
+- [x] **Step 5: Run** → PASS; `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): proxy data path from remote config`.
 
 ### Task 6: The update gate and the maintenance banner
 
@@ -359,8 +359,8 @@ test("dataPath 'direct' (the default) is unchanged", ...); // the five feeds, as
   - `updateRequired.noStore`: "Update AirTruth from the store you installed it from.";
   - `maintenance.label`: "Service notice".
 
-- [ ] **Step 1: Stub** both components → `null`, and `storeUrl` → `null`.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 1: Stub** both components → `null`, and `storeUrl` → `null`.
+- [x] **Step 2: Write the failing tests.**
 
 ```ts
 test("storeUrl('android') is the Play listing for in.ayeriq.airtruth; storeUrl('ios') is null", ...);
@@ -378,10 +378,10 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
 // afterEach: storage.remove('remoteConfig')
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/updateRequired.test.tsx __tests__/screen.test.tsx __tests__/layoutGate.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D12–D14. The root layout splits into `RootLayout` (providers) and an inner `Root`, which reads `useRemoteConfig()` and `useTheme()` and renders either `UpdateRequiredScreen` or `Stack`, both inside `ThemeProvider` with the status bar. The update screen uses `Screen` without the banner (`Screen` takes `banner?: boolean`, default `true`). It has no fixed heights, and its button has `accessibilityRole="button"` and a label.
-- [ ] **Step 5: Run** → PASS; `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): minimum version gate and maintenance banner`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/updateRequired.test.tsx __tests__/screen.test.tsx __tests__/layoutGate.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** per D12–D14. The root layout splits into `RootLayout` (providers) and an inner `Root`, which reads `useRemoteConfig()` and `useTheme()` and renders either `UpdateRequiredScreen` or `Stack`, both inside `ThemeProvider` with the status bar. The update screen uses `Screen` without the banner (`Screen` takes `banner?: boolean`, default `true`). It has no fixed heights, and its button has `accessibilityRole="button"` and a label.
+- [x] **Step 5: Run** → PASS; `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): minimum version gate and maintenance banner`.
 
 ### Task 7: Device check, iOS bundle, docs sync, PR
 
@@ -389,7 +389,7 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
 
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, `docs/superpowers/plans/2026-10-25-task-9b-worker-hardening.md` (one dated note on D7), `docs/superpowers/specs/2026-10-22-airtruth-design.md` (only if a sentence there is now wrong), `docs/api/worker-v1.md`, `docs/governance/accepted-risks.md`, `docs/tech/2026-10-22-airtruth-production-readiness.md` (only if its A1/A3/A4 text is now wrong), this plan (ticks)
 
-- [ ] **Step 1: iOS and Android bundles.** Run `EXPO_OFFLINE=1 pnpm exec expo export --platform ios` and `--platform android` into a scratch directory → both succeed (P2 covered Android only). Do not commit the output.
+- [x] **Step 1: iOS and Android bundles.** Run `EXPO_OFFLINE=1 pnpm exec expo export --platform ios` and `--platform android` into a scratch directory → both succeed (P2 covered Android only). Do not commit the output.
 - [ ] **Step 2: Device check (D18): PENDING OWNER CHECK.** No phone was attached on 26 October, so this step is not run in this PR, and the PR body lists it as pending. When a phone is available, run it on the existing development build. No rebuild is needed, because noble is JavaScript. Use adb, `expo start --dev-client` and `REACT_NATIVE_PACKAGER_HOSTNAME` (device-testing notes). Check:
   - the tabs render, and no maintenance banner shows (bundled default, `workerUrl` null);
   - an **uncommitted** probe, called once from the root layout, runs:
@@ -398,7 +398,7 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
     - one `fetch` of a URL that carries `?t=` (R5).
 
     It logs the results and the time in milliseconds. Expected: both decodes non-null, then `true`, `true`, `false`. Record the time on the PR or on #18. Over 200 ms per check would be worth an issue, not a blocker, since the check runs at most hourly and off the startup path (D9). Remove the probe and confirm `git status` is clean.
-- [ ] **Step 3: Docs sync.**
+- [x] **Step 3: Docs sync.**
   - Master plan § Task 11b: the Files list (no `defaults.ts`, no `update-required.tsx` route; `useRemoteConfig.tsx`, `verify.ts`, `UpdateRequired.tsx`); the Interfaces `loadRemoteConfig(deps)`, D2 (noble only), D5–D9, `isUpdateRequired` and `compareVersions` in `@airtruth/aqi` (D10), D12, D13, D15 (no fallback to direct), D16 (`parseProxyFeed`); the "Consumes `fetchJson`" line limited to the proxy feed (P6); Step 4's manual staging check moved to Task 22 (D18).
   - Master plan § Task 11b: also the D15 scope (only `useAllStations`; Trend and attribution stay direct, #74).
   - Master plan § Task 13: on the proxy path, `failed` means "absent from the response", so `partial` reads "no data from X" (D16, R17).
@@ -414,8 +414,8 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
   - `docs/governance/accepted-risks.md` per D19: remove the A3 row; add the replay, A1-partial (#74) and key-rotation rows.
   - The spec §11 Remote config and Feed proxy bullets, and the readiness doc's A1 row, only where a sentence is now wrong (A1: the proxy covers the station feeds; #74 covers the rest).
   - #73: tick the `workerUrlFrom` item, citing this PR.
-- [ ] **Step 4: Run** `pnpm format`, then `pnpm check` → green.
-- [ ] **Step 5: Commit** `docs(docs): sync plan and docs for remote config`, and push. The PR is opened only after two code-review passes (coordinator, 26 October). Title: `feat(app): remote config with kill switches, minimum version gate, proxy data path`. The body has `Closes #18`; A3 and A4 closed; A1 partly closed (#74); the merge points with Task 13; and the pending D18 device check, with the note that the verify timing on Hermes is not yet measured. Write the body to a file and pass it with `gh pr create --body-file`.
+- [x] **Step 4: Run** `pnpm format`, then `pnpm check` → green.
+- [ ] **Step 5: Commit** `docs(docs): sync plan and docs for remote config`, and push (done 26 October). The PR is still to be opened. The PR is opened only after two code-review passes (coordinator, 26 October). Title: `feat(app): remote config with kill switches, minimum version gate, proxy data path`. The body has `Closes #18`; A3 and A4 closed; A1 partly closed (#74); the merge points with Task 13; and the pending D18 device check, with the note that the verify timing on Hermes is not yet measured. Write the body to a file and pass it with `gh pr create --body-file`.
 
 ## Fable review of this plan (26 October 2026)
 
@@ -437,3 +437,17 @@ Every finding, R1 to R17, was applied. Where each landed:
 - **R15:** D4 and Task 3.
 - **R16:** Global Constraints. The coordinator ruled that the trailer for this session's commits stays `Claude Opus 5.5`.
 - **R17:** Task 7.
+
+## Execution notes (26 October 2026)
+
+Built test-first in this worktree, one commit per task. Each new test was seen failing on an assertion before its code was written. The positive signature tests in Task 2 were the exception: they pass against the stub, as Task 2 Step 2 says. The differences from the text above:
+
+- **Task 1.** The aqi test keeps its literal `DEFAULT` object and asserts `DEFAULT_REMOTE_CONFIG` equals it, instead of replacing the literal with the export. An independent literal is the stronger check.
+- **Task 2.**
+  - `app/test/configFakes.ts` signs with Jest's global `crypto.subtle`, not `node:crypto`: the app has no Node types, and the Jest environment provides WebCrypto.
+  - The `expo-constants` mock builds its default export with `Object.create` over the real prototype, so the module's getters survive.
+- **Task 3.** `readCachedConfig` also returns `body`, so that a failed attempt can write the last good body back unchanged. A `test.each` callback with a third named parameter makes Jest pass a `done` callback, so that table destructures rest arguments instead.
+- **Task 4.** RNTL 14's `unmount` is async. Not awaiting it left overlapping `act` scopes that broke later tests in the file.
+- **Task 5.** The proxy tests live in a new `app/__tests__/apiProxy.test.ts`, which leaves `api.test.ts` untouched.
+- **Task 7 step 1.** `EXPO_OFFLINE=1 expo export` for iOS and Android each produced a 3.9 MB Hermes bundle that contains noble and the new strings.
+- **Task 7 step 2.** The device probe is pending; see that step.
