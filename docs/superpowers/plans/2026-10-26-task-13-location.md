@@ -40,24 +40,50 @@ The owner delegated every decision for this task on 26 October 2026. Each row li
 | --- | -------- | -------------------------- |
 | D1  | Where the rules live | (a) Everything in the app. (b) The whole resolver in `@airtruth/aqi`. (c) The pure, reusable rules in `@airtruth/aqi` and the Now state machine in the app. **Recommended (c).** `NOW_STALE_MINUTES = 90` goes in `station.ts` beside `STALE_MINUTES` (the two stay separate, `.claude/rules/aqi.md`), and `nearestCity(groups, at)` goes in `geo.ts`. The resolver composes `nearestStation`, `cityGroups`, `findCity`, `cityAverage`, `computeAqi`, `concentrationsOf`, `ageMinutes`, `isStale`, `isReporting` and `kindOf`, and re-derives none of them. It also depends on the app's `Place` (with `key`, `name`, `city`), on query state (`offline`) and on location state, none of which the worker has; the worker's `resolvePlace` (Task 9) is a push rule (fresh only, no banner), not the Now screen's. D1 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D2  | Which clock picks the monitor | (a) The live clock for everything. (b) Pick as of the snapshot's `fetchedAt` (`asOf`), and measure `ageMinutes` and `stale` against the live minute clock. **Recommended (b).** With (a), a restored cache older than 2 hours resolves to `no_monitor` while offline (P4), and every minute tick re-runs `nearestStation` over 1,600 stations. With (b), the monitor shown is the one that was nearest and reporting when the data arrived, its true age shows (so the 90-minute banner and the offline banner both stay honest), and selection reruns only when the data, the place or the coordinates change. When the data is fresh, `asOf` is within 15 minutes of now and nothing visible changes. The stale alternative (D15) uses the live clock, since it offers a monitor that is live now. D2 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D3  | `resolvePlaceReading`'s signature | (a) The master plan's `(place, stations, coords, now)`, rebuilding `cityGroups` on every call. (b) The same with an optional fifth `groups`. (c) `(place, snapshot, coords, now)` with `StationsSnapshot = { stations, asOf, groups, failed, fetchedAt }`, built once per stations result by `snapshotOf`. **Recommended (c).** Task 15 calls it once per Places row and Search result, and (a) would rebuild every city group for each row (#67). It is split into `selectReading(place, snapshot, coords)` (the heavy pass, as of `asOf`) and `readingAt(selection, now)` (ages only), so a row can memoise the first per data update. Task 15's text is updated. D3 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D3  | `resolvePlaceReading`'s signature | (a) The master plan's `(place, stations, coords, now)`, rebuilding `cityGroups` on every call. (b) The same with an optional fifth `groups`. (c) `(place, snapshot, coords, now)` with `StationsSnapshot = { stations, asOf, groups, byId, failed, fetchedAt }`, built once per stations result by `snapshotOf`. **Recommended (c).** Task 15 calls it once per Places row and Search result, and (a) would rebuild every city group for each row (#67). `snapshotOf` caches in a module-level `WeakMap<StationsResult, StationsSnapshot>` keyed on the result object, so every consumer of the same data (Now, ten Places rows, Search) shares one `cityGroups` pass, not one per hook instance (review R1). `byId` is a `Map` keyed `${provider}:${id}`, built in the same pass, so a station place is a lookup, not a scan (review R13). It is split into `selectReading(place, snapshot, coords)` (the heavy pass, as of `asOf`) and `readingAt(selection, now)` (ages only), so a row can memoise the first per data update. Task 15's text is updated. D3 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D4  | The "partial feeds" flag | (a) The master plan's `partial: true`. (b) `failedProviders: readonly ProviderId[]`, empty when all five loaded. **Recommended (b).** "Partial" already means `complete: false` on an AQI (`.claude/rules/app.md`: label it partial), and a second meaning on the same screen would confuse Task 14. The list also names the network, so Task 14 can say which one did not refresh, and Task 21 can attribute it. It sits on every data state, including `no_monitor`, where a failed network can be the reason nothing is nearby. D4 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D5  | `NowState` additions | The master plan's union, plus: `place` on `no_reading` and `no_monitor` (the header shows the place name in every state, spec §7.1); `at: LatLon \| null` on `reading` and `no_reading` (the position the distance was measured from, which `useStaleAlternative` needs); `group` on `city` (Task 17 picks the city's worst station from it) and `ageMinutes: number \| null` there (`null` with no group); `group` on `nearestCity` (Task 14's "open that city" saves its centroid); and `offline`, `failedProviders` and `fetchedAt` on every data state (Task 14's "updated at" line). Options: (a) keep the master plan's shape and make Task 14 re-derive these; (b) add them. **Recommended (b).** D5 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D6  | A saved station missing from the feed | A station place whose `provider`/`stationId` is no longer in any feed (removed or renamed by OAQ). Options: (a) `error`; (b) `no_monitor`; (c) `no_reading` with `station: null`. **Recommended (c):** the place still exists and has a name, nothing is wrong with the app, and "No reading" is the honest copy. `no_monitor` would wrongly say nothing is within 25 km. A found station with no usable value, at any age, is also `no_reading` (with the station). A found station with a value is `reading`, even when older than 2 hours, with `stale: true`: the user chose that monitor, and spec §7.1 keeps the number visible under the banner. D6 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D7  | State precedence | `deriveNowState` checks in this order: (1) a selected place resolves with or without location; (2) with no place, location `idle` or `asking`, or `granted` while the first fix is in flight, is `loading`; `denied` is `{ kind: 'denied', reason: 'denied', canAskAgain }`; `unavailable` (services off, no fix within 10 s and no earlier one) is `{ kind: 'denied', reason: 'unavailable', canAskAgain }`; (3) no data yet is `loading` while pending and `{ kind: 'error', message: 'errors.noData' }` once the query has failed; (4) otherwise the resolved state with `offline: query.status === 'error'`. Options: (a) data first, then location; (b) this order. **Recommended (b):** the denied banner and its place picker need no data, so they never wait behind a failing feed. A `selectedKey` that names no place counts as no place. D7 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D8  | Location state | (a) Per-hook React state: each of Now, Places, Map and onboarding would take its own fix. (b) One shared store. **Recommended (b):** `createLocationStore(deps)` in `app/src/store/location.ts` (P8), singleton `useLocationStore`, read by `useLocation()`. Statuses are the master plan's `idle \| asking \| granted \| denied \| unavailable`. A never-asked permission is `denied` with `canAskAgain: true`, so Now offers "Use my location"; a permanent denial is `denied` with `canAskAgain: false`, so Task 14 offers "Open settings" (`Linking.openSettings()`, both platforms; iOS never shows the prompt twice). The store never prompts by itself: only `request()` does, which a user tap calls (Now's banner, Task 18's "Allow location"). `request()` and `refresh()` resolve to the resulting `LocationSnapshot`, so Task 18 can save "Home" from the returned coordinates. Coordinates live in memory only and are never written to MMKV (spec §14). D8 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D9  | Taking a fix (#65) | On an automatic locate (first use, app foreground): reuse the store's own fix when `isFixFresh` (0 ≤ now − `fix.at` ≤ 10 minutes); else ask the platform for the last known fix with `maxAge: 600_000` and use it when `isFixFresh` with the injected clock; else take a current fix. `request()` and `refresh()` (pull to refresh) always take a current fix. A current fix uses `Accuracy.Balanced` and `mayShowUserSettingsDialog: false`, and is raced against a 10 s timer (P1); a fix that arrives after the timer, or after a newer locate began, is dropped (generation counter). On a timeout or error the store keeps its previous coordinates, if any, with status `granted`; otherwise status `unavailable`. Location services off is checked first (`servicesEnabled`) and gives the same outcome without waiting 10 s or popping a system dialog. A fix dated in the future (clock moved back) is not fresh. Concurrent locates share one in-flight promise. Options: (a) as the master plan says (last known, then always a current fix); (b) this. **Recommended (b)**, which is #65's fix. D9 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D7  | State precedence | `deriveNowState` works in two stages (review R6). **Stage 1, the subject:** a selected place, with or without location; else the current location when `granted` with `coords`; else no subject: location `idle` or `asking`, or `granted` while the first fix is in flight, is `loading`; `denied` is `{ kind: 'denied', reason: 'denied', canAskAgain }`; `unavailable` is `{ kind: 'denied', reason: servicesEnabled ? 'no_fix' : 'services_off', canAskAgain }` (review R4: "Turn on location" is the right copy only for `services_off`; `no_fix` covers a slow fix and a platform error). **Stage 2, the data, for any subject:** no data yet is `loading` while pending and `{ kind: 'error', message: 'errors.noData' }` once the query has failed, so a selected place with a failed query and no cache is `error`, never `loading`; a successful result with no stations at all is also `error` `errors.noData` (review R9: "No monitor within 25 km" would state the wrong cause); otherwise the resolved state with `offline: query.status === 'error'`. Options: (a) data first, then location; (b) this order. **Recommended (b):** the denied banner and its place picker need no data, so they never wait behind a failing feed. A `selectedKey` that names no place counts as no place. `selectReading(null, snapshot, null)` is unreachable from `deriveNowState` and throws (review R12). D7 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D8  | Location state | (a) Per-hook React state: each of Now, Places, Map and onboarding would take its own fix. (b) One shared store. **Recommended (b):** `createLocationStore(deps)` in `app/src/store/location.ts` (P8), singleton `useLocationStore`, read by `useLocation()`. Statuses are the master plan's `idle \| asking \| granted \| denied \| unavailable`. A never-asked permission is `denied` with `canAskAgain: true`, so Now offers "Use my location"; a permanent denial is `denied` with `canAskAgain: false`, so Task 14 offers "Open settings" (`Linking.openSettings()`, both platforms; iOS never shows the prompt twice). The store never prompts by itself: only `request()` does, which a user tap calls (Now's banner, Task 18's "Allow location"). `request()` and `refresh()` resolve to the resulting `LocationSnapshot`, so Task 18 can save "Home" from the returned coordinates. `LocationSnapshot.servicesEnabled` (true until a check says otherwise) tells `services_off` apart from `no_fix` (D7, review R4). Coordinates live in memory only and are never written to MMKV (spec §14). D8 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D9  | Taking a fix (#65) | On an automatic locate (first use, app foreground): reuse the store's own fix when `isFixFresh` (0 ≤ now − `fix.at` ≤ 10 minutes); else ask the platform for the last known fix with `maxAge: 600_000` and use it when `isFixFresh` with the injected clock; else take a current fix. `request()` and `refresh()` (pull to refresh) always take a current fix. A current fix uses `Accuracy.Balanced` and is raced against a 10 s timer (P1). The timer only ends the waiting: on a timeout or error the store keeps its previous coordinates, if any, with status `granted`; otherwise status `unavailable`. A fix that arrives after the timer is still applied (status `granted`) when no newer locate has begun since; only a fix from a superseded locate is dropped (generation counter; review R3: a Balanced cold start indoors often takes 12–20 s). On automatic locates and `refresh()`, location services off is checked first (`servicesEnabled`) and gives `unavailable` with `servicesEnabled: false` without waiting 10 s, and the current fix runs with `mayShowUserSettingsDialog: false`, so no system dialog appears unasked. `request()`, a user tap, skips that check and asks with `mayShowUserSettingsDialog: true`, so Android can offer its "turn on location" dialog, the only in-app recovery from services off (review R5; `Linking.openSettings()` opens the app's settings, not Location); when that fix fails, it then reads `servicesEnabled` to set the reason. A fix dated in the future (clock moved back) is not fresh. Concurrency (review R8): an automatic locate joins whatever locate is in flight; `request()` and `refresh()` join an in-flight current fix but supersede an in-flight last-known lookup (they bump the generation and take their own current fix), so a user tap never ends with a 9-minute-old fix. Options: (a) as the master plan says (last known, then always a current fix); (b) this. **Recommended (b)**, which is #65's fix. D9 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D10 | Foreground | The store listens to `AppState`. On `active` it re-reads the permission without prompting: revoked → `denied` and the coordinates are cleared; granted (including granted in system Settings while away) → an automatic locate, which D9 makes free when the fix is under 10 minutes old. Options: (a) only on mount; (b) this. **Recommended (b):** a user who changes the permission in Settings and comes back sees it at once. D10 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D11 | iOS precise location (#13) | (a) Keep Expo's generic "Allow $(PRODUCT_NAME) to access your precise location". (b) Write an AirTruth sentence for it. (c) Set `"locationFullAccuracyPermission": false` so the key is not shipped, and accept approximate location. **Recommended (c).** The nearest monitor is chosen within 25 km and the spec's tip says the number comes from the nearest monitor, not your street. Approximate (iOS reduced, Android coarse) is a few kilometres, and the app never asks to upgrade it. Android keeps requesting both permissions, so its dialog still offers precise or approximate. Check with `EXPO_OFFLINE=1 pnpm exec expo config --type introspect`: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` and no `NSLocationTemporaryUsageDescriptionDictionary`, and the Android permissions are unchanged. D11 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D12 | The clock (#67) | (a) `new Date()` per render, which breaks every memo. (b) Per-component intervals, which drift apart. (c) One shared minute clock. **Recommended (c):** `createMinuteClock(deps)` and the singleton behind `useNow(): Date`. The value is the current time floored to the minute, so it is equal within a minute and memo keys hold. It ticks at each minute boundary while it has subscribers and `AppState` is `active`, stops in the background, and catches up at once on return. `useNow` returns the same `Date` object until the minute changes. Tasks 15 and 16 use the same hook. D12 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D13 | Memoisation (#67, Task 13 part) | `useStationsSnapshot` builds the snapshot (one `cityGroups` pass) per `query.data` object. `useNowReading` memoises `selectReading` on `[snapshot, place, coords]` and `readingAt` on `[selection, now]`. `useStaleAlternative` memoises on `[snapshot, station, at, now]` and runs only for a stale reading. #67's done-when says a minute tick recomputes `nearestStation` once; under D2 a tick recomputes ages only and `nearestStation` not at all, which meets its aim with less work. #67 stays open for its Task 15 and Task 16 parts. Options: (a) memo per render inputs only; (b) this. **Recommended (b).** D13 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D11 | iOS precise location (#13) | (a) Keep Expo's generic "Allow $(PRODUCT_NAME) to access your precise location". (b) Write an AirTruth sentence for it. (c) Set `"locationFullAccuracyPermission": false` so the key is not shipped, and accept approximate location. **Recommended (c).** The nearest monitor is chosen within 25 km and the spec's tip says the number comes from the nearest monitor, not your street. Approximate (iOS reduced, Android coarse) is a few kilometres, and the app never asks to upgrade it. Android keeps requesting both permissions, so its dialog still offers precise or approximate. Check with `EXPO_OFFLINE=1 pnpm exec expo config --type introspect`: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` and neither `NSLocationTemporaryUsageDescriptionDictionary` nor `NSLocationDefaultAccuracyReduced` (the plugin sets the latter only with `isIosReducedAccuracyByDefault`; without it the iOS prompt still offers Precise, review R17), and the Android permissions are unchanged. D11 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D12 | The clock (#67) | (a) `new Date()` per render, which breaks every memo. (b) Per-component intervals, which drift apart. (c) One shared minute clock. **Recommended (c):** `createMinuteClock(deps)` and the singleton behind `useNow(): Date`. The value is the current time floored to the minute, so it is equal within a minute and memo keys hold. It ticks at each minute boundary while it has subscribers and `AppState` is `active`, stops in the background, and catches up at once on return. The snapshot is a stored value, because `useSyncExternalStore` needs `getSnapshot` to return the same value until `subscribe` notifies (review R7). It is recomputed on construction, on each tick, on `active`, and when the subscriber count goes from 0 to 1; each recompute notifies only when the value changed. `useNow` returns the `Date` through a `useMemo` keyed on that number, so each hook instance keeps the same object until the minute changes. Tasks 15 and 16 use the same hook. D12 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D13 | Memoisation (#67, Task 13 part) | `snapshotOf` builds the snapshot (one `cityGroups` pass) once per `StationsResult` object, cached in a `WeakMap` shared by every hook instance (D3, review R1); `useStationsSnapshot` just calls `snapshotOf(query.data)`. `useNowReading` memoises `selectReading` on `[snapshot, place, coords]` and `readingAt` on `[selection, now]`. `useStaleAlternative` memoises on `[snapshot, station, at, now]` and runs only for a stale reading. #67's done-when says a minute tick recomputes `nearestStation` once; under D2 a tick recomputes ages only and `nearestStation` not at all, which meets its aim with less work. #67 stays open for its Task 15 and Task 16 parts. Options: (a) memo per render inputs only; (b) this. **Recommended (b).** D13 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D14 | City place age | A city's average mixes stations of different ages. Options: (a) the newest member's age; (b) the oldest member's; (c) none. **Recommended (b):** "updated 40 min ago" then never overstates how fresh the average is. A city state has no `stale` flag: every member was reporting as of `asOf`, and the 90-minute banner is about one monitor being down. `ageMinutes` is `Infinity` if any member is future-dated, which `isReporting` makes unreachable for a parsed feed. D14 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
-| D15 | Stale alternative | `staleAlternative(snapshot, station, at, now)` returns `nearestStation(snapshot.stations, at, now, { accept: (s, n) => !(s.provider === station.provider && s.id === station.id) && !isStale(s, n, NOW_STALE_MINUTES) && isReporting(s, n) })`, within the default 25 km, with the live `now` (D2). `at` is the reading's `at`; for a station place with no user coordinates it is the station's own position (the place's saved `lat`/`lon`). `useStaleAlternative(station, at)` returns `null` for a `null` station or `at`, so Task 14 calls it unconditionally. Options: (a) fold the alternative into `NowState`; (b) the master plan's separate hook. **Recommended (b)**, which keeps the per-minute lookup out of every non-stale render. D15 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D15 | Stale alternative | `staleAlternative(snapshot, station, at, now)` returns `nearestStation(snapshot.stations, at, now, { accept: (s, n) => !(s.provider === station.provider && s.id === station.id) && !isStale(s, n, NOW_STALE_MINUTES) && isReporting(s, n) })`, within the default 25 km, with the live `now` (D2). `at` is the reading's `at`. A station place with no user coordinates has `at: null` (its `distanceKm` stays `null`), so `useStaleAlternative(station, at)` falls back to the station's own position when `at` is null and the station is located (review R2: otherwise the most common case, location denied with a station place selected, would never get the "Nearest live monitor" card). It returns `null` for a `null` station, or when neither `at` nor the station has a position, so Task 14 calls it unconditionally. Options: (a) fold the alternative into `NowState`; (b) the master plan's separate hook. **Recommended (b)**, which keeps the per-minute lookup out of every non-stale render. D15 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D16 | What `useNearest.ts` holds | The master plan names the file but gives no `useNearest` interface. Options: (a) a `useNearest(coords)` hook; (b) the shared snapshot hook and the stale alternative, with no `useNearest` hook. **Recommended (b):** every consumer of "nearest" goes through `resolvePlaceReading`, so a separate hook would be a second path that could drift. The file keeps its name so the master plan's file map still holds. D16 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D17 | Property tests in the app | `fast-check` is a `packages/aqi` devDependency only. Options: (a) only example tests in the app; (b) add `fast-check@4.10.2` (exact, already in the lockfile, so no release-age wait and no `minimumReleaseAgeExclude`) to `app` devDependencies. **Recommended (b)** (CLAUDE.md: property tests where an input range matters: distance, age, fix age, the minute clock). JavaScript only, no native change. D17 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D18 | R6 scope here | R6 asks for tests of worker down, OAQ 403, OAQ 500, partial feeds and offline. Options: (a) mock `useAllStations` everywhere; (b) mock it for the state-machine tests, and run the R6 cases through the real `useAllStations`, `fetchAllStations`, `getSignature` and `fetchJson` with a URL-routed fake `fetch` (`app/test/apiFakes.ts`), asserting the resulting `NowState`. **Recommended (b)**: it proves the documented behaviour end to end on the app side. The worker's own failure suites and the chaos suite stay in Task 23, which also cites R6. Wiring NetInfo for true offline detection stays with Task 14 (Task 11, D11). No accepted-risks entry is needed. D18 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D19 | Issues #20 and #73 | #20's open items (dark navigation bar on a live theme change, largest font with real content) belong to Tasks 16 and 14–15; nothing moves here. From #73 only the `fetchedAt` note touches this task: `NowState` exposes `fetchedAt` and `failedProviders` (D4, D5), so Task 14 can word "Updated …" honestly when a provider was carried forward. #73's other items stay in Task 11's follow-up. Options: (a) fix #73's API items here; (b) leave them. **Recommended (b)**: they are API-client fixes with their own tests, and folding them in would collide with Task 11b's edits. D19 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
 | D20 | The stale threshold in #13's text | Issue #13's acceptance criteria say "`last_seen` 61 minutes → `stale: true`"; the master plan, spec §7.1 and the owner's decision of 23 October say 90 minutes. Options: (a) follow the issue; (b) follow the plan. **Recommended (b)**: the tests pin 89 → fresh, 90 → fresh, 91 → stale (strictly greater, as `isStale` is), and the PR comments on #13 that its "61" predates the owner decision. D20 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D21 | Enforcing the zustand boundary | Task 12's "only `app/src/store/` imports `zustand`" is not lint-enforced (`eslint.config.js` restricts only `expo-*`). Options: (a) leave it to review; (b) a `no-restricted-imports` pattern for `zustand` and `zustand/**` on `app/src/**` and `app/app/**` outside `app/src/store/**`, proven with `pnpm lint:smoke`. **Recommended (b)** (review R15). It lands in Task 2. In flat config a later block's `no-restricted-imports` replaces an earlier one for the same file instead of merging, so a separate zustand block would silently lift the `expo-*` rule from every app file. The rule is therefore one shared pattern list in three non-overlapping blocks: app files outside `platform/` and `store/` get both patterns, `app/src/platform/**` gets the zustand pattern only, and `app/src/store/**` the `expo-*` pattern only. The smoke cases pin all three, plus the existing component case still reporting its two `expo-location` imports. D21 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+| D22 | Foreground locate with nothing showing location | The store re-locates on every foreground (D10) even when no screen shows the current location (a saved place is selected). D9 makes it free under 10 minutes and cheap otherwise. Options: (a) locate only while a coordinates consumer is mounted; (b) accept it for 1.0 and record a follow-up. **Recommended (b)** (review R14): (a) needs consumer counting across Now, Places and Map, which do not exist yet. The follow-up is noted on #65. D22 — recommended option taken; owner delegated decisions on 26 Oct 2026. |
+
+## Fable review (26 October)
+
+An independent Fable review of the first draft (commit `c96ffe2`) found no Critical issues, 8 Important and 9 Minor. The owner's instruction was to fix every finding. All 17 were applied:
+
+| Review | Finding | Where applied |
+| ------ | ------- | ------------- |
+| R1 | The snapshot was memoised per hook instance, so ten Places rows would run `cityGroups` ten times | D3, D13: `snapshotOf` caches in a module-level `WeakMap`; test "two hooks … same snapshot … cityGroups runs once" |
+| R2 | A station place with location denied never got a stale alternative | D15, interfaces: `useStaleAlternative` falls back to the station's position; Task 5 test |
+| R3 | A fix after the 10 s timer was thrown away even when nothing newer existed | D9: the timer only ends the waiting; Review Focus 4; Task 4 tests |
+| R4 | `unavailable` lumped services off with no fix and platform errors | D7, D8: `servicesEnabled` on the snapshot, reasons `services_off` and `no_fix`; Task 6 test; Task 14 sync |
+| R5 | `mayShowUserSettingsDialog: false` on a user tap removed the only recovery from services off | D9, interfaces: `currentFix({ allowSettingsDialog })`, true only for `request()`; Task 2 and Task 4 tests |
+| R6 | D7's order was ambiguous for a selected place with no data | D7 restated in two stages; Task 6 test "place + error + no cache → error" |
+| R7 | The clock's cached snapshot and the resubscribe path were unspecified | D12; Task 3 tests |
+| R8 | Joining any in-flight locate let a user tap end with a 9-minute-old fix | D9 concurrency rule; two Task 4 tests |
+| R9 | An empty successful feed became "No monitor within 25 km" | D7; Task 6 test |
+| R10 | The distance property's oracle was the implementation's own haversine | Task 5: it also asserts `distanceKm` and an inclusive 25 km boundary |
+| R11 | "Real places store over createMMKV()" did not match the singleton the hook reads | Task 6: the tests drive the `usePlaces` singleton through `getState()` |
+| R12 | `selectReading(null, _, null)` was unspecified | D7, interfaces: it throws; Task 5 test |
+| R13 | The station-place lookup was a linear scan | D3, interfaces: `byId`; Task 5 test |
+| R14 | The foreground locate runs with nothing showing the location | D22: accepted for 1.0; follow-up noted on #65 |
+| R15 | "zustand only in app/src/store/" was not lint-enforced | D21; Task 2 Step 7 with `pnpm lint:smoke` |
+| R16 | The Task 14 sync missed the `useStaleAlternative` rename and the reasons | Task 7 Step 2, Task 14 bullet |
+| R17 | D11's check did not confirm `NSLocationDefaultAccuracyReduced` is absent | D11; Task 2 Step 6 |
 
 ## Global Constraints
 
@@ -76,8 +102,8 @@ The owner delegated every decision for this task on 26 October 2026. Each row li
 1. An offline phone with a restored cache older than 2 hours shows "No monitor within 25 km" instead of its last reading (P4, D2). Test in Task 5: a snapshot whose stations were 10 minutes old at `asOf` and `now` 20 hours later resolves to `reading` with `stale: true` and the true age; Task 6 repeats it through the real query with all feeds failing.
 2. "No monitor within 25 km" next to a live monitor that reports nothing. Test in Task 5: the only fresh monitor in range has every pollutant null → `no_reading` for it, never `no_monitor`.
 3. A future-dated or unparsable `last_seen` is shown as fresh or as a number. Test in Task 5: a station place whose `last_seen` is 3 hours ahead is `stale: true` with `ageMinutes: Infinity`, and such a station is never chosen as nearest.
-4. A fix is taken on every app open (#65), or a late fix overwrites a newer one. Tests in Task 4: a 9-minute-old fix → no current fix; a fix resolving after the 10 s timer is dropped.
-5. A whole-list pass reruns on every render or clock tick (#67). Test in Task 6: with spies on `nearestStation` and `cityGroups`, re-rendering with the same data and minute calls neither; a minute tick calls neither; a new stations result calls each once.
+4. A fix is taken on every app open (#65), or a late fix overwrites a newer one. Tests in Task 4: a 9-minute-old fix → no current fix; a fix after the timer is still applied if no newer locate began; a fix from a superseded locate is dropped (review R3).
+5. A whole-list pass reruns on every render or clock tick, or once per consumer (#67). Tests in Tasks 5 and 6: with spies on `nearestStation` and `cityGroups`, re-rendering with the same data and minute calls neither; a minute tick calls neither; a new stations result calls each once; two hooks over the same data share one snapshot (review R1).
 
 ## File structure
 
@@ -88,6 +114,7 @@ packages/aqi/src/index.ts          + exports
 packages/aqi/test/station.test.ts  geo.test.ts  geo.property.test.ts (new)  station.property.test.ts (new)
 app/package.json  pnpm-lock.yaml   + fast-check 4.10.2 (devDependency)
 app/app.json                       expo-location plugin: locationFullAccuracyPermission false (D11)
+eslint.config.js  scripts/lint-smoke.mjs   zustand only in app/src/store/ (D21)
 app/src/platform/location.ts       Fix, Permission, LocationPlatform over expo-location
 app/src/store/location.ts          createLocationStore, useLocationStore, isFixFresh, FIX_REUSE_MS, FIX_TIMEOUT_MS
 app/src/hooks/useNow.ts            createMinuteClock, minuteClock, useNow
@@ -130,7 +157,8 @@ export interface LocationPlatform {
   requestPermission(): Promise<Permission>; // requestForegroundPermissionsAsync
   servicesEnabled(): Promise<boolean>; // hasServicesEnabledAsync
   lastKnownFix(maxAgeMs: number): Promise<Fix | null>; // getLastKnownPositionAsync({ maxAge })
-  currentFix(): Promise<Fix>; // getCurrentPositionAsync({ accuracy: Balanced, mayShowUserSettingsDialog: false })
+  /** getCurrentPositionAsync({ accuracy: Balanced, mayShowUserSettingsDialog: allowSettingsDialog }) */
+  currentFix(opts: { allowSettingsDialog: boolean }): Promise<Fix>;
 }
 export const locationPlatform: LocationPlatform;
 
@@ -147,13 +175,15 @@ export interface LocationSnapshot {
   canAskAgain: boolean;
   /** A fix is in flight. */
   locating: boolean;
+  /** False once a check found location services off: `services_off`, not `no_fix` (D7, review R4). */
+  servicesEnabled: boolean;
 }
 export interface LocationState extends LocationSnapshot {
   /** Idempotent: reads the permission without prompting and locates when granted (D8, D9). */
   start(): void;
-  /** User action: prompts if it can, then takes a current fix. */
+  /** User action: prompts if it can, then takes a current fix that may show Android's settings dialog. */
   request(): Promise<LocationSnapshot>;
-  /** Pull to refresh: a current fix when granted; never prompts. */
+  /** Pull to refresh: a current fix when granted; never prompts, never shows a dialog. */
   refresh(): Promise<LocationSnapshot>;
 }
 export interface LocationDeps {
@@ -198,11 +228,14 @@ export interface StationsSnapshot {
   asOf: Date;
   /** cityGroups(stations, asOf), default accept. */
   groups: readonly CityGroup[];
+  /** Keyed `${provider}:${id}` (review R13). */
+  byId: ReadonlyMap<string, Station>;
   failed: readonly ProviderId[];
   fetchedAt: number;
 }
+/** Cached per result object in a module-level WeakMap, so all consumers share one pass (review R1). */
 export function snapshotOf(result: StationsResult): StationsSnapshot;
-/** One snapshot per stations result (memo on query.data). */
+/** snapshotOf(query.data), or null before any data. */
 export function useStationsSnapshot(): {
   snapshot: StationsSnapshot | null;
   query: UseQueryResult<StationsResult>;
@@ -213,6 +246,7 @@ export function staleAlternative(
   at: LatLon,
   now: Date,
 ): Nearest | null;
+/** `at` null falls back to the station's own position (review R2); null without a station or any position. */
 export function useStaleAlternative(station: Station | null, at: LatLon | null): Nearest | null;
 
 // app/src/hooks/useNowReading.ts
@@ -261,12 +295,12 @@ export type NowCommon = {
 export type NowState =
   | { kind: 'loading' }
   | (PlaceReading & NowCommon)
-  | { kind: 'denied'; reason: 'denied' | 'unavailable'; canAskAgain: boolean }
+  | { kind: 'denied'; reason: 'denied' | 'services_off' | 'no_fix'; canAskAgain: boolean }
   | { kind: 'error'; message: 'errors.noData' };
 
 /** A reading before ages: which monitor or city, and reading vs no_reading (decided by the value, not the age). */
 export type Selection = DistributiveOmit<PlaceReading, 'ageMinutes' | 'stale'>; // DistributiveOmit from store/places.ts
-/** The heavy pass, as of snapshot.asOf; memoise per [snapshot, place, coords]. */
+/** The heavy pass, as of snapshot.asOf; memoise per [snapshot, place, coords]. Throws for (null, _, null) (review R12). */
 export function selectReading(place: Place | null, snapshot: StationsSnapshot, coords: LatLon | null): Selection;
 /** Ages and staleness against the live clock. */
 export function readingAt(selection: Selection, now: Date): PlaceReading;
@@ -280,12 +314,13 @@ export interface NowInputs {
   now: Date;
 }
 export function deriveNowState(inputs: NowInputs): NowState;
+/** Reads the singletons: useStationsSnapshot, useLocation, usePlaces, useNow (tests drive usePlaces through getState, review R11). */
 export function useNowReading(): NowState;
 ```
 
 Resolution rules (`selectReading` + `readingAt`):
 
-- **Station place:** find `provider` + `stationId` in `snapshot.stations`. Missing → `no_reading`, `station: null`. Found with `computeAqi(concentrationsOf(s))` null → `no_reading` with it. Otherwise `reading`, at any age (D6). `at` is the user's `coords` (distance from the user) or `null`; `distanceKm` is `haversineKm(at, s)` when both are located, else `null`.
+- **Station place:** look up `${provider}:${stationId}` in `snapshot.byId`. Missing → `no_reading`, `station: null`. Found with `computeAqi(concentrationsOf(s))` null → `no_reading` with it. Otherwise `reading`, at any age (D6). `at` is the user's `coords` (distance from the user) or `null`; `distanceKm` is `haversineKm(at, s)` when both are located, else `null`.
 - **Point place, or current location (`place: null`):** `at` is the point or `coords`. `nearestStation(stations, at, asOf)` → `reading`. Otherwise `nearestStation(stations, at, asOf, { accept: (s, n) => !isStale(s, n) })` → `no_reading` with it. Otherwise `no_monitor` with `nearestCity(snapshot.groups, at)` and `cityAverage` of its group (skipped if null).
 - **City place:** `findCity(snapshot.groups, place.city, { lat: place.lat, lon: place.lon })` → `city` with `cityAverage(group)`; null → `city` with `group`, `average` and `ageMinutes` all `null`.
 - `ageMinutes` is `ageMinutes(s, now) ?? Infinity`; `stale` is `isStale(s, now, NOW_STALE_MINUTES)`.
@@ -344,7 +379,7 @@ test('nearestCity distance is the minimum haversine over all groups', () => {
 
 **Files:**
 
-- Modify: `app/package.json`, `pnpm-lock.yaml`, `app/app.json`
+- Modify: `app/package.json`, `pnpm-lock.yaml`, `app/app.json`, `eslint.config.js`, `scripts/lint-smoke.mjs`
 - Create: `app/src/platform/location.ts`
 - Test: `app/__tests__/platformLocation.test.ts`, `app/__tests__/appConfig.test.ts`
 
@@ -354,11 +389,11 @@ test('nearestCity distance is the minimum haversine over all groups', () => {
 
 ```ts
 // platformLocation.test.ts — jest.mock('expo-location', () => ({ Accuracy: { Balanced: 3 }, getCurrentPositionAsync: jest.fn(), ... }))
-test('currentFix asks for Balanced accuracy without the settings dialog and maps the fix', async () => {
+test.each([false, true])('currentFix asks for Balanced accuracy, settings dialog %s, and maps the fix', async (allow) => {
   mocked.getCurrentPositionAsync.mockResolvedValue({ coords: { latitude: 28.6, longitude: 77.2 }, timestamp: 123 });
-  await expect(locationPlatform.currentFix()).resolves.toEqual({ lat: 28.6, lon: 77.2, at: 123 });
-  expect(mocked.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 3, mayShowUserSettingsDialog: false });
-});
+  await expect(locationPlatform.currentFix({ allowSettingsDialog: allow })).resolves.toEqual({ lat: 28.6, lon: 77.2, at: 123 });
+  expect(mocked.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 3, mayShowUserSettingsDialog: allow });
+}); // review R5
 test('lastKnownFix passes maxAge and maps null to null', ...);
 test('getPermission reads without prompting and maps granted and canAskAgain', ...);
 test('requestPermission maps a permanent denial to canAskAgain false', ...);
@@ -373,9 +408,10 @@ test('the expo-location plugin ships no iOS full-accuracy text and no Always per
 
 - [ ] **Step 4: Run** `pnpm --filter @airtruth/app exec jest __tests__/platformLocation.test.ts __tests__/appConfig.test.ts` → FAIL on assertions.
 - [ ] **Step 5: Implement** the wrapper (types from `expo-location` stay inside it) and add `"locationFullAccuracyPermission": false` to the plugin options (D11).
-- [ ] **Step 6: Check the native config** from `app/`: `EXPO_OFFLINE=1 pnpm exec expo config --type introspect` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo config --type introspect`). Expected: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` with the AirTruth sentence and no `NSLocationTemporaryUsageDescriptionDictionary` or `NSLocationAlways*` keys; `android.permissions` still lists `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`. Paste the relevant lines into the PR body and tick the #13 item.
-- [ ] **Step 7: Run** `pnpm check` → green.
-- [ ] **Step 8: Commit** `feat(app): expo-location wrapper and approximate location on iOS`.
+- [ ] **Step 6: Check the native config** from `app/`: `EXPO_OFFLINE=1 pnpm exec expo config --type introspect` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo config --type introspect`). Expected: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` with the AirTruth sentence and no `NSLocationTemporaryUsageDescriptionDictionary`, `NSLocationDefaultAccuracyReduced` (review R17) or `NSLocationAlways*` keys; `android.permissions` still lists `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`. Paste the relevant lines into the PR body and tick the #13 item.
+- [ ] **Step 7: The zustand boundary (D21, review R15).** First add the failing smoke cases to `scripts/lint-smoke.mjs`: `app/src/hooks/Smoke.ts` importing `zustand` and `zustand/react/shallow` → 2 × `no-restricted-imports`; `app/src/store/smoke.ts` importing `zustand` → none, and importing `expo-location` → 1; `app/src/platform/smoke.ts` importing `zustand` → 1. Run `pnpm lint:smoke` → those cases FAIL. Then split the `eslint.config.js` block as D21 says and run `pnpm lint:smoke` → all pass (CLAUDE.md gotcha).
+- [ ] **Step 8: Run** `pnpm check` → green.
+- [ ] **Step 9: Commit** `feat(app): expo-location wrapper and approximate location on iOS`.
 
 ### Task 3: The shared minute clock (#67)
 
@@ -393,6 +429,8 @@ test('the snapshot is the time floored to the minute and ticks at the next bound
 test('no timer runs without subscribers', ...); // jest.getTimerCount() === 0 before subscribe and after the last unsubscribe
 test('the clock stops ticking in the background and catches up on return', ...);
 // background, advance 5 min → listener not called and no timer; 'active' → snapshot is the current minute, listener called once
+test('a clock whose last subscriber left 5 minutes ago gives a new subscriber the current minute on first read', ...); // review R7
+test('getSnapshot returns the same value on repeated reads between ticks', ...);
 test('useNow returns the same Date object within a minute and a new one after it', ...); // renderHook + rerender
 test('property: for any start time the snapshot is a whole minute within the last 60 s', () => {
   fc.assert(fc.property(fc.integer({ min: 0, max: 4e12 }), (t) => {
@@ -430,13 +468,17 @@ test('start is idempotent: two calls read the permission once', ...);
 test('request() goes asking → granted and resolves with the coords', ...);
 test('request() after a permanent denial resolves denied with canAskAgain false', ...);
 test('a current fix slower than 10 s: previous coords kept, status granted', ...);
-test('a current fix slower than 10 s with no earlier fix: unavailable', ...);
-test('a fix that arrives after the timeout is dropped', ...); // resolve the hung promise later; coords unchanged
-test('location services off: unavailable, and no fix is requested', ...);
+test('a current fix slower than 10 s with no earlier fix: unavailable with servicesEnabled true', ...);
+test('a fix after the timer is still applied if no newer locate began', ...); // review R3
+test('a fix from a superseded locate is dropped', ...); // review R3
+test('automatic: location services off gives unavailable, servicesEnabled false, and no fix is requested', ...);
+test('automatic locates and refresh() never allow the settings dialog; request() does', ...); // review R5
+test('request() with services off asks anyway, and on failure reports servicesEnabled false', ...); // review R5
 test('a platform error gives unavailable and never rejects', ...);
 test('foregrounding after 5 minutes reuses the fix; after 11 minutes locates again', ...);
 test('permission revoked while in the background: denied and coords cleared', ...);
-test('a request during an automatic locate shares one in-flight fix', ...);
+test('a request during an automatic current fix shares that one in-flight fix', ...); // review R8
+test('a request during an automatic last-known lookup supersedes it with its own current fix', ...); // review R8
 // useLocation.test.tsx (jest.mock('../src/platform/location'))
 test('useLocation starts the shared store once for two consumers', ...); // getPermission called once
 test('useLocation re-renders with the coords once the fix arrives', ...);
@@ -477,21 +519,28 @@ test.each([[89, false], [90, false], [91, true]])('a reading %i minutes old is s
 test('a station place 3 hours in the future is stale with ageMinutes Infinity; such a station is never nearest', ...);
 test('selection is as of the snapshot: a 20-hour-old cache still resolves, stale, with its true age', ...); // Review Focus 1
 test('readingAt only re-ages: the same selection at a later minute changes ageMinutes and stale, not the station', ...);
-test('snapshotOf builds cityGroups once, as of fetchedAt', ...);
+test('snapshotOf builds cityGroups once, as of fetchedAt, and caches per result object', ...); // review R1
+test('snapshotOf indexes stations by provider and id', ...); // review R13
+test('selectReading(null, snapshot, null) throws', ...); // review R12
 // useNearest.test.tsx (staleAlternative is pure; the hook part uses a mocked useAllStations)
 test('a 100-minute-old station that is the only one in range has no alternative', ...);
 test('the alternative skips the station itself and monitors 90–120 minutes old, and returns a live one', ...);
 test('the alternative uses the live clock, not the snapshot', ...);
-test('useStaleAlternative is null for a null station or position', ...);
+test('a station place with location denied (at null) gets an alternative measured from the station', ...); // review R2
+test('useStaleAlternative is null for a null station, or with no position at all', ...);
 test('useStationsSnapshot returns the same snapshot until the query data changes', ...);
+test('two hooks over the same query data get the same snapshot object and cityGroups runs once', ...); // review R1
 // nowReading.property.test.ts
 test('distance: one reporting station d km away → reading iff haversine <= 25, else no_monitor', () => {
   fc.assert(fc.property(fc.double({ min: 0, max: 60, noNaN: true }), (d) => {
     const s = station({ ...northOf(HOME, d) });
     const r = resolvePlaceReading(null, snap([s]), HOME, new Date(NOW));
-    return r.kind === (haversineKm(HOME, s) <= NEAREST_MAX_KM ? 'reading' : 'no_monitor');
+    const km = haversineKm(HOME, s);
+    if (km > NEAREST_MAX_KM) return r.kind === 'no_monitor';
+    return r.kind === 'reading' && r.distanceKm === km; // review R10
   }));
 });
+test('the 25 km boundary is inclusive', ...); // a station whose haversine from HOME is exactly 25 → reading (review R10)
 test('age: a station a minutes old at asOf is chosen iff a <= 120, and stale iff its age at now > 90', () => {
   fc.assert(fc.property(fc.integer({ min: 0, max: 240 }), fc.integer({ min: 0, max: 180 }), (a, later) => {
     const s = station({ last_seen: seen(a) });
@@ -524,10 +573,12 @@ test('ageMinutes in a reading is never negative or NaN', ...);
 test('no place and location idle or asking → loading', ...);
 test('denied with no places → denied with its canAskAgain', ...);
 test('no place, granted, first fix in flight → loading', ...);
-test('no place and location unavailable → denied, reason unavailable', ...);
+test('no place and location unavailable → denied, reason services_off or no_fix by servicesEnabled', ...); // review R4
 test('a selected place resolves while location is denied', ...);
 test('a selectedKey naming no place counts as no place', ...);
 test('no data yet → loading; no data and the query failed → error errors.noData', ...);
+test('a selected place, a failed query and no cache → error errors.noData, not loading', ...); // review R6
+test('a successful result with no stations → error errors.noData, not no_monitor', ...); // review R9
 test('query error with cached data → offline: true and the cached reading', ...);
 test('failed providers surface as failedProviders, and fetchedAt is the snapshot\'s', ...);
 // the hook (QueryClientProvider + ApiDepsContext from app/test/apiFakes.ts;
@@ -537,7 +588,8 @@ test('R6 OAQ 403 on a feed → one re-handshake, then reading', ...);
 test('R6 one of five feeds answers 500 → reading from the other four, failedProviders [airview]', ...);
 test('R6 all feeds failing with no cache → error errors.noData', ...);
 test('R6 all feeds failing after a 20-hour-old cached result → offline reading, stale', ...); // Review Focus 1
-test('selecting a place switches the state; removing it falls back to the current location', ...); // real places store over createMMKV()
+test('selecting a place switches the state; removing it falls back to the current location', ...);
+// drives the usePlaces singleton through getState().add/select/remove, reset in afterEach (review R11)
 // #67 (jest.mock('@airtruth/aqi') with requireActual and jest.fn wrappers around nearestStation and cityGroups)
 test('re-rendering with the same data, inputs and minute calls neither nearestStation nor cityGroups', ...);
 test('a minute tick re-ages the reading without calling nearestStation or cityGroups', ...);
@@ -555,11 +607,11 @@ test('a new stations result calls cityGroups once and nearestStation once', ...)
 
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, `docs/superpowers/specs/2026-10-22-airtruth-design.md`, this plan (ticks)
 
-- [ ] **Step 1: Device check** on the Task 12 development build (no rebuild, P9), with Metro serving this branch (`expo start --dev-client`, `REACT_NATIVE_PACKAGER_HOSTNAME`, device-testing notes). There is no Now UI until Task 14, so temporarily render `JSON.stringify(useNowReading())` and `useLocation().status` in `app/app/(tabs)/index.tsx`, and never commit that edit. Check on the phone: a fresh install shows `denied` with `canAskAgain: true` and no prompt; tapping a temporary button calling `request()` prompts, then shows `reading` with a Delhi-area monitor; choosing "approximate" also gives a reading; airplane mode then a reload shows `offline: true` with the cached reading; denying twice gives `canAskAgain: false`; location services off gives `unavailable` without a system dialog. Revert `index.tsx` (`git diff` empty for it) and record the outcomes in the PR body.
+- [ ] **Step 1: Device check** on the Task 12 development build (no rebuild, P9), with Metro serving this branch (`expo start --dev-client`, `REACT_NATIVE_PACKAGER_HOSTNAME`, device-testing notes). There is no Now UI until Task 14, so temporarily render `JSON.stringify(useNowReading())` and `useLocation().status` in `app/app/(tabs)/index.tsx`, and never commit that edit. Check on the phone: a fresh install shows `denied` with `canAskAgain: true` and no prompt; tapping a temporary button calling `request()` prompts, then shows `reading` with a Delhi-area monitor; choosing "approximate" also gives a reading; airplane mode then a reload shows `offline: true` with the cached reading; denying twice gives `canAskAgain: false`; location services off gives `services_off` without a system dialog on open, and "Use my location" (`request()`) then shows Android's turn-on dialog; a cold fix indoors that takes over 10 s still lands when it arrives (review R3). Revert `index.tsx` (`git diff` empty for it) and record the outcomes in the PR body.
 - [ ] **Step 2: Docs sync** (CLAUDE.md: interfaces changed here).
   - Master plan, Task 13: replace the Interfaces block with a summary of this plan's interfaces and a pointer to it (as Tasks 11 and 12 do); Files gain `app/src/platform/location.ts`, `app/src/store/location.ts`, `app/src/hooks/useNow.ts`, `app/app.json`, the `@airtruth/aqi` changes and the test files; the `useLocation` line follows D9 (#65); the tests line says `failedProviders` (D4) and 89/90/91 minutes.
-  - Task 14: `failedProviders` replaces `partial`; the denied state has `reason` and `canAskAgain` ("Open settings" through `Linking.openSettings()` when it is false; "Turn on location" for `unavailable`); `useStaleAlternative(state.station, state.at)`; pull to refresh calls `refetch()` and `useLocation().refresh()`; `offline` means "could not refresh" (P5) until NetInfo; `errors.noData` and the rest of the Now copy go into `en.json` there; "updated at" reads `fetchedAt` and names `failedProviders` (#73).
-  - Task 15: `resolvePlaceReading(place, snapshot, coords, now)` from `useStationsSnapshot()` (D3), each row memoising `selectReading` per data update and `readingAt` per `useNow()` minute; the pinned row is `resolvePlaceReading(null, …)`.
+  - Task 14: `failedProviders` replaces `partial`; the denied state has `reason` (`denied`, `services_off` or `no_fix`, from `LocationSnapshot.servicesEnabled`) and `canAskAgain` ("Open settings" through `Linking.openSettings()` when it is false; "Turn on location" only for `services_off`, where "Use my location" calls `request()`, which can show Android's dialog; "Could not find your location" with a retry for `no_fix`) (review R4, R16); `useStaleAlternative(state.station, state.at)`, renamed from the master plan's `(station, coords)` because `at` is the position the reading was measured from, and a null `at` falls back to the station's own position (review R2, R16); pull to refresh calls `refetch()` and `useLocation().refresh()`; `offline` means "could not refresh" (P5) until NetInfo; `errors.noData` and the rest of the Now copy go into `en.json` there; "updated at" reads `fetchedAt` and names `failedProviders` (#73).
+  - Task 15: `resolvePlaceReading(place, snapshot, coords, now)` from `useStationsSnapshot()` (D3; every row shares the one cached snapshot, review R1), each row memoising `selectReading` per data update and `readingAt` per `useNow()` minute; the pinned row is `resolvePlaceReading(null, …)`.
   - Task 16: `userLocation` from `useLocation().coords`; build the feature collection per data update, `param` and `useNow()` minute (the Task 16 part of #67).
   - Task 17: for a city place, the worst station of `state.group` (null group: the empty state).
   - Task 18: "Allow location" calls `request()` and saves "Home" from the returned `coords`.
@@ -567,4 +619,4 @@ test('a new stations result calls cityGroups once and nearestStation once', ...)
   - Spec §7.1: offline shows the monitor chosen when the data was fetched, with its real age (D2); the location-denied state covers a permanent denial (open settings) and location services off; §14: the location is kept in memory only, and approximate location is enough (D11).
 - [ ] **Step 3: Run** `pnpm format`, then `pnpm check` → green.
 - [ ] **Step 4: Commit** `docs(docs): sync plan and spec for location and now-reading`. Push, and open the PR titled `feat(app): location and now-reading resolution` with `Closes #13`, `Closes #65` and `Part of #67`, the D11 introspect lines and the device-check outcomes. Write the body to a file and pass it with `gh pr create --body-file`.
-- [ ] **Step 5: Issues.** Comment on #13 that its "61 minutes" criterion is superseded by the 90-minute owner decision (D20) and tick its iOS item; comment on #67 which parts this PR closes (D13) and that Tasks 15 and 16 own the rest; note on #73 that `fetchedAt` is exposed for Task 14 (D19). Then run the final Fable review.
+- [ ] **Step 5: Issues.** Comment on #65 with the D22 follow-up (locate on foreground only while a coordinates consumer is mounted; done with this plan's review, 26 October). Comment on #13 that its "61 minutes" criterion is superseded by the 90-minute owner decision (D20) and tick its iOS item; comment on #67 which parts this PR closes (D13) and that Tasks 15 and 16 own the rest; note on #73 that `fetchedAt` is exposed for Task 14 (D19). Then run the final Fable review.
