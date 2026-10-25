@@ -85,6 +85,21 @@ An independent Fable review of the first draft (commit `c96ffe2`) found no Criti
 | R16 | The Task 14 sync missed the `useStaleAlternative` rename and the reasons | Task 7 Step 2, Task 14 bullet |
 | R17 | D11's check did not confirm `NSLocationDefaultAccuracyReduced` is absent | D11; Task 2 Step 6 |
 
+## Implementation notes (26 October)
+
+Built natively and test-first in this worktree, one commit per sub-task. Where the build differed from the text above:
+
+1. **`start()` returns the resulting `LocationSnapshot`** (the interface said `void`), so tests and Task 18 can await it. It stays idempotent: a second call returns the first call's promise.
+2. **`refresh()` also retries from `unavailable`.** `unavailable` is a granted permission without a fix, so pull to refresh after a timeout must try again. The "a fix from a superseded locate is dropped" test found this; "refresh() retries after a fix timed out" pins it.
+3. **Foregrounding while the prompt is open does not re-check the permission.** iOS sends `inactive` then `active` around its system alert, and the re-check would read "undetermined" and overwrite `asking` with `denied`. Pinned by "foregrounding while the permission prompt is open does not override it".
+4. **The in-flight entry is registered before its locate runs.** Otherwise `request()`, which has no await before its current fix, marked the previous entry as `current` and a following `refresh()` took a second fix. Pinned by "a refresh during a request's current fix joins it".
+5. **`useStaleAlternative` returns null unless the station is stale at 90 minutes**, so Task 14 can call it on every render and the per-minute lookup runs only for a stale reading (D13).
+6. **The memoisation tests are their own file**, `useNowReading.memo.test.tsx`, because they mock `@airtruth/aqi` (Babel's re-export getters cannot be spied on) and `useAllStations`. The R6 tests in `useNowReading.test.tsx` use the real `useAllStations` and mock only `useLocation` (tested on its own) and `useNow`. A mutation check (adding `now` to the selection memo's dependencies) made the minute-tick test fail, as it should.
+7. **One test oracle was corrected before it first passed:** the `no_monitor` test compared `nearestCity.aqi` with `computeAqi`, but a city average has no per-pollutant split (`subIndices: {}`, Task 3). It now compares with `cityAverage` and checks the number.
+8. **The Task 4 commit was amended once before the first push:** the test file's fake platform needed the `jest.Mocked` type and two lint fixes, which `pnpm check` caught after the commit had been made. Nothing red was pushed.
+9. **`pnpm lint:smoke` now has 16 cases** (4 new for D21). The three `no-restricted-imports` blocks share one pattern list.
+10. **Not run tonight:** the Task 7 Step 1 device check (no phone attached). The introspect check in Task 2 Step 6 did run: the iOS Info.plist lists only `NSLocationWhenInUseUsageDescription` (before the change it also had `NSLocationTemporaryUsageDescriptionDictionary`), and the Android permissions are identical before and after.
+
 ## Global Constraints
 
 - Domain rules come only from `@airtruth/aqi`. The app composes them and re-derives no AQI, band, validity, staleness or distance (CLAUDE.md).
@@ -180,10 +195,10 @@ export interface LocationSnapshot {
 }
 export interface LocationState extends LocationSnapshot {
   /** Idempotent: reads the permission without prompting and locates when granted (D8, D9). */
-  start(): void;
+  start(): Promise<LocationSnapshot>;
   /** User action: prompts if it can, then takes a current fix that may show Android's settings dialog. */
   request(): Promise<LocationSnapshot>;
-  /** Pull to refresh: a current fix when granted; never prompts, never shows a dialog. */
+  /** Pull to refresh: a current fix when granted or unavailable; never prompts, never shows a dialog. */
   refresh(): Promise<LocationSnapshot>;
 }
 export interface LocationDeps {
@@ -246,7 +261,7 @@ export function staleAlternative(
   at: LatLon,
   now: Date,
 ): Nearest | null;
-/** `at` null falls back to the station's own position (review R2); null without a station or any position. */
+/** `at` null falls back to the station's own position (review R2); null without a station or any position, or when the station is not stale at 90 minutes. */
 export function useStaleAlternative(station: Station | null, at: LatLon | null): Nearest | null;
 
 // app/src/hooks/useNowReading.ts
@@ -334,8 +349,8 @@ Resolution rules (`selectReading` + `readingAt`):
 - Modify: `packages/aqi/src/station.ts`, `packages/aqi/src/geo.ts`, `packages/aqi/src/index.ts`
 - Test: `packages/aqi/test/station.test.ts`, `packages/aqi/test/geo.test.ts`, `packages/aqi/test/station.property.test.ts` (new), `packages/aqi/test/geo.property.test.ts` (new)
 
-- [ ] **Step 1: Stub** `NOW_STALE_MINUTES = 0` and `nearestCity` returning `null`, and export both, so the tests fail on assertions.
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 1: Stub** `NOW_STALE_MINUTES = 0` and `nearestCity` returning `null`, and export both, so the tests fail on assertions.
+- [x] **Step 2: Write the failing tests**
 
 ```ts
 // station.test.ts
@@ -370,10 +385,10 @@ test('nearestCity distance is the minimum haversine over all groups', () => {
 
 `indiaPoint` is `fc.record({ lat: fc.double({ min: 6, max: 37, noNaN: true }), lon: fc.double({ min: 68, max: 98, noNaN: true }) })`.
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/aqi exec vitest run test/station.test.ts test/geo.test.ts test/station.property.test.ts test/geo.property.test.ts` → the new tests FAIL on assertions.
-- [ ] **Step 4: Implement.** `nearestCity` mirrors `nearestStation`'s guards (non-finite `at` → `null`; `>=` keeps the earlier group on a tie). JSDoc on `NOW_STALE_MINUTES` says why it is not `STALE_MINUTES`.
-- [ ] **Step 5: Run** `pnpm --filter @airtruth/aqi test` → PASS.
-- [ ] **Step 6: Commit** `feat(aqi): Now stale limit and nearest city`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/aqi exec vitest run test/station.test.ts test/geo.test.ts test/station.property.test.ts test/geo.property.test.ts` → the new tests FAIL on assertions.
+- [x] **Step 4: Implement.** `nearestCity` mirrors `nearestStation`'s guards (non-finite `at` → `null`; `>=` keeps the earlier group on a tie). JSDoc on `NOW_STALE_MINUTES` says why it is not `STALE_MINUTES`.
+- [x] **Step 5: Run** `pnpm --filter @airtruth/aqi test` → PASS.
+- [x] **Step 6: Commit** `feat(aqi): Now stale limit and nearest city`.
 
 ### Task 2: `fast-check`, the location wrapper and the iOS permission text
 
@@ -383,9 +398,9 @@ test('nearestCity distance is the minimum haversine over all groups', () => {
 - Create: `app/src/platform/location.ts`
 - Test: `app/__tests__/platformLocation.test.ts`, `app/__tests__/appConfig.test.ts`
 
-- [ ] **Step 1: Install** from the worktree root: `pnpm --filter @airtruth/app add -D fast-check@4.10.2`. Check that `git diff` shows only the app devDependency and lockfile importer lines, and no `minimumReleaseAgeExclude`.
-- [ ] **Step 2: Stub** `locationPlatform` (every method rejects with `new Error('stub')`).
-- [ ] **Step 3: Write the failing tests**
+- [x] **Step 1: Install** from the worktree root: `pnpm --filter @airtruth/app add -D fast-check@4.10.2`. Check that `git diff` shows only the app devDependency and lockfile importer lines, and no `minimumReleaseAgeExclude`.
+- [x] **Step 2: Stub** `locationPlatform` (every method rejects with `new Error('stub')`).
+- [x] **Step 3: Write the failing tests**
 
 ```ts
 // platformLocation.test.ts — jest.mock('expo-location', () => ({ Accuracy: { Balanced: 3 }, getCurrentPositionAsync: jest.fn(), ... }))
@@ -406,12 +421,12 @@ test('the expo-location plugin ships no iOS full-accuracy text and no Always per
 });
 ```
 
-- [ ] **Step 4: Run** `pnpm --filter @airtruth/app exec jest __tests__/platformLocation.test.ts __tests__/appConfig.test.ts` → FAIL on assertions.
-- [ ] **Step 5: Implement** the wrapper (types from `expo-location` stay inside it) and add `"locationFullAccuracyPermission": false` to the plugin options (D11).
-- [ ] **Step 6: Check the native config** from `app/`: `EXPO_OFFLINE=1 pnpm exec expo config --type introspect` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo config --type introspect`). Expected: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` with the AirTruth sentence and no `NSLocationTemporaryUsageDescriptionDictionary`, `NSLocationDefaultAccuracyReduced` (review R17) or `NSLocationAlways*` keys; `android.permissions` still lists `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`. Paste the relevant lines into the PR body and tick the #13 item.
-- [ ] **Step 7: The zustand boundary (D21, review R15).** First add the failing smoke cases to `scripts/lint-smoke.mjs`: `app/src/hooks/Smoke.ts` importing `zustand` and `zustand/react/shallow` → 2 × `no-restricted-imports`; `app/src/store/smoke.ts` importing `zustand` → none, and importing `expo-location` → 1; `app/src/platform/smoke.ts` importing `zustand` → 1. Run `pnpm lint:smoke` → those cases FAIL. Then split the `eslint.config.js` block as D21 says and run `pnpm lint:smoke` → all pass (CLAUDE.md gotcha).
-- [ ] **Step 8: Run** `pnpm check` → green.
-- [ ] **Step 9: Commit** `feat(app): expo-location wrapper and approximate location on iOS`.
+- [x] **Step 4: Run** `pnpm --filter @airtruth/app exec jest __tests__/platformLocation.test.ts __tests__/appConfig.test.ts` → FAIL on assertions.
+- [x] **Step 5: Implement** the wrapper (types from `expo-location` stay inside it) and add `"locationFullAccuracyPermission": false` to the plugin options (D11).
+- [x] **Step 6: Check the native config** from `app/`: `EXPO_OFFLINE=1 pnpm exec expo config --type introspect` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo config --type introspect`). Expected: `ios.infoPlist` has `NSLocationWhenInUseUsageDescription` with the AirTruth sentence and no `NSLocationTemporaryUsageDescriptionDictionary`, `NSLocationDefaultAccuracyReduced` (review R17) or `NSLocationAlways*` keys; `android.permissions` still lists `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`. Paste the relevant lines into the PR body and tick the #13 item.
+- [x] **Step 7: The zustand boundary (D21, review R15).** First add the failing smoke cases to `scripts/lint-smoke.mjs`: `app/src/hooks/Smoke.ts` importing `zustand` and `zustand/react/shallow` → 2 × `no-restricted-imports`; `app/src/store/smoke.ts` importing `zustand` → none, and importing `expo-location` → 1; `app/src/platform/smoke.ts` importing `zustand` → 1. Run `pnpm lint:smoke` → those cases FAIL. Then split the `eslint.config.js` block as D21 says and run `pnpm lint:smoke` → all pass (CLAUDE.md gotcha).
+- [x] **Step 8: Run** `pnpm check` → green.
+- [x] **Step 9: Commit** `feat(app): expo-location wrapper and approximate location on iOS`.
 
 ### Task 3: The shared minute clock (#67)
 
@@ -420,8 +435,8 @@ test('the expo-location plugin ships no iOS full-accuracy text and no Always per
 - Create: `app/src/hooks/useNow.ts`
 - Test: `app/__tests__/useNow.test.tsx`
 
-- [ ] **Step 1: Stub** `createMinuteClock` (snapshot `0`, `subscribe` returns a no-op) and `useNow` (returns `new Date(0)`).
-- [ ] **Step 2: Write the failing tests** (Jest modern fake timers; a fake `appState` whose listener the test drives)
+- [x] **Step 1: Stub** `createMinuteClock` (snapshot `0`, `subscribe` returns a no-op) and `useNow` (returns `new Date(0)`).
+- [x] **Step 2: Write the failing tests** (Jest modern fake timers; a fake `appState` whose listener the test drives)
 
 ```ts
 test('the snapshot is the time floored to the minute and ticks at the next boundary', ...);
@@ -440,10 +455,10 @@ test('property: for any start time the snapshot is a whole minute within the las
 });
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/useNow.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D12 with `useSyncExternalStore`, and `useMemo(() => new Date(ms), [ms])`. The singleton uses the real `Date.now`, timers and `AppState`.
-- [ ] **Step 5: Run** → PASS.
-- [ ] **Step 6: Commit** `feat(app): shared minute clock that sleeps in the background`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/useNow.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** per D12 with `useSyncExternalStore`, and `useMemo(() => new Date(ms), [ms])`. The singleton uses the real `Date.now`, timers and `AppState`.
+- [x] **Step 5: Run** → PASS.
+- [x] **Step 6: Commit** `feat(app): shared minute clock that sleeps in the background`.
 
 ### Task 4: The location store and `useLocation` (#65)
 
@@ -452,8 +467,8 @@ test('property: for any start time the snapshot is a whole minute within the las
 - Create: `app/src/store/location.ts`, `app/src/hooks/useLocation.ts`
 - Test: `app/__tests__/locationStore.test.ts`, `app/__tests__/useLocation.test.tsx`
 
-- [ ] **Step 1: Stub** `isFixFresh` (returns `false`), `createLocationStore` (state `idle`, every action resolving the current snapshot) and `useLocation`.
-- [ ] **Step 2: Write the failing tests.** A `fakePlatform()` returns `jest.fn`s with programmable answers; `now` is a variable the test moves; the timeout uses fake timers; a fake `appState` drives foregrounding. Each test calls `store.dispose()`.
+- [x] **Step 1: Stub** `isFixFresh` (returns `false`), `createLocationStore` (state `idle`, every action resolving the current snapshot) and `useLocation`.
+- [x] **Step 2: Write the failing tests.** A `fakePlatform()` returns `jest.fn`s with programmable answers; `now` is a variable the test moves; the timeout uses fake timers; a fake `appState` drives foregrounding. Each test calls `store.dispose()`.
 
 ```ts
 test('property: isFixFresh holds exactly when 0 <= now - at <= 10 min', () => {
@@ -484,10 +499,10 @@ test('useLocation starts the shared store once for two consumers', ...); // getP
 test('useLocation re-renders with the coords once the fix arrives', ...);
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/locationStore.test.ts __tests__/useLocation.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D8–D10. The singleton is `createLocationStore()` with the real wrapper, `Date.now`, timers and `AppState`; its `AppState` subscription is made by the first `start()`. `useLocation` calls `store.getState().start()` in an effect and reads the fields through `useLocationSnapshot(store)`, which applies `useShallow` inside `app/src/store/`.
-- [ ] **Step 5: Run** → PASS, then `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): shared location store that reuses a recent fix`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/locationStore.test.ts __tests__/useLocation.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** per D8–D10. The singleton is `createLocationStore()` with the real wrapper, `Date.now`, timers and `AppState`; its `AppState` subscription is made by the first `start()`. `useLocation` calls `store.getState().start()` in an effect and reads the fields through `useLocationSnapshot(store)`, which applies `useShallow` inside `app/src/store/`.
+- [x] **Step 5: Run** → PASS, then `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): shared location store that reuses a recent fix`.
 
 ### Task 5: Snapshot and place resolution
 
@@ -498,8 +513,8 @@ test('useLocation re-renders with the coords once the fix arrives', ...);
 
 `app/test/stations.ts` exports `NOW` (fixed epoch ms), `seen(minutesAgo, from = NOW)` (an ISO string with `+05:30`), `station(overrides)` (a CPCB reference station in Delhi with `pm25: 50`), `northOf(at, km)` and `snap(stations, asOfMs = NOW, failed = [])` (calls `snapshotOf`).
 
-- [ ] **Step 1: Stub** `snapshotOf` (empty groups), `selectReading`, `readingAt` and `resolvePlaceReading` (always `no_monitor` with `nearestCity: null`), and `staleAlternative` (always `null`).
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 1: Stub** `snapshotOf` (empty groups), `selectReading`, `readingAt` and `resolvePlaceReading` (always `no_monitor` with `nearestCity: null`), and `staleAlternative` (always `null`).
+- [x] **Step 2: Write the failing tests**
 
 ```ts
 // resolvePlaceReading.test.ts
@@ -553,10 +568,10 @@ test('clock skew: last_seen up to 10 minutes ahead reads as age 0; further ahead
 test('ageMinutes in a reading is never negative or NaN', ...);
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/resolvePlaceReading.test.ts __tests__/nowReading.property.test.ts __tests__/useNearest.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** the resolution rules above, D2, D3, D6, D14 and D15. `selectReading` never reads the live clock; `readingAt` never scans the station list.
-- [ ] **Step 5: Run** → PASS, then `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): place reading resolution as of the station snapshot`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/resolvePlaceReading.test.ts __tests__/nowReading.property.test.ts __tests__/useNearest.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** the resolution rules above, D2, D3, D6, D14 and D15. `selectReading` never reads the live clock; `readingAt` never scans the station list.
+- [x] **Step 5: Run** → PASS, then `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): place reading resolution as of the station snapshot`.
 
 ### Task 6: `useNowReading`, memoisation and the R6 failure modes
 
@@ -565,8 +580,8 @@ test('ageMinutes in a reading is never negative or NaN', ...);
 - Modify: `app/src/hooks/useNowReading.ts` (`deriveNowState`, `useNowReading`)
 - Test: `app/__tests__/useNowReading.test.tsx`
 
-- [ ] **Step 1: Stub** `deriveNowState` (always `loading`) and `useNowReading` (calls it).
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 1: Stub** `deriveNowState` (always `loading`) and `useNowReading` (calls it).
+- [x] **Step 2: Write the failing tests**
 
 ```ts
 // deriveNowState (pure)
@@ -596,10 +611,10 @@ test('a minute tick re-ages the reading without calling nearestStation or cityGr
 test('a new stations result calls cityGroups once and nearestStation once', ...);
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/useNowReading.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** per D7 and D13. `useNowReading` reads `useStationsSnapshot()`, `useLocation()`, the selected place from `usePlaces`, and `useNow()`.
-- [ ] **Step 5: Run** → PASS, then `pnpm check` → green.
-- [ ] **Step 6: Commit** `feat(app): location and now-reading resolution`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/useNowReading.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** per D7 and D13. `useNowReading` reads `useStationsSnapshot()`, `useLocation()`, the selected place from `usePlaces`, and `useNow()`.
+- [x] **Step 5: Run** → PASS, then `pnpm check` → green.
+- [x] **Step 6: Commit** `feat(app): location and now-reading resolution`.
 
 ### Task 7: Device check, docs, PR
 
@@ -608,7 +623,7 @@ test('a new stations result calls cityGroups once and nearestStation once', ...)
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, `docs/superpowers/specs/2026-10-22-airtruth-design.md`, this plan (ticks)
 
 - [ ] **Step 1: Device check** on the Task 12 development build (no rebuild, P9), with Metro serving this branch (`expo start --dev-client`, `REACT_NATIVE_PACKAGER_HOSTNAME`, device-testing notes). There is no Now UI until Task 14, so temporarily render `JSON.stringify(useNowReading())` and `useLocation().status` in `app/app/(tabs)/index.tsx`, and never commit that edit. Check on the phone: a fresh install shows `denied` with `canAskAgain: true` and no prompt; tapping a temporary button calling `request()` prompts, then shows `reading` with a Delhi-area monitor; choosing "approximate" also gives a reading; airplane mode then a reload shows `offline: true` with the cached reading; denying twice gives `canAskAgain: false`; location services off gives `services_off` without a system dialog on open, and "Use my location" (`request()`) then shows Android's turn-on dialog; a cold fix indoors that takes over 10 s still lands when it arrives (review R3). Revert `index.tsx` (`git diff` empty for it) and record the outcomes in the PR body.
-- [ ] **Step 2: Docs sync** (CLAUDE.md: interfaces changed here).
+- [x] **Step 2: Docs sync** (CLAUDE.md: interfaces changed here).
   - Master plan, Task 13: replace the Interfaces block with a summary of this plan's interfaces and a pointer to it (as Tasks 11 and 12 do); Files gain `app/src/platform/location.ts`, `app/src/store/location.ts`, `app/src/hooks/useNow.ts`, `app/app.json`, the `@airtruth/aqi` changes and the test files; the `useLocation` line follows D9 (#65); the tests line says `failedProviders` (D4) and 89/90/91 minutes.
   - Task 14: `failedProviders` replaces `partial`; the denied state has `reason` (`denied`, `services_off` or `no_fix`, from `LocationSnapshot.servicesEnabled`) and `canAskAgain` ("Open settings" through `Linking.openSettings()` when it is false; "Turn on location" only for `services_off`, where "Use my location" calls `request()`, which can show Android's dialog; "Could not find your location" with a retry for `no_fix`) (review R4, R16); `useStaleAlternative(state.station, state.at)`, renamed from the master plan's `(station, coords)` because `at` is the position the reading was measured from, and a null `at` falls back to the station's own position (review R2, R16); pull to refresh calls `refetch()` and `useLocation().refresh()`; `offline` means "could not refresh" (P5) until NetInfo; `errors.noData` and the rest of the Now copy go into `en.json` there; "updated at" reads `fetchedAt` and names `failedProviders` (#73).
   - Task 15: `resolvePlaceReading(place, snapshot, coords, now)` from `useStationsSnapshot()` (D3; every row shares the one cached snapshot, review R1), each row memoising `selectReading` per data update and `readingAt` per `useNow()` minute; the pinned row is `resolvePlaceReading(null, …)`.
@@ -617,6 +632,6 @@ test('a new stations result calls cityGroups once and nearestStation once', ...)
   - Task 18: "Allow location" calls `request()` and saves "Home" from the returned `coords`.
   - File structure: `src/hooks/{useLocation.ts,useNearest.ts,useNowReading.ts,useNow.ts}`, `src/store/{…,location.ts}`, `src/platform/location.ts`.
   - Spec §7.1: offline shows the monitor chosen when the data was fetched, with its real age (D2); the location-denied state covers a permanent denial (open settings) and location services off; §14: the location is kept in memory only, and approximate location is enough (D11).
-- [ ] **Step 3: Run** `pnpm format`, then `pnpm check` → green.
+- [x] **Step 3: Run** `pnpm format`, then `pnpm check` → green.
 - [ ] **Step 4: Commit** `docs(docs): sync plan and spec for location and now-reading`. Push, and open the PR titled `feat(app): location and now-reading resolution` with `Closes #13`, `Closes #65` and `Part of #67`, the D11 introspect lines and the device-check outcomes. Write the body to a file and pass it with `gh pr create --body-file`.
 - [ ] **Step 5: Issues.** Comment on #65 with the D22 follow-up (locate on foreground only while a coordinates consumer is mounted; done with this plan's review, 26 October). Comment on #13 that its "61 minutes" criterion is superseded by the 90-minute owner decision (D20) and tick its iOS item; comment on #67 which parts this PR closes (D13) and that Tasks 15 and 16 own the rest; note on #73 that `fetchedAt` is exposed for Task 14 (D19). Then run the final Fable review.
