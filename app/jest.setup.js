@@ -5,3 +5,17 @@ jest.mock('expo-font', () => ({
   isLoaded: () => true,
   loadAsync: () => Promise.resolve(),
 }));
+
+// react-native-mmkv imports react-native-nitro-modules at module level, and
+// Nitro looks up its native module there, which throws under Jest. MMKV itself
+// switches to an in-memory store under Jest, so it never calls Nitro
+// (Task 12 plan, P1).
+jest.mock('react-native-nitro-modules', () => ({ NitroModules: {} }));
+
+// jest-expo's automock leaves getRandomValues' array untouched (all zeros),
+// so every "random" id under Jest would be "AAAA…". Fill it from Node's
+// crypto instead; tests that need fixed bytes mock expo-crypto themselves.
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  getRandomValues: (array) => require('node:crypto').getRandomValues(array),
+}));

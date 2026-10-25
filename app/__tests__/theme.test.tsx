@@ -2,6 +2,7 @@ import { BAND_COLORS as AQI_BAND_COLORS } from '@airtruth/aqi';
 import { renderHook } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 
+import { useSettings } from '../src/store/settings';
 import { BAND_COLORS, TOKENS } from '../src/theme/tokens';
 import { resolveTheme, useTheme } from '../src/theme/useTheme';
 
@@ -61,4 +62,28 @@ test('useTheme renders dark when the OS reports no scheme', async () => {
   const { result } = await renderHook(() => useTheme());
 
   expect(result.current.name).toBe('dark');
+});
+
+describe('the settings override', () => {
+  afterEach(() => {
+    useSettings.setState({ theme: 'system' });
+  });
+
+  test('useTheme is dark when the system is light and the setting is dark', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    useSettings.getState().set('theme', 'dark');
+
+    const { result } = await renderHook(() => useTheme());
+
+    expect(result.current).toEqual({ name: 'dark', colors: TOKENS.dark });
+  });
+
+  test('useTheme is light when the system is dark and the setting is light', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    useSettings.getState().set('theme', 'light');
+
+    const { result } = await renderHook(() => useTheme());
+
+    expect(result.current.name).toBe('light');
+  });
 });

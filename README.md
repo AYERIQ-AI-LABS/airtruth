@@ -71,7 +71,7 @@ Per-workspace instructions are added as each workspace lands:
 
 - `packages/aqi`: `pnpm --filter @airtruth/aqi test`
 - `worker`: `pnpm --filter @airtruth/worker test`; running it locally and deploying it are in [worker/README.md](worker/README.md)
-- `app`: `pnpm --filter @airtruth/app test`; running it in Expo Go is in
+- `app`: `pnpm --filter @airtruth/app test`; running it in an EAS development build is in
   [app/README.md](app/README.md) (MapLibre needs no key, Google Maps activates
   when `GOOGLE_MAPS_API_KEY` is supplied)
 

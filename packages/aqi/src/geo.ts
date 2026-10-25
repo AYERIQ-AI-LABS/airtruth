@@ -139,6 +139,11 @@ export function cityGroups(
   return [...byName.values()].flatMap(splitByDistance);
 }
 
+/** Two saved cities are one when findCity would match them: same name, within CITY_SPLIT_KM. */
+export function sameCity(a: LatLon & { city: string }, b: LatLon & { city: string }): boolean {
+  return cityKey(a.city) === cityKey(b.city) && haversineKm(a, b) <= CITY_SPLIT_KM;
+}
+
 /**
  * The group a saved city place means: the same name, with the centroid closest
  * to `near` (the centroid saved with the place) and within CITY_SPLIT_KM of it.
