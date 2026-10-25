@@ -1,0 +1,265 @@
+import { DEFAULT_REMOTE_CONFIG, type RemoteConfig } from '@airtruth/aqi';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
+
+import { ApiDepsContext } from '../src/api/context';
+import type { ApiDeps } from '../src/api/deps';
+import { createQueryClient } from '../src/api/queryClient';
+import { REMOTE_CONFIG_KEY, type ConfigFailure } from '../src/config/remote';
+import { RemoteConfigProvider, useRemoteConfig } from '../src/config/useRemoteConfig';
+import { calledUrls, makeDeps, NOW, WORKER, type Answer } from '../test/apiFakes';
+import { newConfigKeyPair, type ConfigKeyPair } from '../test/configFakes';
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+const body = (c: Partial<RemoteConfig>) => JSON.stringify({ ...DEFAULT_REMOTE_CONFIG, ...c });
+const blob = (b: string | null, checkedAt: number, failure: ConfigFailure | null = null) =>
+  JSON.stringify({ body: b, checkedAt, failure });
+
+let key: ConfigKeyPair;
+beforeAll(async () => {
+  key = await newConfigKeyPair();
+});
+
+async function signed(text: string): Promise<Response> {
+  return new Response(text, {
+    status: 200,
+    headers: { 'X-Config-Signature': await key.sign(text) },
+  });
+}
+
+// The mount check runs from requestIdleCallback (D9, R13); tests run it by hand.
+interface Idle {
+  requestIdleCallback?: unknown;
+  cancelIdleCallback?: unknown;
+}
+let idle: (() => void)[];
+let appStateHandler: ((s: AppStateStatus) => void) | undefined;
+let removeListener: jest.Mock;
+let cancelIdle: jest.Mock;
+beforeEach(() => {
+  idle = [];
+  cancelIdle = jest.fn();
+  (globalThis as Idle).requestIdleCallback = jest.fn((cb: () => void) => {
+    idle.push(cb);
+    return idle.length;
+  });
+  (globalThis as Idle).cancelIdleCallback = cancelIdle;
+  removeListener = jest.fn();
+  appStateHandler = undefined;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, h) => {
+    appStateHandler = h as (s: AppStateStatus) => void;
+    return { remove: removeListener };
+  });
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+const runIdle = async () => {
+  await act(async () => {
+    for (const cb of idle.splice(0)) cb();
+  });
+};
+const foreground = async (state: AppStateStatus = 'active') => {
+  await act(async () => {
+    appStateHandler?.(state);
+  });
+};
+/** Lets a resolved fetch reach the provider's state. */
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+
+function setup(route: (url: string) => Answer | Promise<Answer>, o: Partial<ApiDeps> = {}) {
+  let now = NOW;
+  const deps = makeDeps(route, { now: () => now, ...o });
+  const client: QueryClient = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <ApiDepsContext.Provider value={deps}>
+        <RemoteConfigProvider publicKey={key.publicKey} appVersion="1.0.0">
+          {children}
+        </RemoteConfigProvider>
+      </ApiDepsContext.Provider>
+    </QueryClientProvider>
+  );
+  return {
+    deps,
+    client,
+    wrapper,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+
+test('outside any provider, useRemoteConfig is the bundled default', async () => {
+  const { result } = await renderHook(() => useRemoteConfig());
+  expect(result.current).toEqual(DEFAULT_REMOTE_CONFIG);
+});
+
+test('the first render already has the cached config, before any fetch', async () => {
+  const s = setup(() => 'hang');
+  s.deps.store.set(
+    REMOTE_CONFIG_KEY,
+    blob(body({ maintenanceMessage: 'Planned work' }), NOW - 2 * HOUR),
+  );
+  const seen: RemoteConfig[] = [];
+  await renderHook(
+    () => {
+      const c = useRemoteConfig();
+      seen.push(c);
+      return c;
+    },
+    { wrapper: s.wrapper },
+  );
+  expect(seen[0]?.maintenanceMessage).toBe('Planned work');
+});
+
+test('the mount check waits for the idle callback (R13)', async () => {
+  const s = setup(() => signed(body({ dataPath: 'proxy' })));
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  expect(s.deps.fetch).not.toHaveBeenCalled();
+  expect(idle).toHaveLength(1);
+  await runIdle();
+  await settle();
+  expect(calledUrls(s.deps.fetch)).toEqual([`${WORKER}/v1/config?t=${NOW}`]);
+});
+
+test('mount with no record fetches once and applies it; a second mount inside the hour does not fetch', async () => {
+  const s = setup(() => signed(body({ dataPath: 'proxy' })));
+  const first = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await settle();
+  expect(first.result.current.dataPath).toBe('proxy');
+  await first.unmount();
+  s.advance(HOUR - 1);
+  const second = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  expect(second.result.current.dataPath).toBe('proxy');
+  await runIdle();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('a foreground after an hour fetches, and the new config reaches the hook', async () => {
+  let text = body({});
+  const s = setup(() => signed(text));
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await settle();
+  text = body({ maintenanceMessage: 'Back soon' });
+  s.advance(HOUR - 1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  s.advance(1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(2);
+  expect(result.current.maintenanceMessage).toBe('Back soon');
+});
+
+test('an AppState change that is not "active" does nothing', async () => {
+  const s = setup(() => signed(body({})));
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await foreground('background');
+  await settle();
+  expect(s.deps.fetch).not.toHaveBeenCalled();
+});
+
+test('two checks at once make one fetch (single flight)', async () => {
+  let release: (() => void) | undefined;
+  const s = setup(
+    () =>
+      new Promise<Answer>((resolve) => {
+        release = () => void signed(body({})).then(resolve);
+      }),
+  );
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await foreground();
+  await foreground();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  await act(async () => release?.());
+  await settle();
+});
+
+test('after a network failure, a foreground 5 minutes later fetches again (R7)', async () => {
+  let ok = false;
+  const s = setup(() => (ok ? signed(body({ dataPath: 'proxy' })) : 'network'));
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  ok = true;
+  s.advance(5 * MIN - 1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  s.advance(1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(2);
+  expect(result.current.dataPath).toBe('proxy');
+});
+
+// Review Focus 3: a mistaken block can be undone without a restart.
+test('blocked: inside 5 minutes nothing is fetched; 5 minutes later a lowered minAppVersion unblocks', async () => {
+  const s = setup(() => signed(body({ minAppVersion: '1.0.0' })));
+  s.deps.store.set(REMOTE_CONFIG_KEY, blob(body({ minAppVersion: '9.0.0' }), NOW));
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  expect(result.current.minAppVersion).toBe('9.0.0');
+  await runIdle();
+  s.advance(5 * MIN - 1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).not.toHaveBeenCalled();
+  s.advance(1);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  expect(result.current.minAppVersion).toBe('1.0.0');
+});
+
+test('a dataPath change invalidates ["stations"]; an identical config keeps the same object', async () => {
+  let text = body({});
+  const s = setup(() => signed(text));
+  const invalidate = jest.spyOn(s.client, 'invalidateQueries');
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  const before = result.current;
+  await runIdle();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(result.current).toBe(before);
+  text = body({ dataPath: 'proxy' });
+  s.advance(HOUR);
+  await foreground();
+  await settle();
+  expect(result.current.dataPath).toBe('proxy');
+  expect(invalidate).toHaveBeenCalledTimes(1);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['stations'] });
+});
+
+test('with no worker URL nothing is fetched, ever', async () => {
+  const s = setup(() => signed(body({})), { workerUrl: null });
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  s.advance(2 * HOUR);
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).not.toHaveBeenCalled();
+});
+
+test('unmount removes the AppState listener and cancels a pending idle callback', async () => {
+  const s = setup(() => signed(body({})));
+  const { unmount } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await unmount();
+  expect(removeListener).toHaveBeenCalledTimes(1);
+  expect(cancelIdle).toHaveBeenCalledWith(1);
+});
