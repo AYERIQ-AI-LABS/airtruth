@@ -50,6 +50,7 @@ A pnpm monorepo, TypeScript strict throughout. `packages/aqi` (`@airtruth/aqi`) 
 ## Gotchas
 
 - A new worktree has no `node_modules`. Run `pnpm install --frozen-lockfile` before testing.
+- The app no longer runs in Expo Go, because MMKV is native. It runs in the EAS development build (`app/README.md`). Only a native change needs a new `eas build`; JavaScript reloads through Metro. Under Jest, `jest.setup.js` mocks `react-native-nitro-modules`, or importing MMKV throws.
 - The pre-commit hook runs ESLint and Prettier on staged files and folds its rewrites into the commit. Check them with `git show HEAD`, not `git diff`, which shows nothing afterwards.
 - Run `expo install`, `expo install --check` and `expo-doctor` with `EXPO_OFFLINE=1` set on the same command line. Online, they take Expo's newest patches, which can be under pnpm's one-day release age, and pnpm then quietly writes `minimumReleaseAgeExclude` entries. Never commit those (Task 10 plan, D4).
 - After you edit `eslint.config.js`, run `pnpm lint:smoke`. It proves the config on app-, worker- and package-shaped files that do not exist in the repo yet.

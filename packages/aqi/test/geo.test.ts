@@ -8,6 +8,7 @@ import {
   isStale,
   nearestStation,
   parseFeed,
+  sameCity,
   type Located,
   type Station,
 } from '../src';
@@ -215,4 +216,13 @@ test('cityAverage names dominant from the earlier station when the worst AQI tie
 test('cityAverage is null for a hand-built group with no reading', () => {
   const s = empty(crri!) as Located;
   expect(cityAverage({ city: 'Delhi', centroid: atCrri, stations: [s] })).toBeNull();
+});
+
+test.each([
+  ['the same name and spot', 'Delhi', 28.61, 77.21, true],
+  ['case and spaces differ, as findCity ignores them', ' delhi ', 28.637, 77.21, true],
+  ['the same name 200 km away', 'Delhi', 30.41, 77.21, false],
+  ['another name at the same spot', 'Noida', 28.61, 77.21, false],
+] as const)('sameCity: %s', (_, city, lat, lon, expected) => {
+  expect(sameCity({ city: 'Delhi', lat: 28.61, lon: 77.21 }, { city, lat, lon })).toBe(expected);
 });

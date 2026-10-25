@@ -39,6 +39,7 @@ export {
   haversineKm,
   NEAREST_MAX_KM,
   nearestStation,
+  sameCity,
 } from './geo';
 export type { CityAverage, CityGroup, LatLon, Nearest, NearestOptions, StationFilter } from './geo';
 export {
@@ -54,8 +55,11 @@ export { DISCLAIMER_EN, getAdvice } from './advice';
 export { RemoteConfigSchema } from './config';
 export type { RemoteConfig } from './config';
 export {
+  DigestTimeSchema,
   InstallIdSchema,
   MAX_PLACES,
+  PLACE_NAME_MAX,
+  placeName,
   PlaceSchema,
   RegistrationSchema,
   roundCoord,

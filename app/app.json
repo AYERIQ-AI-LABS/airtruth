@@ -2,6 +2,7 @@
   "expo": {
     "name": "AirTruth",
     "slug": "airtruth",
+    "owner": "ayeriq-ai-labs",
     "scheme": "airtruth",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -38,7 +39,10 @@
       "typedRoutes": true
     },
     "extra": {
-      "configPublicKey": "UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE"
+      "configPublicKey": "UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE",
+      "eas": {
+        "projectId": "06c045fd-6e76-4eb6-8d18-c483cb828955"
+      }
     }
   }
 }

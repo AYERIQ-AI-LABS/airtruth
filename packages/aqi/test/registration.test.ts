@@ -1,6 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { InstallIdSchema, MAX_PLACES, RegistrationSchema, roundCoord } from '../src/index';
+import {
+  DigestTimeSchema,
+  InstallIdSchema,
+  MAX_PLACES,
+  PLACE_NAME_MAX,
+  PlaceSchema,
+  placeName,
+  RegistrationSchema,
+  roundCoord,
+} from '../src/index';
 
 const point = (key: string, lat = 28.5512005, lon = 77.2735737) => ({
   kind: 'point',
@@ -119,5 +128,61 @@ describe('InstallIdSchema', () => {
     ['a slash', 'abcdefghijklmno/', false],
   ])('%s', (_name, id, ok) => {
     expect(InstallIdSchema.safeParse(id).success).toBe(ok);
+  });
+});
+
+describe('placeName', () => {
+  test.each([
+    ['  Home  ', 'Home'],
+    ['', null],
+    ['   ', null],
+    ['a'.repeat(41), 'a'.repeat(40)],
+    // The cut at 40 leaves a trailing space, which is trimmed too.
+    ['a'.repeat(39) + ' b', 'a'.repeat(39)],
+    // The cut would split the surrogate pair, so the half is dropped.
+    ['a'.repeat(39) + '😀', 'a'.repeat(39)],
+    // Lone surrogates anywhere in the input are dropped as well.
+    ['ab\uD83D', 'ab'],
+    ['ab\uDE00', 'ab'],
+    ['a\uD83Db', 'ab'],
+    ['\uDE00\uD83D', null],
+    ['😀'.repeat(20), '😀'.repeat(20)],
+  ])('placeName(%j) is %j', (raw, expected) => {
+    expect(placeName(raw)).toBe(expected);
+  });
+
+  // Lone surrogate: a high one not followed by a low one, or a low one not
+  // preceded by a high one.
+  const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  // Single UTF-16 code units, so the input can hold lone surrogates and split pairs.
+  const codeUnit = fc.nat(0xffff).map((n) => String.fromCharCode(n));
+  const raws = fc.oneof(
+    fc.string({ unit: 'binary', maxLength: 120 }),
+    fc.string({ unit: codeUnit, maxLength: 120 }),
+  );
+
+  test('a placeName result is well-formed and satisfies PlaceSchema names', () => {
+    fc.assert(
+      fc.property(raws, (raw) => {
+        const name = placeName(raw);
+        if (name === null) return true;
+        return (
+          name.length <= PLACE_NAME_MAX &&
+          name === name.trim() &&
+          !LONE_SURROGATE.test(name) &&
+          PlaceSchema.safeParse({ ...point('k'), name }).success
+        );
+      }),
+    );
+  });
+});
+
+describe('DigestTimeSchema', () => {
+  test.each(['07:30', '00:00', '23:59'])('accepts %s', (t) => {
+    expect(DigestTimeSchema.safeParse(t).success).toBe(true);
+  });
+
+  test.each(['7:30', '24:00', '07:60', '07:30 ', ''])('rejects %j', (t) => {
+    expect(DigestTimeSchema.safeParse(t).success).toBe(false);
   });
 });
