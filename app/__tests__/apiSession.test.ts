@@ -170,6 +170,51 @@ test('both fail, stored session 10 minutes from expiry → stored returned', asy
   expect(session.signature).toContain('Signature=old');
 });
 
+test('after a failed refresh, the stored session serves without refetching for 60 s', async () => {
+  let t = NOW_SEC * 1000;
+  const deps = makeDeps(
+    routes(
+      () => status(500),
+      () => status(500),
+    ),
+    { now: () => t },
+  );
+  deps.store.set('session', stored('old', NOW_SEC + 600));
+  await getSignature(deps);
+  expect(deps.fetch).toHaveBeenCalledTimes(2);
+  t += 59_000;
+  await expect(getSignature(deps)).resolves.toMatchObject({
+    signature: signature('old', NOW_SEC + 600),
+  });
+  expect(deps.fetch).toHaveBeenCalledTimes(2);
+  t += 1_000;
+  await getSignature(deps);
+  expect(deps.fetch).toHaveBeenCalledTimes(4);
+});
+
+test('the cool-down never serves a rejected signature', async () => {
+  const deps = makeDeps(
+    routes(
+      () => status(500),
+      () => json(handshakeBody()),
+    ),
+  );
+  deps.store.set('session', stored('old', NOW_SEC + 600));
+  deps.fetch.mockClear();
+  // First refresh fails (worker 500, handshake 500), starting the cool-down.
+  const failing = makeDeps(
+    routes(
+      () => status(500),
+      () => status(500),
+    ),
+    { store: deps.store },
+  );
+  await getSignature(failing);
+  await expect(getSignature(deps, signature('old', NOW_SEC + 600))).resolves.toMatchObject({
+    signature: signature('direct'),
+  });
+});
+
 test('both fail, stored session is the rejected one → ApiError "no session"', async () => {
   const deps = makeDeps(
     routes(

@@ -10,10 +10,16 @@ export const HANDSHAKE_URL =
 export const PROVIDERS: readonly ProviderId[] = ProviderId.options;
 /** A session this close to its `Expires` is refreshed. */
 export const REFRESH_MARGIN_SECONDS = 1800;
-/** Per attempt, for data files (the cpcb feed is about 240 KB). */
-export const FETCH_TIMEOUT_MS = 30_000;
+/**
+ * Per attempt, for data files, body included. A hang guard, not a speed
+ * target: the five feeds are about 455 KB uncompressed, downloaded in
+ * parallel, so a congested link needs well over 30 s (Task 11 final review).
+ */
+export const FETCH_TIMEOUT_MS = 60_000;
 /** Per attempt, for the worker session and the handshake. */
 export const SESSION_TIMEOUT_MS = 10_000;
+/** After a failed refresh, a still-valid stored session serves without retrying for this long. */
+export const REFRESH_BACKOFF_MS = 60_000;
 
 /** `extra.workerUrl` as an https origin without a trailing slash; null when absent or invalid. */
 export function workerUrlFrom(extra: Record<string, unknown>): string | null {

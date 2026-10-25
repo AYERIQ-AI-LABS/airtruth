@@ -190,14 +190,34 @@ test('network error three times → ApiError 0 "network"', async () => {
   expect(await pending).toMatchObject({ status: 0, message: 'network' });
 });
 
-test('a hung fetch is aborted at 30 s and retried', async () => {
+test('a hung fetch is aborted at 60 s and retried', async () => {
   const deps = setup(['hang', ok()]);
   const pending = fetchJson(deps, PATH, S);
-  await jest.advanceTimersByTimeAsync(29_999);
+  await jest.advanceTimersByTimeAsync(59_999);
   expect(dataCalls(deps.fetch)).toHaveLength(1);
   await jest.advanceTimersByTimeAsync(1 + 1000);
   await expect(pending).resolves.toEqual({ ok: true });
   expect(dataCalls(deps.fetch)).toHaveLength(2);
+});
+
+test('a slow 45 s download on a congested link is not aborted (60 s data timeout)', async () => {
+  const slow = new Promise<Answer>((resolve) => setTimeout(() => resolve(ok()), 45_000));
+  const deps = setup([]);
+  deps.fetch.mockImplementationOnce(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = await Promise.race([
+      slow,
+      new Promise<never>((_, reject) =>
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        ),
+      ),
+    ]);
+    return answer as Response;
+  });
+  const pending = fetchJson(deps, PATH, S);
+  await jest.advanceTimersByTimeAsync(45_000);
+  await expect(pending).resolves.toEqual({ ok: true });
+  expect(deps.fetch).toHaveBeenCalledTimes(1);
 });
 
 test('404 → ApiError 404, no retry', async () => {

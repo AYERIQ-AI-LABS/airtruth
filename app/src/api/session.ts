@@ -2,7 +2,12 @@
 // handshake, cached in the store until 30 minutes before it expires.
 import { z } from 'zod';
 
-import { HANDSHAKE_URL, REFRESH_MARGIN_SECONDS, SESSION_TIMEOUT_MS } from './config';
+import {
+  HANDSHAKE_URL,
+  REFRESH_BACKOFF_MS,
+  REFRESH_MARGIN_SECONDS,
+  SESSION_TIMEOUT_MS,
+} from './config';
 import type { ApiDeps, KeyValueStore } from './deps';
 import { ApiError } from './errors';
 
@@ -23,6 +28,8 @@ const SessionSchema = HandshakeSchema.extend({ expiresAt: z.number().int() });
 
 /** One refresh at a time per store: five feeds refused at once cause one handshake. */
 const inflight = new WeakMap<KeyValueStore, Promise<Session>>();
+/** When the last refresh failed, per store, so an outage does not stall every fetch. */
+const failedAt = new WeakMap<KeyValueStore, number>();
 
 const toSeconds = (ms: number): number => Math.floor(ms / 1000);
 
@@ -86,8 +93,10 @@ async function refresh(
   session ??= await fromHandshake(deps);
   if (session != null) {
     deps.store.set(SESSION_KEY, JSON.stringify(session));
+    failedAt.delete(deps.store);
     return session;
   }
+  failedAt.set(deps.store, deps.now());
   // Refreshing failed: a stored session still inside its validity serves,
   // unless it is the one OAQ refused.
   if (stored != null && stored.signature !== rejected && stored.expiresAt > toSeconds(deps.now())) {
@@ -103,8 +112,19 @@ async function refresh(
  */
 export async function getSignature(deps: ApiDeps, rejected?: string): Promise<Session> {
   const stored = readStored(deps.store);
-  if (stored != null && isFresh(stored, deps.now())) {
-    if (rejected == null || stored.signature !== rejected) return stored;
+  const usable = stored != null && (rejected == null || stored.signature !== rejected);
+  if (usable && isFresh(stored, deps.now())) return stored;
+  // Inside its last 30 minutes, a stored session still serves while a recent
+  // refresh failed: without this, an OAQ outage costs every fetch 20 s of
+  // timeouts before it falls back to the same session.
+  const lastFailure = failedAt.get(deps.store);
+  if (
+    usable &&
+    stored.expiresAt > toSeconds(deps.now()) &&
+    lastFailure != null &&
+    deps.now() - lastFailure < REFRESH_BACKOFF_MS
+  ) {
+    return stored;
   }
   const running = inflight.get(deps.store);
   if (running) return running;
