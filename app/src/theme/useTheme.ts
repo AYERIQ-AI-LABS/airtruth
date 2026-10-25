@@ -1,5 +1,6 @@
 import { useColorScheme, type ColorSchemeName } from 'react-native';
 
+import { useSettings } from '../store/settings';
 import { TOKENS, type ThemeName, type ThemeSetting, type Tokens } from './tokens';
 
 // An explicit setting wins. 'system' follows the OS; when the OS reports no
@@ -14,6 +15,7 @@ export function resolveTheme(
 
 // The colours are `colors`, not `t`, so screens can also take `t` from useTranslation().
 export function useTheme(): { name: ThemeName; colors: Tokens } {
-  const name = resolveTheme(useColorScheme());
+  const setting = useSettings((s) => s.theme);
+  const name = resolveTheme(useColorScheme(), setting);
   return { name, colors: TOKENS[name] };
 }
