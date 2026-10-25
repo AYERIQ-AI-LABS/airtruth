@@ -54,8 +54,11 @@ export { DISCLAIMER_EN, getAdvice } from './advice';
 export { RemoteConfigSchema } from './config';
 export type { RemoteConfig } from './config';
 export {
+  DigestTimeSchema,
   InstallIdSchema,
   MAX_PLACES,
+  PLACE_NAME_MAX,
+  placeName,
   PlaceSchema,
   RegistrationSchema,
   roundCoord,
