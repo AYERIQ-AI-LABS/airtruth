@@ -44,3 +44,7 @@ CREATE TABLE push_tickets (
 );
 
 CREATE INDEX push_tickets_created_at ON push_tickets (created_at);
+
+-- The default remote config (A3), served signed by GET /v1/config. Updated
+-- with `wrangler d1 execute` (docs/api/worker-v1.md).
+INSERT INTO meta (key, value) VALUES ('config', '{"version":1,"minAppVersion":"1.0.0","dataPath":"direct","defaultMapEngine":"google","maintenanceMessage":null,"flags":{}}');

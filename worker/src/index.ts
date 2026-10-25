@@ -9,6 +9,7 @@ import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 import { withCronLock } from './lock';
+import { ConfigKeyError, readConfigBody, signConfig } from './config';
 import { log } from './log';
 import { checkReceipts } from './receipts';
 
@@ -62,6 +63,31 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     const station = stations.find((s) => s.id === id);
     if (!station) return c.json({ error: 'unknown station' }, 404, NO_STORE);
     return c.json(stationAqi(station, t), 200, { 'Cache-Control': 'public, max-age=300' });
+  });
+
+  // Signed remote config (A3). Nothing is served unless the stored text is
+  // valid and signed; the app keeps its last good config meanwhile.
+  v1.get('/config', async (c) => {
+    const unavailable = () => c.json({ error: 'config unavailable' }, 503, NO_STORE);
+    if (!c.env.CONFIG_SIGNING_KEY) {
+      log('config_key_missing');
+      return unavailable();
+    }
+    const body = await readConfigBody(c.env.DB);
+    if (body === null) return unavailable();
+    let signature: string;
+    try {
+      signature = await signConfig(body, c.env.CONFIG_SIGNING_KEY);
+    } catch (e) {
+      if (!(e instanceof ConfigKeyError)) throw e;
+      log('config_key_invalid');
+      return unavailable();
+    }
+    return c.body(body, 200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+      'X-Config-Signature': signature,
+    });
   });
 
   // Alert registration (S1). Checks run in this order: the id, the bearer,

@@ -51,6 +51,8 @@ export {
 } from './advice/schema';
 export type { Advice, AdviceFile, Group } from './advice/schema';
 export { DISCLAIMER_EN, getAdvice } from './advice';
+export { RemoteConfigSchema } from './config';
+export type { RemoteConfig } from './config';
 export {
   InstallIdSchema,
   MAX_PLACES,
