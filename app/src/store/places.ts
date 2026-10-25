@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { randomId } from '../platform/crypto';
-import { storage, zustandStorage, type KeyValueStore } from './storage';
+import { finishHydration, storage, zustandStorage, type KeyValueStore } from './storage';
 
 interface PlaceBase {
   key: string;
@@ -126,7 +126,7 @@ export function createPlacesStore(
   const update = (places: Place[], key: string, change: (p: Place) => Place) =>
     places.map((p) => (p.key === key ? change(p) : p));
 
-  return create<PlacesState>()(
+  const store = create<PlacesState>()(
     persist(
       (set, get) => ({
         places: [],
@@ -139,7 +139,9 @@ export function createPlacesStore(
           if (places.length >= MAX_PLACES) throw new PlacesFullError();
           let key = newKey();
           while (places.some((saved) => saved.key === key)) key = newKey();
-          const place = { ...p, name, key, createdAt: now() } as Place;
+          // Checked against the schema restore() uses, so a place that would be
+          // dropped on the next launch (NaN, out-of-range) fails here instead.
+          const place = StoredPlace.parse({ ...p, name, key, createdAt: now() });
           set({ places: [...places, place] });
           return place;
         },
@@ -183,6 +185,8 @@ export function createPlacesStore(
       },
     ),
   );
+  finishHydration(store);
+  return store;
 }
 
 export const usePlaces = createPlacesStore(storage);

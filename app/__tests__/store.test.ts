@@ -97,6 +97,11 @@ describe('settings', () => {
     expect(s.installId).toBe(id);
   });
 
+  test('a corrupt settings blob still ends hydrated', () => {
+    kv.set('settings', 'not json');
+    expect(createSettingsStore(kv, { newId: counter('A') }).persist.hasHydrated()).toBe(true);
+  });
+
   test('a blob of another version is validated, not dropped', () => {
     kv.set('settings', JSON.stringify({ state: { theme: 'light' }, version: 0 }));
     expect(createSettingsStore(kv, { newId: counter('A') }).getState().theme).toBe('light');
@@ -292,6 +297,24 @@ describe('places', () => {
     const store = make();
     expect(store.getState().places).toEqual([good]);
     expect(store.getState().selectedKey).toBeNull();
+  });
+
+  test.each([
+    ['NaN latitude', { lat: NaN }],
+    ['infinite longitude', { lon: Infinity }],
+    ['out-of-range latitude', { lat: 91 }],
+  ])('add rejects a place it could not restore (%s) and changes nothing', (_, bad) => {
+    const store = make();
+    expect(() => store.getState().add({ ...point(0), ...bad })).toThrow();
+    expect(store.getState().places).toEqual([]);
+    expect(make().getState().places).toEqual([]);
+  });
+
+  test('a corrupt places blob still ends hydrated and is rewritten', () => {
+    kv.set('places', 'not json');
+    const store = make();
+    expect(store.persist.hasHydrated()).toBe(true);
+    expect(stored('places').state).toEqual({ places: [], selectedKey: null });
   });
 
   test('a non-array places blob gives an empty list', () => {

@@ -11,7 +11,7 @@ import { persist } from 'zustand/middleware';
 
 import { randomId } from '../platform/crypto';
 import type { ThemeSetting } from '../theme/tokens';
-import { storage, zustandStorage, type KeyValueStore } from './storage';
+import { finishHydration, storage, zustandStorage, type KeyValueStore } from './storage';
 
 export type ThresholdBand = (typeof THRESHOLD_BANDS)[number];
 
@@ -101,6 +101,7 @@ export function createSettingsStore(kv: KeyValueStore, deps: { newId?: () => str
   // leave the generated installId unsaved and a new one would be drawn on the
   // next launch (plan P2, P5). Write the state back now.
   if (storedInstallId(kv) !== store.getState().installId) store.setState({});
+  finishHydration(store);
   return store;
 }
 
