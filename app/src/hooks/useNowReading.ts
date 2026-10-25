@@ -15,12 +15,25 @@ import {
   type CityAverage,
   type CityGroup,
   type LatLon,
+  type ProviderId,
   type Station,
   type StationKind,
 } from '@airtruth/aqi';
 
-import type { CityPlace, DistributiveOmit, Place, PointPlace } from '../store/places';
-import { stationKey, type StationsSnapshot } from './useNearest';
+import { useMemo } from 'react';
+
+import type { StationsResult } from '../api/stations';
+import type { LocationSnapshot } from '../store/location';
+import {
+  usePlaces,
+  type CityPlace,
+  type DistributiveOmit,
+  type Place,
+  type PointPlace,
+} from '../store/places';
+import { useLocation } from './useLocation';
+import { stationKey, useStationsSnapshot, type StationsSnapshot } from './useNearest';
+import { useNow } from './useNow';
 
 export type PlaceReading =
   | {
@@ -191,4 +204,110 @@ export function resolvePlaceReading(
   now: Date,
 ): PlaceReading {
   return readingAt(selectReading(place, snapshot, coords), now);
+}
+
+export interface NowCommon {
+  /** The query failed but cached data is shown (Task 13, P5: "could not refresh"). */
+  offline: boolean;
+  /** Providers whose last fetch failed; their earlier stations are still used (D4). */
+  failedProviders: readonly ProviderId[];
+  /** When the shown data was fetched, epoch ms. */
+  fetchedAt: number;
+}
+
+export type NowState =
+  | { kind: 'loading' }
+  | (PlaceReading & NowCommon)
+  | { kind: 'denied'; reason: 'denied' | 'services_off' | 'no_fix'; canAskAgain: boolean }
+  | { kind: 'error'; message: 'errors.noData' };
+
+export interface NowInputs {
+  place: Place | null;
+  location: LocationSnapshot;
+  query: { status: 'pending' | 'error' | 'success'; data: StationsResult | undefined };
+  snapshot: StationsSnapshot | null;
+  now: Date;
+}
+
+type Subject = { kind: 'target'; place: Place | null; coords: LatLon | null } | NowState;
+
+/** Stage 1 (D7): what Now is about — a selected place, else the current location. */
+function subjectOf(place: Place | null, location: LocationSnapshot): Subject {
+  if (place) return { kind: 'target', place, coords: location.coords };
+  const { status, coords, canAskAgain, locating, servicesEnabled } = location;
+  if (status === 'granted' && coords) return { kind: 'target', place: null, coords };
+  if (status === 'idle' || status === 'asking' || (status === 'granted' && locating)) {
+    return { kind: 'loading' };
+  }
+  if (status === 'denied') return { kind: 'denied', reason: 'denied', canAskAgain };
+  // Review R4: "Turn on location" fits services off only, not a slow fix or an error.
+  return { kind: 'denied', reason: servicesEnabled ? 'no_fix' : 'services_off', canAskAgain };
+}
+
+/** Stage 2 (D7): data for any subject; null when there is something to resolve. */
+function dataGate(query: NowInputs['query'], snapshot: StationsSnapshot | null): NowState | null {
+  if (query.data === undefined || snapshot === null) {
+    return query.status === 'error' ? NO_DATA : { kind: 'loading' };
+  }
+  // Review R9: an empty feed is missing data, not "No monitor within 25 km".
+  return snapshot.stations.length === 0 ? NO_DATA : null;
+}
+
+const NO_DATA: NowState = { kind: 'error', message: 'errors.noData' };
+
+function finish(
+  reading: PlaceReading,
+  queryStatus: NowInputs['query']['status'],
+  snapshot: StationsSnapshot,
+): NowState {
+  return {
+    ...reading,
+    offline: queryStatus === 'error',
+    failedProviders: snapshot.failed,
+    fetchedAt: snapshot.fetchedAt,
+  };
+}
+
+/** Every Now state from its inputs (D7); useNowReading is this with memos. */
+export function deriveNowState({ place, location, query, snapshot, now }: NowInputs): NowState {
+  const subject = subjectOf(place, location);
+  if (subject.kind !== 'target') return subject;
+  const gate = dataGate(query, snapshot);
+  if (gate !== null || snapshot === null) return gate ?? NO_DATA;
+  return finish(
+    readingAt(selectReading(subject.place, snapshot, subject.coords), now),
+    query.status,
+    snapshot,
+  );
+}
+
+/**
+ * The state Now renders: the selected place, else the current location. The
+ * station pass runs once per data update, place and position; a clock tick
+ * only re-ages it (D13, #67).
+ */
+export function useNowReading(): NowState {
+  const { snapshot, query } = useStationsSnapshot();
+  const location = useLocation();
+  const place = usePlaces((s) => s.places.find((p) => p.key === s.selectedKey) ?? null);
+  const now = useNow();
+  const { status, coords, canAskAgain, locating, servicesEnabled } = location;
+  const subject = useMemo(
+    () => subjectOf(place, { status, coords, canAskAgain, locating, servicesEnabled }),
+    [place, status, coords, canAskAgain, locating, servicesEnabled],
+  );
+  const { status: queryStatus, data } = query;
+  const gate = subject.kind === 'target' ? dataGate({ status: queryStatus, data }, snapshot) : null;
+  const ready = subject.kind === 'target' && gate === null;
+  const targetPlace = subject.kind === 'target' ? subject.place : null;
+  const targetCoords = subject.kind === 'target' ? subject.coords : null;
+  const selection = useMemo(
+    () => (ready && snapshot ? selectReading(targetPlace, snapshot, targetCoords) : null),
+    [ready, snapshot, targetPlace, targetCoords],
+  );
+  return useMemo(() => {
+    if (subject.kind !== 'target') return subject;
+    if (gate !== null || selection === null || snapshot === null) return gate ?? NO_DATA;
+    return finish(readingAt(selection, now), queryStatus, snapshot);
+  }, [subject, gate, selection, snapshot, now, queryStatus]);
 }
