@@ -1,4 +1,11 @@
-import { FeedSchema, parseFeed, type ProviderId, type Station } from '@airtruth/aqi';
+import {
+  FeedSchema,
+  parseFeed,
+  parseProxyFeed,
+  ProxyFeedSchema,
+  type ProviderId,
+  type Station,
+} from '@airtruth/aqi';
 
 import { fetchJson } from './client';
 import { PROVIDERS } from './config';
@@ -54,5 +61,35 @@ export async function fetchAllStations(
       stations.push(...(previous?.stations.filter((s) => s.provider === r.p) ?? []));
     }
   }
+  return { stations, failed, fetchedAt: deps.now() };
+}
+
+/**
+ * Every station from the worker's `/v1/feeds/latest` (A1, Task 11b D16), for
+ * remote config `dataPath: 'proxy'`. The response carries no per-provider
+ * failure list, so `failed` here means "no station of that provider in the
+ * response"; those keep their stations from `previous`, as on the direct path.
+ * A response with no station at all throws, as five failed feeds do.
+ */
+export async function fetchProxyStations(
+  deps: ApiDeps,
+  previous?: StationsResult,
+): Promise<StationsResult> {
+  const body = await fetchJson(deps, 'feeds/latest', ProxyFeedSchema, { base: 'proxy' });
+  // fetchJson already checked the envelope, so this only sorts the stations.
+  const parsed = parseProxyFeed(body);
+  // `rejected` is ignored in 1.0, as on the direct path: there is no analytics.
+  const stations: Station[] = [];
+  const failed: ProviderId[] = [];
+  for (const p of PROVIDERS) {
+    const own = parsed.stations.filter((s) => s.provider === p);
+    if (own.length > 0) {
+      stations.push(...own);
+    } else {
+      failed.push(p);
+      stations.push(...(previous?.stations.filter((s) => s.provider === p) ?? []));
+    }
+  }
+  if (failed.length === PROVIDERS.length) throw new ApiError(0, 'invalid feed');
   return { stations, failed, fetchedAt: deps.now() };
 }
