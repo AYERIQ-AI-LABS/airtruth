@@ -195,3 +195,55 @@ export function expoServer(
   });
   return Object.assign(f, { requests });
 }
+
+/** An Analytics Engine binding that records every data point (Task 9b). */
+export function metricsSpy() {
+  const points: AnalyticsEngineDataPoint[] = [];
+  const binding: AnalyticsEngineDataset = {
+    writeDataPoint: (p?: AnalyticsEngineDataPoint) => {
+      if (p) points.push(p);
+    },
+  };
+  return { binding, points };
+}
+
+// A fake Expo getReceipts (Task 9b). `receiptFor` answers each requested id,
+// or undefined for "no receipt yet"; `requests` records the ids asked for.
+export interface ExpoReceipt {
+  status: 'ok' | 'error';
+  message?: string;
+  details?: { error?: string };
+}
+export function receiptsServer(
+  receiptFor: (id: string) => ExpoReceipt | undefined = () => ({ status: 'ok' }),
+  status = 200,
+) {
+  const requests: string[][] = [];
+  const f = fetchMock(async (_input, init) => {
+    const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+    requests.push(ids);
+    if (status !== 200) {
+      return Response.json({ errors: [{ code: 'INTERNAL', message: 'down' }] }, { status });
+    }
+    const data: Record<string, ExpoReceipt> = {};
+    for (const id of ids) {
+      const r = receiptFor(id);
+      if (r) data[id] = r;
+    }
+    return Response.json({ data });
+  });
+  return Object.assign(f, { requests });
+}
+
+/** A Rate Limiting binding that allows `limit` calls per key, in memory (Task 9b). */
+export function fakeLimiter(limit: number) {
+  const counts = new Map<string, number>();
+  const binding: RateLimit = {
+    limit: ({ key }: RateLimitOptions) => {
+      const n = (counts.get(key) ?? 0) + 1;
+      counts.set(key, n);
+      return Promise.resolve({ success: n <= limit });
+    },
+  };
+  return Object.assign(binding, { counts });
+}

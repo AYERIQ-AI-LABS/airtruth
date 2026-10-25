@@ -29,6 +29,7 @@ import {
   signature,
   station103,
   stationOf,
+  metricsSpy,
 } from './fixtures';
 
 const now = new Date(NOW_IST);
@@ -172,6 +173,21 @@ describe('the feed cache', () => {
     expect(set.stations).toHaveLength(4);
     expect(logged('feed_failed')).toEqual([
       { event: 'feed_failed', provider: 'airview', reason: 'http', status: 500 },
+    ]);
+  });
+
+  test('a refresh round writes feed_ok for each provider that succeeded and feed_fail with its reason', async () => {
+    const m = metricsSpy();
+    const f = oaqServer({ ...allOk(), airview: respond('down', 500) });
+    await refreshFeeds({ ...e, METRICS: m.binding }, f, at(0));
+    const byName = (n: string) => m.points.filter((p) => p.indexes?.[0] === n);
+    expect(
+      byName('feed_ok')
+        .map((p) => p.blobs?.[2])
+        .sort(),
+    ).toEqual(PROVIDERS.filter((p) => p !== 'airview').sort());
+    expect(byName('feed_fail')).toEqual([
+      { indexes: ['feed_fail'], blobs: ['', '', 'airview', 'http'], doubles: [1, 0] },
     ]);
   });
 

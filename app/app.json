@@ -36,6 +36,9 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "configPublicKey": "UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE"
     }
   }
 }

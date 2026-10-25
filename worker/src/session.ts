@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { deleteMeta, getMeta, setMeta } from './db';
 import type { Env } from './env';
+import { log } from './log';
 
 export const HANDSHAKE_URL =
   'https://us-central1-oaqdms.cloudfunctions.net/brokerData?action=api_session';
@@ -49,10 +50,6 @@ const toSeconds = (now: Date): number => Math.floor(now.getTime() / 1000);
 
 export function isFresh(session: Session, now: Date): boolean {
   return session.expiresAt - toSeconds(now) > REFRESH_MARGIN_SECONDS;
-}
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
 }
 
 async function readStored(db: D1Database): Promise<Session | null> {

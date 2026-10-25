@@ -8,6 +8,14 @@ import type { Env } from './env';
 import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
+import { withCronLock } from './lock';
+import { ConfigKeyError, readConfigBody, signConfig } from './config';
+import { FEEDS_CACHE_CONTROL, feedsLatestBody } from './feeds';
+import { healthReport } from './health';
+import { log } from './log';
+import { metric, routeLabel } from './metrics';
+import { rateLimit } from './ratelimit';
+import { checkReceipts } from './receipts';
 
 export interface AppDeps {
   fetch?: typeof fetch;
@@ -16,10 +24,6 @@ export interface AppDeps {
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
-}
-
 export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   // Called through a local binding: in workerd, calling fetch as a method of
   // another object (deps.fetch(...)) throws "Illegal invocation".
@@ -27,6 +31,13 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   const now = deps.now ?? (() => new Date());
 
   const v1 = new Hono<{ Bindings: Env }>();
+
+  // Rate limits (S2), registered before the routes so they run first: a
+  // limited request costs no D1 call, and a PUT body is never read.
+  v1.use('/alerts/*', rateLimit('RL_ALERTS'));
+  for (const path of ['/session', '/aqi/*', '/feeds/*', '/config', '/health']) {
+    v1.use(path, rateLimit('RL_READ'));
+  }
 
   // A session inside its last 30 minutes is never handed out: the app would
   // treat it as due for refresh and ask again on every fetch. It takes the
@@ -63,6 +74,49 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     const station = stations.find((s) => s.id === id);
     if (!station) return c.json({ error: 'unknown station' }, 404, NO_STORE);
     return c.json(stationAqi(station, t), 200, { 'Cache-Control': 'public, max-age=300' });
+  });
+
+  // The proxy feed (A1). Refreshes when due, like /aqi, then splices the
+  // cached rows without parsing them.
+  v1.get('/feeds/latest', async (c) => {
+    await refreshFeeds(c.env, doFetch, now());
+    const body = await feedsLatestBody(c.env.DB);
+    if (body === null) return c.json({ error: 'upstream' }, 502, NO_STORE);
+    return c.body(body, 200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': FEEDS_CACHE_CONTROL,
+    });
+  });
+
+  // Health (R2): D1 reachable, feeds and cron at most 30 minutes old.
+  v1.get('/health', async (c) => {
+    const { status, body } = await healthReport(c.env.DB, now());
+    return c.json(body, status, NO_STORE);
+  });
+
+  // Signed remote config (A3). Nothing is served unless the stored text is
+  // valid and signed; the app keeps its last good config meanwhile.
+  v1.get('/config', async (c) => {
+    const unavailable = () => c.json({ error: 'config unavailable' }, 503, NO_STORE);
+    if (!c.env.CONFIG_SIGNING_KEY) {
+      log('config_key_missing');
+      return unavailable();
+    }
+    const body = await readConfigBody(c.env.DB);
+    if (body === null) return unavailable();
+    let signature: string;
+    try {
+      signature = await signConfig(body, c.env.CONFIG_SIGNING_KEY);
+    } catch (e) {
+      if (!(e instanceof ConfigKeyError)) throw e;
+      log('config_key_invalid');
+      return unavailable();
+    }
+    return c.body(body, 200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+      'X-Config-Signature': signature,
+    });
   });
 
   // Alert registration (S1). Checks run in this order: the id, the bearer,
@@ -131,10 +185,23 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   });
 
   const app = new Hono<{ Bindings: Env }>();
+  // One request metric per request (O2), outermost so 429s and 500s count.
+  // The route is a fixed label: a path can carry an install id.
+  app.use('*', async (c, next) => {
+    const startedAt = Date.now();
+    await next();
+    metric(
+      c.env,
+      'request',
+      { route: routeLabel(c.req.path), status: String(c.res.status) },
+      1,
+      Date.now() - startedAt,
+    );
+  });
   app.route('/v1', v1);
   app.onError((err, c) => {
     // The name only: a message may carry a URL, a key or a query.
-    console.log(JSON.stringify({ event: 'unhandled_error', name: err.name }));
+    log('unhandled_error', { name: err.name });
     return c.json({ error: 'internal' }, 500, NO_STORE);
   });
   return app;
@@ -145,8 +212,15 @@ export function createScheduled(deps: AppDeps = {}): ExportedHandlerScheduledHan
   // A local binding, as in createApp: workerd rejects fetch called as a method.
   const doFetch = deps.fetch ?? fetch;
   return (controller, env, ctx) => {
+    const now = new Date(controller.scheduledTime);
     ctx.waitUntil(
-      runScheduled(env, new Date(controller.scheduledTime), doFetch).then(
+      withCronLock(env.DB, now, async () => {
+        // Receipts first, and never in the way of the run itself.
+        await checkReceipts(env, now, doFetch).catch((err: unknown) => {
+          log('receipts_failed', { name: err instanceof Error ? err.name : 'unknown' });
+        });
+        await runScheduled(env, now, doFetch);
+      }).then(
         () => undefined,
         (err: unknown) => {
           // The name only: a message may carry a URL or a token.

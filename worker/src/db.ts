@@ -1,6 +1,7 @@
 // Key-value helpers over the `meta` table, and alert registrations.
 import { bandIndex, type Place, type Registration } from '@airtruth/aqi';
 import { idTag } from './auth';
+import { log } from './log';
 
 export async function getMeta(db: D1Database, key: string): Promise<string | null> {
   const row = await db
@@ -146,7 +147,7 @@ export async function listRegistrations(
       places = JSON.parse(r.places_json) as Place[];
       if (!Array.isArray(places)) throw new Error('not an array');
     } catch {
-      console.log(JSON.stringify({ event: 'registration_corrupt', id: await idTag(r.install_id) }));
+      log('registration_corrupt', { id: await idTag(r.install_id) });
       continue;
     }
     rows.push({
