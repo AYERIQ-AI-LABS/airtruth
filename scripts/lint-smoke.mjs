@@ -56,6 +56,41 @@ export const getPosition = () => Location.getCurrentPositionAsync({});
     expectRules: {},
   },
   {
+    name: 'app hook: zustand restricted outside app/src/store (bare and subpath)',
+    filePath: 'app/src/hooks/Smoke.ts',
+    code: `import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+export const smoke = [create, useShallow];
+`,
+    expectRules: { 'no-restricted-imports': 2 },
+  },
+  {
+    name: 'app screen: zustand and expo-* both restricted',
+    filePath: 'app/app/smoke.tsx',
+    code: `import { create } from 'zustand';
+import * as Location from 'expo-location';
+export const smoke = [create, Location];
+`,
+    expectRules: { 'no-restricted-imports': 2 },
+  },
+  {
+    name: 'app store: may import zustand, still not expo-*',
+    filePath: 'app/src/store/smoke.ts',
+    code: `import { create } from 'zustand';
+import * as Location from 'expo-location';
+export const smoke = [create, Location];
+`,
+    expectRules: { 'no-restricted-imports': 1 },
+  },
+  {
+    name: 'app platform wrapper: zustand still restricted',
+    filePath: 'app/src/platform/smoke.ts',
+    code: `import { create } from 'zustand';
+export const smoke = create;
+`,
+    expectRules: { 'no-restricted-imports': 1 },
+  },
+  {
     name: 'app babel config: CommonJS with Node globals',
     filePath: 'app/babel.config.js',
     code: `module.exports = function (api) {

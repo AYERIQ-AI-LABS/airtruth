@@ -21,6 +21,18 @@ import reactNative from 'eslint-plugin-react-native';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const APP_FILES = ['app/src/**/*.{ts,tsx}', 'app/app/**/*.{ts,tsx}'];
+const EXPO_ONLY_VIA_PLATFORM = {
+  group: ['expo-*', 'expo-*/**', '!expo-router', '!expo-router/**'],
+  message:
+    'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates, statusBar). expo-router is the one exception.',
+};
+const ZUSTAND_ONLY_IN_STORE = {
+  group: ['zustand', 'zustand/**'],
+  message:
+    'Import zustand only in app/src/store/; elsewhere use the hooks the stores export (Task 12, Task 13 D21).',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -138,23 +150,26 @@ export default tseslint.config(
 
   // Expo modules go through the platform wrappers, never imported directly.
   // Both the bare module and any subpath are covered; expo-router is the exception.
+  // Zustand is imported only by the stores in app/src/store/ (Task 12; Task 13, D21).
+  // A later block's no-restricted-imports replaces an earlier one for the same
+  // file instead of merging, so the three blocks below never overlap.
   {
-    files: ['app/src/**/*.{ts,tsx}', 'app/app/**/*.{ts,tsx}'],
-    ignores: ['app/src/platform/**'],
+    files: APP_FILES,
+    ignores: ['app/src/platform/**', 'app/src/store/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        {
-          patterns: [
-            {
-              group: ['expo-*', 'expo-*/**', '!expo-router', '!expo-router/**'],
-              message:
-                'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates, statusBar). expo-router is the one exception.',
-            },
-          ],
-        },
+        { patterns: [EXPO_ONLY_VIA_PLATFORM, ZUSTAND_ONLY_IN_STORE] },
       ],
     },
+  },
+  {
+    files: ['app/src/platform/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [ZUSTAND_ONLY_IN_STORE] }] },
+  },
+  {
+    files: ['app/src/store/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [EXPO_ONLY_VIA_PLATFORM] }] },
   },
 
   // Tests may use non-null assertions and inline fixtures freely.

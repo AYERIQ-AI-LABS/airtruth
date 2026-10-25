@@ -28,7 +28,8 @@
         {
           "locationWhenInUsePermission": "AirTruth uses your location only on this phone to find the nearest air quality monitor.",
           "locationAlwaysAndWhenInUsePermission": false,
-          "locationAlwaysPermission": false
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       "expo-notifications",
