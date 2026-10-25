@@ -86,6 +86,20 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.serviceworker } },
   },
 
+  // Worker source logs only through src/log.ts (O1): every line is JSON with
+  // an `event` field, never free text.
+  {
+    files: ['worker/src/**/*.ts'],
+    ignores: ['worker/src/log.ts'],
+    rules: { 'no-console': 'error' },
+  },
+
+  // Worker tooling run by Node (the config key generator).
+  {
+    files: ['worker/scripts/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+
   // Expo app: React Native + accessibility rules.
   // jsx-a11y keys on DOM elements, so it catches little in React Native; the
   // accessibility-label requirements are tested with React Native Testing Library.

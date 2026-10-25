@@ -96,6 +96,31 @@ export default {
     expectRules: { '@typescript-eslint/no-unused-vars': 1 },
   },
   {
+    name: 'worker source: console is banned outside log.ts',
+    filePath: 'worker/src/Smoke.ts',
+    code: `export function smoke(): void {
+  console.log('hi');
+}
+`,
+    expectRules: { 'no-console': 1 },
+  },
+  {
+    name: 'worker log.ts: the one console user',
+    filePath: 'worker/src/log.ts',
+    code: `export function smoke(): void {
+  console.log('hi');
+}
+`,
+    expectRules: {},
+  },
+  {
+    name: 'worker key script: Node globals in .mjs',
+    filePath: 'worker/scripts/gen-config-key.mjs',
+    code: `console.log(process.argv.length);
+`,
+    expectRules: {},
+  },
+  {
     name: 'shared package: clean strict TypeScript passes',
     filePath: 'packages/aqi/src/smoke.ts',
     code: `export const clamp = (n: number, lo: number, hi: number): number =>

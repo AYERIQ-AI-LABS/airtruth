@@ -2,6 +2,7 @@
 // what an outcome means for its own state (Task 9, D6 and D7).
 import { idTag } from './auth';
 import type { Env } from './env';
+import { log } from './log';
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 /** Expo accepts at most this many messages per request. */
@@ -33,10 +34,6 @@ interface Ticket {
   status?: unknown;
   id?: unknown;
   details?: { error?: unknown };
-}
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
 }
 
 const failed = (n: number): PushOutcome[] =>

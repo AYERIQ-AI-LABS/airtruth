@@ -16,6 +16,8 @@ import { z } from 'zod';
 import { getMeta, setMeta } from './db';
 import type { Env } from './env';
 import { clearSession, getSession, SessionUnavailableError, type Session } from './session';
+import { log } from './log';
+import { metric } from './metrics';
 
 /** The app's fetch order. */
 export const PROVIDERS: readonly ProviderId[] = ProviderId.options;
@@ -55,10 +57,6 @@ type Failure =
 type Fetched = { stations: Station[] } | Failure;
 
 const toSeconds = (now: Date): number => Math.floor(now.getTime() / 1000);
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
-}
 
 async function readState(db: D1Database): Promise<FeedsState | null> {
   const raw = await getMeta(db, STATE_KEY);
@@ -190,16 +188,19 @@ export async function refreshFeeds(
     if (r === undefined || 'reason' in r) {
       failed.push(p);
       if (r !== undefined) log('feed_failed', { provider: p, ...r });
+      metric(env, 'feed_fail', { provider: p, reason: r?.reason ?? 'no_session' });
       continue;
     }
     try {
       await setMeta(db, rowKey(p), JSON.stringify(r.stations));
       stations += r.stations.length;
+      metric(env, 'feed_ok', { provider: p });
     } catch {
       // A size limit (or any D1 error) shows up as a failing provider, never
       // as stations silently missing behind `failed: []`.
       log('feed_cache_write_failed', { provider: p });
       failed.push(p);
+      metric(env, 'feed_fail', { provider: p, reason: 'cache_write' });
     }
   }
 

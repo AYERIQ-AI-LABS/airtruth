@@ -8,6 +8,7 @@ import type { Env } from './env';
 import { readStations, refreshFeeds, stationAqi } from './oaq';
 import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
+import { log } from './log';
 
 export interface AppDeps {
   fetch?: typeof fetch;
@@ -15,10 +16,6 @@ export interface AppDeps {
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
-}
 
 export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   // Called through a local binding: in workerd, calling fetch as a method of
@@ -134,7 +131,7 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
   app.route('/v1', v1);
   app.onError((err, c) => {
     // The name only: a message may carry a URL, a key or a query.
-    console.log(JSON.stringify({ event: 'unhandled_error', name: err.name }));
+    log('unhandled_error', { name: err.name });
     return c.json({ error: 'internal' }, 500, NO_STORE);
   });
   return app;

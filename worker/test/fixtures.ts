@@ -195,3 +195,14 @@ export function expoServer(
   });
   return Object.assign(f, { requests });
 }
+
+/** An Analytics Engine binding that records every data point (Task 9b). */
+export function metricsSpy() {
+  const points: AnalyticsEngineDataPoint[] = [];
+  const binding: AnalyticsEngineDataset = {
+    writeDataPoint: (p?: AnalyticsEngineDataPoint) => {
+      if (p) points.push(p);
+    },
+  };
+  return { binding, points };
+}

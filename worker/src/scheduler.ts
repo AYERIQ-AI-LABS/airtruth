@@ -22,6 +22,7 @@ import {
 import type { Env } from './env';
 import { fetchAllStations, refreshFeeds, stationAqi, type StationAqi } from './oaq';
 import { sendPush, type OutgoingPush } from './push';
+import { log } from './log';
 
 /** Push copy for each band. The app's own labels live in its i18n file. */
 export const BAND_NAMES: Readonly<Record<Band, string>> = Object.freeze({
@@ -192,10 +193,6 @@ export function thresholdDecision(
 export const DIGEST_TTL_SECONDS = 3600;
 export const THRESHOLD_TTL_SECONDS = 3 * 3600;
 const IDLE_MS = 90 * 86_400_000;
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
-}
 
 /** What to record once Expo has accepted a push (D6). */
 type Planned =
