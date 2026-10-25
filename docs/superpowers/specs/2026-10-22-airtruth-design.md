@@ -245,7 +245,12 @@ The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/
   - the moment the user consented, by turning alerts on.
 
   The app proves the id is its own with a per-install secret (`Authorization: Bearer`), kept in the phone's keystore. The worker keeps only a SHA-256 hash of it, and the first registration claims the id. `DELETE /v1/alerts/{installId}` removes the registration. No account names, no emails, no device identifiers beyond the push token.
-- **Scheduler.** A cron trigger every 15 minutes fetches the station feeds once, computes AQI for every registered place, sends digests whose local time has arrived, and sends threshold pushes when a place's band crossed upward since the last run. Pushes go through the Expo Push API. Threshold pushes use hysteresis: a place must drop a full band below the threshold before it can trigger again.
+- **Scheduler.** A cron trigger every 15 minutes:
+  - fetches the station feeds once, and computes AQI for every registered place from fresh readings only (at most 2 hours old), so a stale number never arrives as current;
+  - sends each digest in the 15 minutes from its local time, once per local day. The digest covers every saved place, worst first, with the sourced mask advice for Poor and worse. Places without a fresh reading say "(no reading)", and when no place has one the digest says "No fresh air quality reading is available right now. Open AirTruth to retry.";
+  - sends a threshold push when a place with alerts on crosses up into the threshold band.
+
+  Pushes go through the Expo Push API, and expire if undelivered: after 1 hour for a digest, 3 hours for a threshold push. Threshold pushes use hysteresis: a place must drop to two bands below the threshold before it can trigger again (Very Poor re-arms at Moderate, Severe at Poor). Two threshold pushes for one place are at least 6 hours apart; a crossing inside that gap is sent once the gap ends.
 - **Widget read endpoint.** `GET /v1/aqi/{provider}/{stationId}` returns, for one station:
   - the computed AQI, band and dominant pollutant;
   - whether the value is capped ("500+") or partial;

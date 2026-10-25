@@ -166,3 +166,32 @@ export const dataCalls = (f: ReturnType<typeof fetchMock>): string[] =>
 
 export const handshakeCalls = (f: ReturnType<typeof fetchMock>): number =>
   f.mock.calls.filter(([input]) => urlOf(input).startsWith(HANDSHAKE_URL)).length;
+
+// A fake Expo Push API (Task 9). `ticketFor` answers each message; `requests`
+// records what was sent.
+export interface ExpoTicket {
+  status: 'ok' | 'error';
+  id?: string;
+  message?: string;
+  details?: { error?: string };
+}
+export function expoServer(
+  ticketFor: (message: Record<string, unknown>, index: number) => ExpoTicket = (_m, i) => ({
+    status: 'ok',
+    id: `t${i}`,
+  }),
+  status = 200,
+) {
+  const requests: { body: Record<string, unknown>[]; headers: Headers }[] = [];
+  let sent = 0;
+  const f = fetchMock(async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>[];
+    requests.push({ body, headers: new Headers(init?.headers) });
+    if (status !== 200) {
+      return Response.json({ errors: [{ code: 'INTERNAL', message: 'down' }] }, { status });
+    }
+    const data = body.map((m) => ticketFor(m, sent++));
+    return Response.json({ data });
+  });
+  return Object.assign(f, { requests });
+}
