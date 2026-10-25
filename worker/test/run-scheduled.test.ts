@@ -10,6 +10,7 @@ import { getMeta, upsertRegistration } from '../src/db';
 import type { Env } from '../src/env';
 import { createScheduled } from '../src/index';
 import { EXPO_PUSH_URL } from '../src/push';
+import { EXPO_RECEIPTS_URL, ticketStatement } from '../src/receipts';
 import { CRON_LAST_RUN_KEY, NO_READING_BODY, runScheduled } from '../src/scheduler';
 import {
   allOk,
@@ -22,6 +23,7 @@ import {
   station103,
   stationOf,
   metricsSpy,
+  receiptsServer,
   type ExpoTicket,
 } from './fixtures';
 
@@ -60,12 +62,16 @@ function world(
   set('airview', stations.airview);
   const oaq = oaqServer(routes);
   const expo = expoServer(ticketFor, expoStatus);
+  const receipts = receiptsServer();
   const f = fetchMock((input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    return url === EXPO_PUSH_URL ? expo(input, init) : oaq(input, init);
+    if (url === EXPO_PUSH_URL) return expo(input, init);
+    if (url === EXPO_RECEIPTS_URL) return receipts(input, init);
+    return oaq(input, init);
   });
   return Object.assign(f, {
     expo,
+    receipts,
     routes,
     setStations: (p: ProviderId, s: Station[]) => {
       routes[p] = ok(p, s);
@@ -150,6 +156,7 @@ beforeEach(async () => {
     db.prepare('DELETE FROM registrations'),
     db.prepare('DELETE FROM place_state'),
     db.prepare('DELETE FROM meta'),
+    db.prepare('DELETE FROM push_tickets'),
   ]);
   logs = [];
   vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
@@ -457,6 +464,32 @@ describe('run bookkeeping', () => {
   });
 });
 
+describe('push tickets', () => {
+  const ticketIds = async () =>
+    (
+      await db
+        .prepare('SELECT ticket_id, install_id, created_at FROM push_tickets ORDER BY ticket_id')
+        .all<{ ticket_id: string; install_id: string; created_at: string }>()
+    ).results;
+
+  test('runScheduled stores one ticket per accepted push, none for failed or unregistered ones', async () => {
+    await register(ID);
+    await register(OTHER, { pushToken: 'ExponentPushToken[yyyyyyyyyyyyyyyyyyyyyy]' });
+    // ID's digest is accepted and its threshold push fails; OTHER is gone.
+    const w = world({}, (m, i) =>
+      m.to !== PUSH_TOKEN
+        ? { status: 'error', message: 'gone', details: { error: 'DeviceNotRegistered' } }
+        : (m.data as { type: string }).type === 'digest'
+          ? { status: 'ok', id: `t${i}` }
+          : { status: 'error', message: 'x', details: { error: 'MessageRateExceeded' } },
+    );
+    await runScheduled(e, ist('07:30'), w);
+    const rows = await ticketIds();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ install_id: ID, created_at: ist('07:30').toISOString() });
+  });
+});
+
 describe('the cron export', () => {
   test('scheduled() runs runScheduled under waitUntil, with the injected fetch', async () => {
     await register(ID);
@@ -472,6 +505,49 @@ describe('the cron export', () => {
     // and reads Very Poor, so its first observation is a crossing.
     expect(sentMessages(w)).toHaveLength(2);
     expect(logs.some((l) => l.includes('"event":"cron_run"'))).toBe(true);
+  });
+
+  test('scheduled() checks receipts before the run', async () => {
+    await register(ID);
+    await ticketStatement(db, 'old-ticket', ID, ist('07:00')).run();
+    const w = world();
+    const controller = createScheduledController({
+      scheduledTime: ist('07:30').getTime(),
+      cron: '*/15 * * * *',
+    });
+    const ctx = createExecutionContext();
+    await createScheduled({ fetch: w })(controller, e, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(w.receipts.requests).toEqual([['old-ticket']]);
+  });
+
+  test('a throwing checkReceipts does not stop the scheduler', async () => {
+    await register(ID);
+    await ticketStatement(db, 'old-ticket', ID, ist('07:00')).run();
+    // D1 fails only for the receipts check's own read.
+    const broken = new Proxy(db, {
+      get(target, prop) {
+        if (prop === 'prepare') {
+          return (sql: string) => {
+            if (sql.startsWith('SELECT') && sql.includes('push_tickets'))
+              throw new Error('d1 down');
+            return target.prepare(sql);
+          };
+        }
+        const v = Reflect.get(target, prop) as unknown;
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      },
+    });
+    const w = world();
+    const controller = createScheduledController({
+      scheduledTime: ist('07:30').getTime(),
+      cron: '*/15 * * * *',
+    });
+    const ctx = createExecutionContext();
+    await createScheduled({ fetch: w })(controller, { DB: broken }, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(logs.some((l) => l.includes('"event":"receipts_failed"'))).toBe(true);
+    expect(sentMessages(w).length).toBeGreaterThan(0);
   });
 
   test('scheduled() twice with the same scheduledTime sends once', async () => {

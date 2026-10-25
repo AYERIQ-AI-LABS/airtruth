@@ -25,6 +25,7 @@ import { fetchAllStations, refreshFeeds, stationAqi, type StationAqi } from './o
 import { sendPush, type OutgoingPush } from './push';
 import { log } from './log';
 import { metric } from './metrics';
+import { ticketStatement } from './receipts';
 
 /** Push copy for each band. The app's own labels live in its i18n file. */
 export const BAND_NAMES: Readonly<Record<Band, string>> = Object.freeze({
@@ -336,7 +337,13 @@ export async function runScheduled(
     if (deadTokens > 0) metric(env, 'push_fail', { reason: 'DeviceNotRegistered' }, deadTokens);
     const before = { digests, thresholdPushes };
     planned.forEach((p, i) => {
-      if (outcomes[i]?.status !== 'ok' || unregistered.has(p.installId)) return;
+      const outcome = outcomes[i];
+      if (outcome?.status !== 'ok' || unregistered.has(p.installId)) return;
+      // Its receipt is read on a later tick (checkReceipts).
+      writes.push({
+        installId: p.installId,
+        stmt: ticketStatement(db, outcome.ticketId, p.installId, now),
+      });
       if (p.kind === 'digest') {
         writes.push({ installId: p.installId, stmt: digestSentStatement(db, p.installId, p.date) });
         digests++;

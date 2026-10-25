@@ -10,6 +10,7 @@ import { runScheduled } from './scheduler';
 import { getSession, isFresh, REFRESH_MARGIN_SECONDS, SessionUnavailableError } from './session';
 import { withCronLock } from './lock';
 import { log } from './log';
+import { checkReceipts } from './receipts';
 
 export interface AppDeps {
   fetch?: typeof fetch;
@@ -146,6 +147,10 @@ export function createScheduled(deps: AppDeps = {}): ExportedHandlerScheduledHan
     const now = new Date(controller.scheduledTime);
     ctx.waitUntil(
       withCronLock(env.DB, now, async () => {
+        // Receipts first, and never in the way of the run itself.
+        await checkReceipts(env, now, doFetch).catch((err: unknown) => {
+          log('receipts_failed', { name: err instanceof Error ? err.name : 'unknown' });
+        });
         await runScheduled(env, now, doFetch);
       }).then(
         () => undefined,

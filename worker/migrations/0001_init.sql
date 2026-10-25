@@ -33,3 +33,14 @@ CREATE TABLE place_state (
   last_push_at TEXT,
   PRIMARY KEY (install_id, place_key)
 );
+
+-- Expo push tickets awaiting their receipts (R3): checked 15 minutes after
+-- the push, gone within 24 hours, when Expo drops the receipt.
+CREATE TABLE push_tickets (
+  ticket_id TEXT PRIMARY KEY,
+  install_id TEXT NOT NULL,
+  -- ISO 8601 (toISOString), the format of registrations.updated_at.
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX push_tickets_created_at ON push_tickets (created_at);

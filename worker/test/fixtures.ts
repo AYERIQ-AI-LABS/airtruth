@@ -206,3 +206,31 @@ export function metricsSpy() {
   };
   return { binding, points };
 }
+
+// A fake Expo getReceipts (Task 9b). `receiptFor` answers each requested id,
+// or undefined for "no receipt yet"; `requests` records the ids asked for.
+export interface ExpoReceipt {
+  status: 'ok' | 'error';
+  message?: string;
+  details?: { error?: string };
+}
+export function receiptsServer(
+  receiptFor: (id: string) => ExpoReceipt | undefined = () => ({ status: 'ok' }),
+  status = 200,
+) {
+  const requests: string[][] = [];
+  const f = fetchMock(async (_input, init) => {
+    const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+    requests.push(ids);
+    if (status !== 200) {
+      return Response.json({ errors: [{ code: 'INTERNAL', message: 'down' }] }, { status });
+    }
+    const data: Record<string, ExpoReceipt> = {};
+    for (const id of ids) {
+      const r = receiptFor(id);
+      if (r) data[id] = r;
+    }
+    return Response.json({ data });
+  });
+  return Object.assign(f, { requests });
+}
