@@ -4,6 +4,7 @@ import {
   bandFor,
   bandIndex,
   BANDS,
+  CLIMB_WITHIN_MINUTES,
   CLOCK_SKEW_MINUTES,
   recentPoints,
   RUN_GAP_MINUTES,
@@ -181,7 +182,7 @@ test('bestWindow never spans an outage and picks the best core across runs', () 
   );
 });
 
-test('climbAfter is the first worse-band reading after the window end, stopping at an outage', () => {
+test('climbAfter is the first worse-band reading after the window end, stopping at an outage and after CLIMB_WITHIN_MINUTES', () => {
   const band = fc.constantFrom(...BANDS.map((b) => b.band));
   fc.assert(
     fc.property(gappy, fc.nat(), band, (pts, k, b) => {
@@ -194,7 +195,9 @@ test('climbAfter is the first worse-band reading after the window end, stopping 
         (x, n) => x.t.getTime() - before[n]!.getTime() > RUN_GAP_MINUTES * MINUTE,
       );
       const worse = later.findIndex((x) => bandIndex(bandFor(x.aqi)) > bandIndex(b));
-      const expected = worse >= 0 && (outage < 0 || worse < outage) ? later[worse]!.t : null;
+      const inTime =
+        worse >= 0 && later[worse]!.t.getTime() - end.getTime() <= CLIMB_WITHIN_MINUTES * MINUTE;
+      const expected = inTime && (outage < 0 || worse < outage) ? later[worse]!.t : null;
       expect(climbAfter(pts, { end, band: b })).toEqual(expected);
     }),
   );

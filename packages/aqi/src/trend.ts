@@ -145,10 +145,18 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
 }
 
 /**
+ * How soon after the best window a climb must come to be reported. Owner decision, 26 October
+ * (Task 17 review 2): with the window kept to its dip (D9 revised), the first worse-band reading
+ * could be 9.5 hours later, after the air had already worsened within the band, so "It climbs
+ * sharply after 2:15 pm" misdescribed a 3 am window. Inclusive: exactly 3 hours still counts.
+ */
+export const CLIMB_WITHIN_MINUTES = 180;
+
+/**
  * When the air climbs out of the window's band: the first reading after `window.end` whose
- * band ranks above it, from `recentPoints` output. The search stops at the first outage (a gap
- * over `RUN_GAP_MINUTES`), so the card never says "it climbs after X" across missing data.
- * Null when nothing climbs.
+ * band ranks above it, from `recentPoints` output, if it comes within `CLIMB_WITHIN_MINUTES` of
+ * the window's end. The search stops at the first outage (a gap over `RUN_GAP_MINUTES`), so the
+ * card never says "it climbs after X" across missing data. Null when nothing climbs in time.
  */
 export function climbAfter(
   points: readonly Point[],
@@ -159,6 +167,7 @@ export function climbAfter(
   for (const p of points) {
     const t = p.t.getTime();
     if (t <= window.end.getTime()) continue;
+    if (t - window.end.getTime() > CLIMB_WITHIN_MINUTES * MINUTE_MS) return null;
     if (t - prev > RUN_GAP_MINUTES * MINUTE_MS) return null;
     if (bandIndex(bandFor(p.aqi)) > limit) return p.t;
     prev = t;

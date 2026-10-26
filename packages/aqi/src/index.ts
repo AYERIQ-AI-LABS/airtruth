@@ -89,6 +89,7 @@ export type { Place, Registration } from './registration';
 // bestWindow, climbAfter and summarize stay internal: they skip the 24-hour cut, so the app
 // reaches them only through trendDay (D10).
 export {
+  CLIMB_WITHIN_MINUTES,
   dayPeriod,
   IST_OFFSET_MINUTES,
   istClock,

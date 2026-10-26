@@ -1,4 +1,3 @@
-import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { trendDay, type Point } from '../src';
 import { bestWindow, climbAfter } from '../src/trend';
@@ -32,8 +31,9 @@ test('a steady Moderate day keeps the window at the dip, not the whole day (Grea
     meanAqi: 115,
     band: 'moderate',
   });
-  // climbAfter still names when the air leaves the window's band: Poor from 14:15.
-  expect(day.climb).toEqual(at('2026-10-24', '14:15'));
+  // The air leaves the band at 14:15, 9.5 hours after the window: too late to say "it climbs
+  // sharply after" about a 3 am window, so no climb (CLIMB_WITHIN_MINUTES, owner, 26 October).
+  expect(day.climb).toBeNull();
 });
 
 test('grows through neighbours no worse than the core’s worst reading, and stops at the first worse', () => {
@@ -49,45 +49,5 @@ test('grows through neighbours no worse than the core’s worst reading, and sto
   expect(climbAfter(pts, w)).toBeNull(); // 131 is still Moderate
 });
 
-const aqi = fc.oneof(fc.integer({ min: 0, max: 500 }), fc.constantFrom(40, 90, 150, 200, 300, 450));
-const run = fc.array(aqi, { minLength: 8, maxLength: 40 }).map((aqis) => {
-  const t0 = at('2026-10-24', '00:00').getTime();
-  return aqis.map((a, k) => ({ t: new Date(t0 + k * QUARTER), aqi: a }));
-});
-
-/** Naive oracle: the lowest-mean window of 8+ points, longest then earliest on ties. */
-function core(pts: Point[]): { i: number; j: number } {
-  let best: { i: number; j: number; sum: number; len: number } | null = null;
-  for (let i = 0; i < pts.length; i++) {
-    for (let j = i + 7; j < pts.length; j++) {
-      const sum = pts.slice(i, j + 1).reduce((s, p) => s + p.aqi, 0);
-      const len = j - i + 1;
-      if (
-        !best ||
-        sum * best.len < best.sum * len ||
-        (sum * best.len === best.sum * len && len > best.len)
-      ) {
-        best = { i, j, sum, len };
-      }
-    }
-  }
-  return best!;
-}
-
-test('property: the window contains the core, every reading in it is ≤ the core’s max, and it stops at a worse one', () => {
-  fc.assert(
-    fc.property(run, (pts) => {
-      const c = core(pts);
-      const coreMax = Math.max(...pts.slice(c.i, c.j + 1).map((p) => p.aqi));
-      const w = bestWindow(pts)!;
-      const s = pts.findIndex((p) => p.t.getTime() === w.start.getTime());
-      const e = pts.findIndex((p) => p.t.getTime() === w.end.getTime());
-      expect(s).toBeLessThanOrEqual(c.i);
-      expect(e).toBeGreaterThanOrEqual(c.j);
-      for (let k = s; k <= e; k++) expect(pts[k]!.aqi).toBeLessThanOrEqual(coreMax);
-      if (s > 0) expect(pts[s - 1]!.aqi).toBeGreaterThan(coreMax);
-      if (e < pts.length - 1) expect(pts[e + 1]!.aqi).toBeGreaterThan(coreMax);
-    }),
-    { numRuns: 1000 },
-  );
-});
+// The window property (contains the core, every reading ≤ the core's max, worse readings just
+// outside) lives in trend.property.test.ts, whose oracle also checks the mean and outages.
