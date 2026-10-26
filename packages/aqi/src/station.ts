@@ -79,6 +79,24 @@ export interface ParsedFeed {
   rejected: number;
 }
 
+/** The records that pass StationSchema and `accept`, and a count of the rest. */
+function collectStations(
+  raw: readonly unknown[],
+  accept: (s: Station) => boolean,
+): { stations: Station[]; rejected: number } {
+  const stations: Station[] = [];
+  let rejected = 0;
+  for (const record of raw) {
+    const result = StationSchema.safeParse(record);
+    if (result.success && accept(result.data)) {
+      stations.push(result.data);
+    } else {
+      rejected += 1;
+    }
+  }
+  return { stations, rejected };
+}
+
 /**
  * Parses one provider's feed. A malformed envelope throws (`ZodError`), since
  * that means the API changed; a malformed station is dropped and counted, so
@@ -86,16 +104,10 @@ export interface ParsedFeed {
  */
 export function parseFeed(json: unknown): ParsedFeed {
   const feed = FeedSchema.parse(json);
-  const stations: Station[] = [];
-  let rejected = 0;
-  for (const raw of feed.stations) {
-    const result = StationSchema.safeParse(raw);
-    if (result.success && result.data.provider === feed.provider) {
-      stations.push(result.data);
-    } else {
-      rejected += 1;
-    }
-  }
+  const { stations, rejected } = collectStations(
+    feed.stations,
+    (s) => s.provider === feed.provider,
+  );
   return { provider: feed.provider, generatedAt: feed.generated_at, stations, rejected };
 }
 
@@ -217,3 +229,28 @@ export function isValidForNearest(s: Station, now: Date): boolean {
  * counts at all; the two stay separate.
  */
 export const NOW_STALE_MINUTES = 90;
+
+/**
+ * The worker's `GET /v1/feeds/latest` envelope (A1): every cached station of
+ * the five networks in one list, so no `provider` or `generated_at` of its own.
+ */
+export const ProxyFeedSchema = z.looseObject({
+  generatedAt: z.string(),
+  stations: z.array(z.unknown()),
+});
+
+export interface ParsedProxyFeed {
+  generatedAt: string;
+  stations: Station[];
+  /** Stations dropped because they failed the schema. */
+  rejected: number;
+}
+
+/**
+ * Parses the proxy feed as `parseFeed` parses a provider's: a malformed
+ * envelope throws (`ZodError`); a malformed station is dropped and counted.
+ */
+export function parseProxyFeed(json: unknown): ParsedProxyFeed {
+  const feed = ProxyFeedSchema.parse(json);
+  return { generatedAt: feed.generatedAt, ...collectStations(feed.stations, () => true) };
+}

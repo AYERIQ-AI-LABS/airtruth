@@ -8,5 +8,15 @@
   },
   "screens": {
     "placeholder": "Coming soon."
+  },
+  "updateRequired": {
+    "title": "Please update AirTruth",
+    "body": "This version of AirTruth is no longer supported. Update it to keep getting air quality readings.",
+    "openStore": "Open Google Play",
+    "noStore": "Update AirTruth from the store you installed it from."
+  },
+  "maintenance": {
+    "label": "Service notice",
+    "a11y": "Service notice: {{message}}"
   }
 }

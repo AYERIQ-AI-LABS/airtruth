@@ -76,6 +76,8 @@ Every cached station in one response (A1). The app uses it when remote config sa
 
 `workers.dev` has no edge cache, so only clients and HTTP caches along the way keep this response.
 
+The app parses it with `parseProxyFeed` from `@airtruth/aqi`, which checks each station and drops a bad one. A provider with no station in the response counts as "no data from it": the app keeps that provider's previous stations and lists it in `failed`. A response with no station at all is an error, as five failed direct feeds are (Task 11b D16). In 1.0 only the station feeds go through the proxy. The 24-hour trend and the provider list stay direct until #74.
+
 ### `GET /v1/config`
 
 The signed remote config (A3).
@@ -86,13 +88,15 @@ The signed remote config (A3).
   - `dataPath`: `direct` or `proxy`;
   - `defaultMapEngine`: `google` or `maplibre`;
   - `maintenanceMessage`: a string of 1–280 characters, or null;
-  - `flags`: a map from an identifier to a boolean.
+  - `flags`: a map from an identifier to a boolean, at most 32 entries (`MAX_FLAGS`).
+- **Size:** at most `CONFIG_MAX_BYTES` (8,192) bytes of UTF-8. A longer stored body is refused with 503 (logged `config_invalid`, reason `size`), because the app would reject it (Task 11b D4).
+- **Version:** `/v1/config` serves `version: 1` for the life of `/v1`. An app accepts only the version it knows, so a `version: 2` body would leave every installed app on its last good config, and `minAppVersion` could never reach them again. A new shape goes to `/v2/config` (Task 11b, Fable review R9).
 - **Signature:** `X-Config-Signature` is the base64url Ed25519 signature of the exact response bytes. The private key is the worker secret `CONFIG_SIGNING_KEY`, and the app checks the signature with the public key in `app/app.json` `expo.extra.configPublicKey`.
 
-| Status | Body                                                                                                                                                                                                                       | Cache                  |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 200    | The config, `Content-Type: application/json; charset=utf-8`                                                                                                                                                                | `public, max-age=3600` |
-| 503    | `{"error":"config unavailable"}`: the stored config is missing, invalid JSON or off-schema, or the signing key is missing or unusable. Nothing unsigned or invalid is ever served, and the app keeps its last good config. | `no-store`             |
+| Status | Body                                                                                                                                                                                                                                 | Cache                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| 200    | The config, `Content-Type: application/json; charset=utf-8`                                                                                                                                                                          | `public, max-age=3600` |
+| 503    | `{"error":"config unavailable"}`: the stored config is missing, too long, invalid JSON or off-schema, or the signing key is missing or unusable. Nothing unsigned or invalid is ever served, and the app keeps its last good config. | `no-store`             |
 
 ### `GET /v1/health`
 
@@ -117,7 +121,7 @@ Config changes go through `wrangler` in 1.0. An authenticated admin route is pla
    ```
 
 3. Run `pnpm exec wrangler d1 execute airtruth --remote --file config.sql` from `worker/`.
-4. Run `curl -i https://<worker>/v1/config` and expect `200` with the new body. A bad edit shows at once as `503`. Phones keep their last good config meanwhile, and pick up a fixed one within the hour (`max-age=3600`).
+4. Run `curl -i https://<worker>/v1/config` and expect `200` with the new body. A bad edit shows at once as `503`. Phones keep their last good config meanwhile. They check when they come to the foreground: at most hourly after a success or a refused response, and every 5 minutes after a network failure or while blocked by `minAppVersion`. Each check sends a `?t=` cache-busting query, so `max-age=3600` does not add to that delay (Task 11b D5, D8).
 
 ## Metrics (Workers Analytics Engine)
 

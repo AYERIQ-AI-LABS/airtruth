@@ -1,4 +1,4 @@
-import type { ProviderId, Station } from '@airtruth/aqi';
+import { parseProxyFeed, type ProviderId, type Station } from '@airtruth/aqi';
 import { env } from 'cloudflare:workers';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -40,6 +40,18 @@ describe('GET /v1/feeds/latest', () => {
     const set = await fetchAllStations(e, f, at(0));
     expect(body.stations).toEqual(set.stations);
     expect(body.stations).toHaveLength(5);
+  });
+
+  test('the body parses with parseProxyFeed, the app proxy parser, and loses no station (Task 11b D16)', async () => {
+    const f = oaqServer(allOk());
+    const res = await createApp({ fetch: f, now: () => at(0) }).request('/v1/feeds/latest', {}, e);
+    const parsed = parseProxyFeed(await res.json());
+    expect(parsed.rejected).toBe(0);
+    expect(parsed.generatedAt).toBe(at(0).toISOString());
+    const set = await fetchAllStations(e, f, at(0));
+    expect(parsed.stations.map((s) => [s.provider, s.id])).toEqual(
+      set.stations.map((s) => [s.provider, s.id]),
+    );
   });
 
   test('within 15 minutes the feed is served from the cache, without refetching', async () => {
