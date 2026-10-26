@@ -5,7 +5,7 @@ import type { StationsResult } from '../src/api/stations';
 import { useNow } from '../src/hooks/useNow';
 import * as features from '../src/map/features';
 import { useMapFeatures } from '../src/map/useMapFeatures';
-import { MIN, NOW, result, station } from '../test/stations';
+import { MIN, NOW, result, seen, station } from '../test/stations';
 
 // #67, Task 16 part (D6): the collection is built once per stations result,
 // parameter and minute, never on a re-render (a pan, a sheet, a theme change).
@@ -67,7 +67,7 @@ test('re-rendering with the same data, parameter and minute builds nothing again
   expect(hook.current.features).toBe(first);
 });
 
-test('a new stations result, a parameter change or a minute tick builds once each', async () => {
+test('a new stations result or a parameter change builds once each', async () => {
   serve(feed());
   const { rerender } = await renderHook(
     ({ param }: { param: features.MapParam }) => useMapFeatures(param),
@@ -82,9 +82,30 @@ test('a new stations result, a parameter change or a minute tick builds once eac
   await rerender({ param: 'pm10' });
   expect(build).toHaveBeenCalledTimes(3);
   expect(build).toHaveBeenLastCalledWith(expect.any(Array), 'pm10', new Date(NOW));
+});
 
-  mockedNow.mockReturnValue(new Date(NOW + MIN));
-  await rerender({ param: 'pm10' });
-  await rerender({ param: 'pm10' });
-  expect(build).toHaveBeenCalledTimes(4);
+// Review pass 1, M1: MapLibre re-sends the whole collection to native whenever it
+// changes, so a minute tick reuses it unless a marker's stale state changed.
+test('a minute tick that changes no stale state keeps the same collection', async () => {
+  serve(result([station({ last_seen: seen(10) }), station({ last_seen: seen(200) })]));
+  const { result: hook, rerender } = await renderHook(() => useMapFeatures('pm25'));
+  const first = hook.current.features;
+  expect(build).toHaveBeenCalledTimes(1);
+  for (let m = 1; m <= 5; m++) {
+    mockedNow.mockReturnValue(new Date(NOW + m * MIN));
+    await rerender({});
+  }
+  expect(build).toHaveBeenCalledTimes(1);
+  expect(hook.current.features).toBe(first);
+});
+
+test('a minute tick that turns a station stale rebuilds once, with it faded', async () => {
+  serve(result([station({ last_seen: seen(119) })]));
+  const { result: hook, rerender } = await renderHook(() => useMapFeatures('pm25'));
+  expect(hook.current.features.features[0]!.properties.opacity).toBe(1);
+  mockedNow.mockReturnValue(new Date(NOW + 2 * MIN));
+  await rerender({});
+  await rerender({});
+  expect(build).toHaveBeenCalledTimes(2);
+  expect(hook.current.features.features[0]!.properties.opacity).toBe(0.4);
 });

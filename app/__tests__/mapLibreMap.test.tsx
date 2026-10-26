@@ -61,7 +61,7 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     const source = screen.getByTestId('maplibre-source-stations');
     expect(source.props.cluster).toBe(true);
     expect(source.props.clusterRadius).toBe(40);
-    expect(source.props.data).toBe(features);
+    expect(source.props.data).toBe(JSON.stringify(features));
   });
 
   test('circles for reference stations, SDF squares for sensors, glyphs, neutral clusters with counts', async () => {
@@ -83,6 +83,39 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(layer('cluster-count').layout['text-field']).toEqual(['get', 'point_count_abbreviated']);
     const images = screen.getByTestId('maplibre-images').props.images;
     expect(images.square).toMatchObject({ sdf: true });
+  });
+
+  // Review pass 1, M1: MapLibre's source stringifies an object `data` on every render
+  // and the native side gets ~1,600 features again; a new theme, fix or language must
+  // send nothing, and only a new collection is serialised, once.
+  test('the collection is serialised once per collection, not per re-render', async () => {
+    const stringify = jest.spyOn(JSON, 'stringify');
+    const ofFeatures = () => stringify.mock.calls.filter(([v]) => v === features).length;
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation })} />);
+    expect(ofFeatures()).toBe(1);
+    const onPress = screen.getByTestId('maplibre-source-stations').props.onPress;
+    await screen.rerender(
+      <MapLibreMap
+        {...props({ onPressStation, theme: 'light', userLocation: { lat: 19, lon: 72.8 } })}
+      />,
+    );
+    await screen.rerender(
+      <MapLibreMap {...props({ onPressStation, theme: 'dark', userLocation: null })} />,
+    );
+    expect(ofFeatures()).toBe(1);
+    expect(screen.getByTestId('maplibre-source-stations').props.onPress).toBe(onPress);
+    stringify.mockRestore();
+  });
+
+  // Review pass 1, M2: the letter is the cue that does not rely on colour, so a stale
+  // marker fades its fill but keeps its glyph at full strength, outlined in its colour.
+  test('a stale marker keeps its glyph at full opacity, with a halo in its colour', async () => {
+    await render(<MapLibreMap {...props()} />);
+    const glyphs = screen.getByTestId('maplibre-layer-glyphs').props;
+    expect(glyphs.paint['text-opacity']).toBeUndefined();
+    expect(glyphs.paint['text-halo-color']).toEqual(['get', 'color']);
+    expect(glyphs.paint['text-halo-width']).toBeGreaterThan(0);
   });
 
   test('a press on a station opens it by its key', async () => {

@@ -12,7 +12,7 @@ import * as features from '../src/map/features';
 import type { LocationSnapshot } from '../src/store/location';
 import { usePlaces } from '../src/store/places';
 import { useSettings } from '../src/store/settings';
-import { HOME, northOf, NOW, seen, snap, station } from '../test/stations';
+import { HOME, MIN, northOf, NOW, seen, snap, station } from '../test/stations';
 
 // Router screens load on first use; see layoutGate.test.tsx (Task 14).
 jest.setTimeout(20_000);
@@ -103,9 +103,11 @@ beforeEach(() => {
 
 const open = () => renderRouter('./app', { initialUrl: '/map' });
 const source = () => screen.getByTestId('maplibre-source-stations');
+// The engine hands MapLibre the collection as a JSON string (review pass 1, M1).
+const sourceData = () => JSON.parse(source().props.data as string) as features.StationFeatures;
 const pressFeature = (index: number) =>
   act(async () => {
-    const data = source().props.data as features.StationFeatures;
+    const data = sourceData();
     (source().props.onPress as (e: unknown) => void)({
       nativeEvent: { features: [data.features[index]] },
       stopPropagation: jest.fn(),
@@ -131,10 +133,10 @@ describe('Map tab (Task 16)', () => {
 
   test('a parameter chip recolours: the engine gets the PM10 collection', async () => {
     await open();
-    const before = source().props.data as features.StationFeatures;
+    const before = sourceData();
     await fireEvent.press(screen.getByRole('button', { name: 'PM10' }));
-    const after = source().props.data as features.StationFeatures;
-    expect(after).not.toBe(before);
+    const after = sourceData();
+    expect(after).not.toEqual(before);
     expect(after.features.map((f) => f.properties.value)).toEqual(
       features
         .toFeatureCollection([crri, sensor, far], 'pm10', new Date(NOW))
@@ -154,6 +156,29 @@ describe('Map tab (Task 16)', () => {
     expect(screen.queryByTestId('station-sheet')).toBeNull();
     expect(build.mock.calls.length).toBe(calls);
     expect(source().props.data).toBe(data);
+  });
+
+  // Review pass 1, M1: the tab stays mounted, so a quiet minute, a new fix or a theme
+  // change must not serialise and send the ~1,600 features to native again.
+  test('a quiet minute, a new fix and a theme change send no new collection', async () => {
+    const stringify = jest.spyOn(JSON, 'stringify');
+    const sent = () =>
+      stringify.mock.calls.filter(([v]) => (v as { type?: string })?.type === 'FeatureCollection')
+        .length;
+    await open();
+    const first = sent();
+    expect(first).toBeGreaterThan(0);
+    jest.mocked(useNow).mockReturnValue(new Date(NOW + MIN));
+    location({ coords: northOf(HOME, 2) });
+    await act(async () => useSettings.getState().set('theme', 'light'));
+    await act(async () => useSettings.getState().set('theme', 'dark'));
+    expect(screen.getByTestId('maplibre-source-me').props.data.geometry.coordinates).toEqual([
+      northOf(HOME, 2).lon,
+      northOf(HOME, 2).lat,
+    ]);
+    expect(sent()).toBe(first);
+    stringify.mockRestore();
+    useSettings.getState().set('theme', 'system');
   });
 
   test('the sheet names the network; "Save as place" selects it and switches to Now', async () => {
