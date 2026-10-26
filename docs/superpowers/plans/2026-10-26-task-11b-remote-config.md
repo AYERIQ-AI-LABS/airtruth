@@ -497,3 +497,12 @@ Fable's usage limit was reached, so a fresh Opus reviewer did this pass. It foun
 - **N12:** Task 6's interfaces name `storeLinks`, and the file structure and the en.json list include `maintenance.a11y`. The master plan's test list includes `remoteConfigSwitch`.
 - **N13:** `jest.setup.js` says why it reads app.json. A `jestSetup` test fails as soon as an `app.config` file exists; it was checked with a temporary `app.config.ts`.
 - **N14:** a `Content-Length` over `CONFIG_MAX_BYTES` is refused, and the body cancelled, before `res.text()`. A missing or malformed header falls back to the check after reading.
+
+## CI on PR #78
+
+The first CI run failed twice, and both were fixed in `71f101e`:
+
+- **The `ci` job.** One provider test failed on the runner, because `settle()` waited only a single tick and a WebCrypto signature can resolve later than that. `settle()` now waits for every fetch answer, then for the verify and setState turns. With a 30 ms delay injected into the signer, the suite still passes.
+- **The `codeql` gate.** It flagged `js/incomplete-sanitization` on six test lines that padded a JSON body with `.replace('{', …)`. An `afterBrace` helper builds those bodies with `slice` instead.
+
+The second run was green.
