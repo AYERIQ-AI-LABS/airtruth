@@ -315,3 +315,18 @@ describe('NoMonitor', () => {
     expect(screen.getByRole('button', { name: 'Search another city' })).toBeOnTheScreen();
   });
 });
+
+describe('GroupChips touch targets', () => {
+  // Spec §12: 44 pt targets. A hit slop wider than half the 6 pt gap would overlap
+  // the neighbouring chip, so the chip itself is at least 44 × 44.
+  test('every chip is at least 44 × 44 and has no overlapping hit slop', async () => {
+    await render(<GroupChips selected="general" onSelect={jest.fn()} />);
+    for (const chip of screen.getAllByRole('button')) {
+      expect(ReactNative.StyleSheet.flatten(chip.props.style)).toMatchObject({
+        minHeight: 44,
+        minWidth: 44,
+      });
+      expect(chip.props.hitSlop ?? 0).toBe(0);
+    }
+  });
+});

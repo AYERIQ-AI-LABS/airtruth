@@ -26,7 +26,6 @@ export function GroupChips({
             accessibilityLabel={label}
             accessibilityState={{ selected: on }}
             onPress={() => onSelect(g)}
-            hitSlop={8}
             style={[
               styles.chip,
               on
@@ -46,6 +45,14 @@ export function GroupChips({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  // 44 × 44 on the chip itself: a hit slop would overlap the neighbour across the 6 pt gap.
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+  },
   label: { fontSize: 13, fontWeight: '600' },
 });
