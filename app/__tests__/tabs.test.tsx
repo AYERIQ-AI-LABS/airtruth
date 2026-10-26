@@ -5,6 +5,20 @@ import { StyleSheet } from 'react-native';
 
 import { TOKENS } from '../src/theme/tokens';
 
+// The Now tab reads the stations query and the device location; keep both off the
+// network and the platform here (Task 14). now.test.tsx covers the screen itself.
+jest.mock('../src/hooks/useNowReading', () => ({
+  ...jest.requireActual('../src/hooks/useNowReading'),
+  useNowReading: () => ({ kind: 'loading' }),
+}));
+jest.mock('../src/hooks/useLocation', () => ({
+  useLocation: () => ({ refresh: jest.fn(), request: jest.fn() }),
+}));
+jest.mock('../src/api/queries', () => ({
+  ...jest.requireActual('../src/api/queries'),
+  useAllStations: () => ({ refetch: jest.fn() }),
+}));
+
 afterEach(() => {
   jest.restoreAllMocks();
 });
@@ -38,11 +52,12 @@ test('tab layout renders five tabs in order', async () => {
   ]);
 });
 
-test('the Now tab shows its title as a header', async () => {
+// Task 14 replaced the Now placeholder ("Coming soon.") with the Now screen.
+test('the Now tab renders the Now screen', async () => {
   await renderRouter('./app', { initialUrl: '/' });
 
-  expect(screen.getByRole('header', { name: 'Now' })).toBeOnTheScreen();
-  expect(screen.getByText('Coming soon.')).toBeOnTheScreen();
+  expect(screen.getByRole('progressbar', { name: 'Finding monitors near you…' })).toBeOnTheScreen();
+  expect(screen.queryByText('Coming soon.')).toBeNull();
 });
 
 // expo-status-bar renders React Native's StatusBar, which renders nothing and

@@ -18,7 +18,8 @@ export interface PlaceRowProps {
  * A place with its band square: the AQI and the band glyph on the band colour, so
  * the square reads without colour (Q5, Task 14 D4). Places (Task 15) reuses it.
  */
-export function PlaceRow({ name, detail, aqi, label, onPress }: PlaceRowProps) {
+/** The band square alone: the AQI and the glyph on the band colour, neutral without an AQI. */
+export function BandSquare({ aqi }: { aqi: AqiResult | null }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const square = aqi
@@ -26,18 +27,25 @@ export function PlaceRow({ name, detail, aqi, label, onPress }: PlaceRowProps) {
     : { backgroundColor: colors.surface2 };
   const ink = { color: aqi ? BAND_TEXT[aqi.band] : colors.muted };
   return (
+    <View testID="place-square" style={[styles.square, square]}>
+      <Text style={[styles.number, ink]}>
+        {aqi ? (aqi.capped ? t('now.aqi.capped') : String(aqi.aqi)) : t('now.tiles.none')}
+      </Text>
+      {aqi ? <Text style={[styles.glyph, ink]}>{t(`bands.${aqi.band}.glyph`)}</Text> : null}
+    </View>
+  );
+}
+
+export function PlaceRow({ name, detail, aqi, label, onPress }: PlaceRowProps) {
+  const { colors } = useTheme();
+  return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      <View testID="place-square" style={[styles.square, square]}>
-        <Text style={[styles.number, ink]}>
-          {aqi ? (aqi.capped ? t('now.aqi.capped') : String(aqi.aqi)) : t('now.tiles.none')}
-        </Text>
-        {aqi ? <Text style={[styles.glyph, ink]}>{t(`bands.${aqi.band}.glyph`)}</Text> : null}
-      </View>
+      <BandSquare aqi={aqi} />
       <View style={styles.text}>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
           {name}

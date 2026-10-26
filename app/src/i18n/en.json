@@ -168,7 +168,8 @@
       "use": "Use this monitor",
       "away": "{{distance}} away",
       "from": "{{distance}} from {{name}}",
-      "full": "You have 10 saved places. Remove one in Places to use this monitor."
+      "full": "You have 10 saved places. Remove one in Places to use this monitor.",
+      "failed": "Could not save this monitor as a place."
     },
     "offline": {
       "banner": "Could not refresh. Showing data loaded at {{time}}. Pull down to retry."
@@ -202,6 +203,11 @@
     },
     "error": {
       "retry": "Try again"
+    },
+    "place": {
+      "label": "{{name}}, AQI {{aqi}}, {{band}}",
+      "labelNone": "{{name}}, no reading",
+      "noReading": "No reading"
     }
   },
   "errors": {
