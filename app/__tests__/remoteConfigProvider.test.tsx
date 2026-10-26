@@ -66,15 +66,29 @@ const foreground = async (state: AppStateStatus = 'active') => {
     appStateHandler?.(state);
   });
 };
-/** Lets a resolved fetch reach the provider's state. */
+// The fetch of the test being run, so settle can wait for its answers.
+let lastFetch: jest.Mock | undefined;
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * Lets every answered fetch reach the provider's state: waits for the fetch
+ * answers (a WebCrypto signature resolves on another turn, which a single
+ * tick missed on a slow CI runner), then for the verify and setState turns.
+ * A hanging answer is given 2 s.
+ */
 const settle = () =>
   act(async () => {
-    await new Promise((r) => setTimeout(r, 0));
+    for (let round = 0; round < 3; round++) {
+      const answers = (lastFetch?.mock.results ?? []).map((r) => r.value as unknown);
+      await Promise.race([Promise.allSettled(answers), new Promise((r) => setTimeout(r, 2000))]);
+      for (let i = 0; i < 5; i++) await tick();
+    }
   });
 
 function setup(route: (url: string) => Answer | Promise<Answer>, o: Partial<ApiDeps> = {}) {
   let now = NOW;
   const deps = makeDeps(route, { now: () => now, ...o });
+  lastFetch = deps.fetch;
   const client: QueryClient = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>

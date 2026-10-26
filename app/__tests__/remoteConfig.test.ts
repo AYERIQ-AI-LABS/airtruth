@@ -24,6 +24,12 @@ import type { KeyValueStore } from '../src/store/storage';
 import { newConfigKeyPair, SEEDED_BODY, type ConfigKeyPair } from '../test/configFakes';
 import { calledUrls, json, makeDeps, NOW, status, WORKER, type Answer } from '../test/apiFakes';
 
+/** `text` (a JSON object) with `insert` just after its opening brace. */
+function afterBrace(text: string, insert: string): string {
+  if (!text.startsWith('{')) throw new Error('afterBrace: not a JSON object');
+  return `{${insert}${text.slice(1)}`;
+}
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const CONFIG_URL = `${WORKER}/v1/config?t=${NOW}`;
@@ -40,7 +46,7 @@ const PROXY = body({ dataPath: 'proxy' });
 const BLOCKING = body({ minAppVersion: '9.0.0' });
 // An unknown key of 'é' (2 bytes each in UTF-8): under CONFIG_MAX_BYTES in UTF-16
 // units, over it in bytes (second code review, M6).
-const WIDE = PROXY.replace('{', `{"pad":"${'é'.repeat(4100)}",`);
+const WIDE = afterBrace(PROXY, `"pad":"${'é'.repeat(4100)}",`);
 
 /** A 200 with the signature of `signedText` (by `by`) over the actual `text`. */
 async function signed(
@@ -169,7 +175,7 @@ describe('loadRemoteConfig with a worker (D5, D6)', () => {
     ],
     [
       'signed but over CONFIG_MAX_BYTES',
-      () => signed(PROXY.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES))),
+      () => signed(afterBrace(PROXY, ' '.repeat(CONFIG_MAX_BYTES))),
     ],
     ['HTTP 503', async () => status(503)],
     ['HTTP 404', async () => status(404)],
@@ -202,13 +208,13 @@ describe('loadRemoteConfig with a worker (D5, D6)', () => {
   });
 
   test('a body of exactly CONFIG_MAX_BYTES with a valid signature is accepted', async () => {
-    const exact = PROXY.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES - PROXY.length));
+    const exact = afterBrace(PROXY, ' '.repeat(CONFIG_MAX_BYTES - PROXY.length));
     const d = deps(() => signed(exact));
     await expect(loadRemoteConfig(d)).resolves.toMatchObject({ dataPath: 'proxy' });
   });
 
   test('unknown keys in a signed config are stripped, and the cache keeps the signed text', async () => {
-    const text = body({ dataPath: 'proxy' }).replace('{', '{"future":1,');
+    const text = afterBrace(body({ dataPath: 'proxy' }), '"future":1,');
     const d = deps(() => signed(text));
     const config = await loadRemoteConfig(d);
     expect(config).toEqual({ ...DEFAULT_REMOTE_CONFIG, dataPath: 'proxy' });

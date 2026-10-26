@@ -7,6 +7,12 @@ import { deleteMeta, getMeta, setMeta } from '../src/db';
 import type { Env } from '../src/env';
 import { createApp } from '../src/index';
 
+/** `text` (a JSON object) with `insert` just after its opening brace. */
+function afterBrace(text: string, insert: string): string {
+  if (!text.startsWith('{')) throw new Error('afterBrace: not a JSON object');
+  return `{${insert}${text.slice(1)}`;
+}
+
 const db = env.DB;
 const SEEDED =
   '{"version":1,"minAppVersion":"1.0.0","dataPath":"direct","defaultMapEngine":"google","maintenanceMessage":null,"flags":{}}';
@@ -152,7 +158,7 @@ describe('the config shared with the app (Task 11b)', () => {
 
   test('a stored body over CONFIG_MAX_BYTES is 503 no-store, never signed, logged with reason size', async () => {
     // Valid JSON and on-schema, made too long by whitespace a hand edit could add.
-    const long = SEEDED.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES));
+    const long = afterBrace(SEEDED, ' '.repeat(CONFIG_MAX_BYTES));
     expect(RemoteConfigSchema.safeParse(JSON.parse(long)).success).toBe(true);
     await setMeta(db, CONFIG_KEY, long);
     const res = await get();
@@ -165,7 +171,7 @@ describe('the config shared with the app (Task 11b)', () => {
   });
 
   test('a body of exactly CONFIG_MAX_BYTES is still served', async () => {
-    const exact = SEEDED.replace('{', '{' + ' '.repeat(CONFIG_MAX_BYTES - SEEDED.length));
+    const exact = afterBrace(SEEDED, ' '.repeat(CONFIG_MAX_BYTES - SEEDED.length));
     expect(new TextEncoder().encode(exact).length).toBe(CONFIG_MAX_BYTES);
     await setMeta(db, CONFIG_KEY, exact);
     const res = await get();
