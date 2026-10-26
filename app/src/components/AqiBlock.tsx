@@ -2,7 +2,7 @@ import type { AqiResult } from '@airtruth/aqi';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { BAND_COLORS, BAND_TEXT } from '../theme/tokens';
+import { BAND_COLORS, BAND_TEXT, dimmedFill } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { BandBar } from './BandBar';
 
@@ -13,6 +13,8 @@ export interface AqiBlockProps {
   /** The whole block's screen-reader label (Task 14, D20). */
   label: string;
   onPress(): void;
+  /** A refresh failed: a band tint with a band border and the theme's text (D8). */
+  dimmed?: boolean;
 }
 
 /**
@@ -20,10 +22,17 @@ export interface AqiBlockProps {
  * and "partial" when incomplete (.claude/rules/app.md). One button: it opens the
  * explainer.
  */
-export function AqiBlock({ aqi, meta, label, onPress }: AqiBlockProps) {
+export function AqiBlock({ aqi, meta, label, onPress, dimmed = false }: AqiBlockProps) {
   const { t } = useTranslation();
-  const fill = { backgroundColor: BAND_COLORS[aqi.band] };
-  const ink = { color: BAND_TEXT[aqi.band] };
+  const { colors } = useTheme();
+  const fill = dimmed
+    ? {
+        backgroundColor: dimmedFill(aqi.band, colors.surface),
+        borderColor: BAND_COLORS[aqi.band],
+        borderWidth: 2,
+      }
+    : { backgroundColor: BAND_COLORS[aqi.band] };
+  const ink = { color: dimmed ? colors.text : BAND_TEXT[aqi.band] };
   return (
     <Pressable
       accessibilityRole="button"

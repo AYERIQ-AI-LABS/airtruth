@@ -2,6 +2,7 @@ import '../src/i18n';
 
 import { computeAqi, DISCLAIMER_EN, getAdvice, type Nearest, type Station } from '@airtruth/aqi';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { Linking, StyleSheet } from 'react-native';
 
 import NowScreen from '../app/(tabs)/index';
@@ -19,7 +20,7 @@ import {
 import type { LocationSnapshot } from '../src/store/location';
 import { usePlaces, type Place } from '../src/store/places';
 import { useSettings } from '../src/store/settings';
-import { DIM_OPACITY } from '../src/theme/tokens';
+import { BAND_COLORS, dimmedFill, TOKENS } from '../src/theme/tokens';
 import {
   cityPlace,
   HOME,
@@ -410,20 +411,37 @@ test('a future-dated station shows the future copy and never a number of minutes
 
 // --- could not refresh (D8) --------------------------------------------------------
 
-test('could not refresh: grey banner with the fetchedAt time, dimmed content', async () => {
-  await show(stateFor([crri()], null, { offline: true, fetchedAt: NOW - 30 * MIN }));
-  expect(
-    screen.getByRole('alert', {
-      name: 'Could not refresh. Showing data loaded at 5:00 pm. Pull down to retry.',
-    }),
-  ).toBeOnTheScreen();
-  expect(screen.getByTestId('now-content')).toHaveStyle({ opacity: DIM_OPACITY });
-  expect(screen.queryByText(/offline/i)).toBeNull();
-});
+// Review pass 1, #1: group opacity fades text under 4.5:1, so the could-not-refresh
+// state dims only the band fill (a tint with a band-coloured border) and keeps every
+// text token at full strength.
+test.each(['dark', 'light'] as const)(
+  'could not refresh (%s): grey banner with the fetchedAt time, a dimmed fill, full-strength text',
+  async (scheme) => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+    await show(stateFor([crri()], null, { offline: true, fetchedAt: NOW - 30 * MIN }));
+    expect(
+      screen.getByRole('alert', {
+        name: 'Could not refresh. Showing data loaded at 5:00 pm. Pull down to retry.',
+      }),
+    ).toBeOnTheScreen();
+    const block = screen.getByRole('button', { name: /^AQI 412/ });
+    expect(block).toHaveStyle({
+      backgroundColor: dimmedFill('severe', TOKENS[scheme].surface),
+      borderColor: BAND_COLORS.severe,
+    });
+    expect(within(block).getByText('Severe')).toHaveStyle({ color: TOKENS[scheme].text });
+    expect(
+      StyleSheet.flatten(screen.getByTestId('now-content').props.style)?.opacity,
+    ).toBeUndefined();
+    expect(screen.queryByText(/offline/i)).toBeNull();
+  },
+);
 
-test('a fresh reading is not dimmed', async () => {
+test('a fresh reading keeps the band fill', async () => {
   await show(stateFor([crri()]));
-  expect(StyleSheet.flatten(screen.getByTestId('now-content').props.style)?.opacity ?? 1).toBe(1);
+  expect(screen.getByRole('button', { name: /^AQI 412/ })).toHaveStyle({
+    backgroundColor: BAND_COLORS.severe,
+  });
 });
 
 test('failedProviders names the networks with no new data', async () => {

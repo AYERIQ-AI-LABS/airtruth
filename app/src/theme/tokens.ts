@@ -1,4 +1,6 @@
-import type { Band } from '@airtruth/aqi';
+import { BAND_COLORS as BANDS_HEX, type Band } from '@airtruth/aqi';
+
+import { composite } from './contrast';
 
 export { BAND_COLORS } from '@airtruth/aqi';
 
@@ -68,5 +70,14 @@ export const BAND_TEXT: Readonly<Record<Band, string>> = Object.freeze({
   severe: WHITE,
 });
 
-/** Content under the "could not refresh" banner; 0.45 (the mockup) drops body text under 4.5:1 (D8). */
-export const DIM_OPACITY = 0.6;
+/** The band colour's share of the dimmed fill: hex alpha 0x40, about 25%. */
+const DIM_ALPHA = '40';
+
+/**
+ * The AQI block's fill while a refresh failed (Task 14, D8; review pass 1, #1): a tint
+ * of the band colour over the surface, so the theme's text keeps 4.5:1 on it. Group
+ * opacity would fade the text as well.
+ */
+export function dimmedFill(band: Band, surface: string): string {
+  return composite(`${BANDS_HEX[band]}${DIM_ALPHA}`, surface);
+}

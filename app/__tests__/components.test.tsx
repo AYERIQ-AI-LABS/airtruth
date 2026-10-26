@@ -23,7 +23,7 @@ import { PlaceRow } from '../src/components/PlaceRow';
 import { Skeleton } from '../src/components/Skeleton';
 import { Tiles } from '../src/components/Tiles';
 import en from '../src/i18n/en.json';
-import { BAND_COLORS, BAND_TEXT, TOKENS } from '../src/theme/tokens';
+import { BAND_COLORS, BAND_TEXT, dimmedFill, TOKENS } from '../src/theme/tokens';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -314,6 +314,23 @@ describe('NoMonitor', () => {
     expect(screen.queryByText(/closest covered city/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Search another city' })).toBeOnTheScreen();
   });
+});
+
+describe('AqiBlock dimmed', () => {
+  test.each(['dark', 'light'] as const)(
+    '%s: tint fill, band border, theme text',
+    async (scheme) => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+      await render(<AqiBlock aqi={inBand('poor')} meta="m" label="L" dimmed onPress={jest.fn()} />);
+      const block = screen.getByRole('button', { name: 'L' });
+      expect(block).toHaveStyle({
+        backgroundColor: dimmedFill('poor', TOKENS[scheme].surface),
+        borderColor: BAND_COLORS.poor,
+      });
+      expect(within(block).getByText('Poor')).toHaveStyle({ color: TOKENS[scheme].text });
+      expect(within(block).getByText('m')).toHaveStyle({ color: TOKENS[scheme].text });
+    },
+  );
 });
 
 describe('GroupChips touch targets', () => {

@@ -37,7 +37,6 @@ import {
 } from '../hooks/useNowReading';
 import { PlacesFullError, usePlaces, type NewPlace } from '../store/places';
 import { useSettings } from '../store/settings';
-import { DIM_OPACITY } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import {
   asOf,
@@ -337,7 +336,7 @@ function PlaceView({ state, alternative }: { state: DataState; alternative: Near
           }
         />
       ) : null}
-      <View testID="now-content" style={state.offline ? styles.dim : undefined}>
+      <View testID="now-content">
         <Body state={state} alternative={stale ? alternative : null} />
       </View>
     </View>
@@ -373,6 +372,7 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
             }
             label={stationLabel(t, aqi, station, age)}
             onPress={openScale}
+            dimmed={state.offline}
           />
           {alternative ? (
             <Alternative
@@ -434,6 +434,7 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
             ].join(t('now.separator'))}
             label={cityLabel(t, state.average, state.city, state.ageMinutes)}
             onPress={openScale}
+            dimmed={state.offline}
           />
           <AdviceCard
             band={state.average.aqi.band}
@@ -591,7 +592,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checked: { fontSize: 12, marginTop: 4 },
-  dim: { opacity: DIM_OPACITY },
   section: { fontSize: 14, marginTop: 16 },
   button: {
     borderWidth: 1,

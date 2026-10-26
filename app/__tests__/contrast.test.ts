@@ -3,7 +3,7 @@ import fc from 'fast-check';
 
 import en from '../src/i18n/en.json';
 import { composite, contrastRatio } from '../src/theme/contrast';
-import { BAND_COLORS, BAND_TEXT, TOKENS, type ThemeName } from '../src/theme/tokens';
+import { BAND_COLORS, BAND_TEXT, dimmedFill, TOKENS, type ThemeName } from '../src/theme/tokens';
 
 // WCAG 2.x reference pairs.
 test.each([
@@ -45,6 +45,24 @@ test.each(['dark', 'light'] as ThemeName[])('%s theme text meets 4.5:1', (name) 
     expect(contrastRatio(t.muted, surface)).toBeGreaterThanOrEqual(4.5);
   }
   expect(contrastRatio(t.warnText, composite(t.warnBg, t.bg))).toBeGreaterThanOrEqual(4.5);
+});
+
+// Review pass 1, #1: the could-not-refresh AQI block shows the theme's text on a
+// band tint over the surface; every band, both themes.
+test.each(['dark', 'light'] as ThemeName[])(
+  '%s theme text on every dimmed band fill meets 4.5:1',
+  (name) => {
+    const t = TOKENS[name];
+    for (const b of BANDS) {
+      const fill = dimmedFill(b.band, t.surface);
+      expect(contrastRatio(t.text, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  },
+);
+
+test('the dimmed fill is a tint: between the surface and the band colour', () => {
+  expect(dimmedFill('severe', '#ffffff')).toBe(composite('#8f0b0b40', '#ffffff'));
+  expect(dimmedFill('good', '#171a22')).not.toBe(BAND_COLORS.good);
 });
 
 test('every band has a one-letter glyph, all six distinct, Severe is X', () => {
