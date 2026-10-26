@@ -5,6 +5,11 @@ import { renderRouter } from 'expo-router/testing-library';
 import { REMOTE_CONFIG_KEY } from '../src/config/remote';
 import { storage } from '../src/store/storage';
 
+// renderRouter('./app') loads every route and the Now screen on first use. Under
+// pnpm check, with the other workspaces testing in parallel, that cold start can
+// pass Jest's 5 s default, so this file allows 20 s (Task 14).
+jest.setTimeout(20_000);
+
 // Task 11b, Task 6 (D12): the real root layout renders the update screen in
 // place of the whole navigator when the app is older than minAppVersion.
 // A null worker URL ignores the cache (D5, R11), so this file gives the layout

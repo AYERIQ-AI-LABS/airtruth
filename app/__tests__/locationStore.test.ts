@@ -40,17 +40,23 @@ function fakePlatform(over: Partial<LocationPlatform> = {}): jest.Mocked<Locatio
   } as jest.Mocked<LocationPlatform>;
 }
 
+/** One handler per event type: `change` (go) and Android's `focus` (focus). */
 function fakeAppState() {
+  const handlers = new Map<string, (s: AppStateStatus) => void>();
   const state = {
     currentState: 'active' as AppStateStatus,
-    handler: undefined as ((s: AppStateStatus) => void) | undefined,
-    addEventListener: jest.fn((_t: string, h: (s: AppStateStatus) => void) => {
-      state.handler = h;
-      return { remove: () => (state.handler = undefined) };
+    handlers,
+    addEventListener: jest.fn((type: string, h: (s: AppStateStatus) => void) => {
+      handlers.set(type, h);
+      return { remove: () => handlers.delete(type) };
     }),
     go(next: AppStateStatus) {
       state.currentState = next;
-      state.handler?.(next);
+      handlers.get('change')?.(next);
+    },
+    /** The window regained focus without leaving `active`, e.g. the quick-settings shade closed. */
+    focus() {
+      handlers.get('focus')?.(state.currentState);
     },
   };
   return state;
@@ -668,4 +674,70 @@ test('a fast fix clears its 10 s timer', async () => {
   const { store } = setup();
   await store.getState().start();
   expect(jest.getTimerCount()).toBe(0);
+});
+
+// Task 14, D12: the quick-settings shade does not background the app, so turning
+// location on there sends no `change` to `active`. Android sends `focus` when the
+// shade closes; iOS never sends it (Control Centre goes inactive → active).
+test('location turned on from the shade: a focus re-check reads granted with a fix', async () => {
+  const platform = fakePlatform({ servicesEnabled: jest.fn(async () => false) });
+  const { store, appState } = setup(platform);
+  await store.getState().start();
+  expect(store.getState()).toMatchObject({ status: 'unavailable', servicesEnabled: false });
+  platform.servicesEnabled.mockResolvedValue(true);
+  appState.focus();
+  await flush();
+  expect(store.getState()).toMatchObject({
+    status: 'granted',
+    servicesEnabled: true,
+    coords: { lat: 28.7, lon: 77.1 },
+  });
+});
+
+test('a revoke noticed on focus clears the coords', async () => {
+  const { store, platform, appState } = setup();
+  await store.getState().start();
+  platform.getPermission.mockResolvedValue(UNDETERMINED);
+  appState.focus();
+  await flush();
+  expect(store.getState()).toMatchObject({ status: 'denied', coords: null, canAskAgain: true });
+});
+
+test('focus while the permission prompt is open does not override it', async () => {
+  const ask = deferred<Permission>();
+  const platform = fakePlatform({
+    getPermission: jest.fn(async () => UNDETERMINED),
+    requestPermission: jest.fn(() => ask.promise),
+  });
+  const { store, appState } = setup(platform);
+  await store.getState().start();
+  const pending = store.getState().request();
+  // Android's permission dialog takes the window's focus and gives it back.
+  appState.focus();
+  await flush();
+  expect(store.getState().status).toBe('asking');
+  ask.resolve(GRANTED);
+  await expect(pending).resolves.toMatchObject({ status: 'granted' });
+});
+
+test('dispose removes the focus listener too', async () => {
+  const { store, appState } = setup();
+  await store.getState().start();
+  expect(appState.handlers.has('focus')).toBe(true);
+  store.dispose();
+  expect(appState.handlers.size).toBe(0);
+});
+
+test('a foreground that sends both active and focus takes one fix, not two', async () => {
+  const { store, platform, appState } = setup();
+  await store.getState().start();
+  expect(platform.currentFix).toHaveBeenCalledTimes(1);
+  appState.go('background');
+  await jest.advanceTimersByTimeAsync(11 * MIN);
+  // Android sends `change` to active and then `focus` on the same return.
+  appState.go('active');
+  appState.focus();
+  await flush();
+  expect(platform.getPermission).toHaveBeenCalledTimes(3);
+  expect(platform.currentFix).toHaveBeenCalledTimes(2);
 });
