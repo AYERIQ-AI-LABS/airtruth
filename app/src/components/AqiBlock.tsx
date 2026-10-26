@@ -62,7 +62,13 @@ export function AqiBlock({ aqi, meta, label, onPress, dimmed = false }: AqiBlock
 export function AqiBlockEmpty({ title, detail }: { title: string; detail: string }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.block, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      style={[
+        styles.block,
+        styles.empty,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
       <Text accessibilityRole="header" style={[styles.emptyTitle, { color: colors.text }]}>
         {title}
       </Text>
@@ -79,6 +85,7 @@ const styles = StyleSheet.create({
   band: { fontSize: 20, fontWeight: '700' },
   meta: { fontSize: 13, marginTop: 2 },
   partial: { fontWeight: '700' },
+  empty: { borderWidth: 1 },
   emptyTitle: { fontSize: 22, fontWeight: '700' },
   detail: { fontSize: 14, marginTop: 4 },
 });

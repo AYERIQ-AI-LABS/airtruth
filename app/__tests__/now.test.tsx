@@ -744,3 +744,22 @@ test('could not refresh hides the "Checked at" line', async () => {
   expect(screen.queryByText(/^Checked at/)).toBeNull();
   expect(screen.getByText(/Showing data loaded at 5:00 pm/)).toBeOnTheScreen();
 });
+
+// Review pass 1, #23: typed keys check key names, not interpolation variables, so a
+// misnamed variable would leave "{{…}}" on screen. Render every data state and look.
+test.each([
+  ['reading', () => stateFor([crri()])],
+  ['stale reading', () => stateFor([crri({ last_seen: seen(160) })], stationPlace(crri()))],
+  [
+    'offline city',
+    () => stateFor([crri({ city: 'Delhi' })], cityPlace('Delhi', HOME), { offline: true }),
+  ],
+  ['no reading', () => stateFor([silent({ ...northOf(HOME, 2) })])],
+  ['no monitor', () => stateFor([crri()], null, { failedProviders: ['cpcb'] }, SHIMLA)],
+  ['denied', (): NowState => ({ kind: 'denied', reason: 'denied', canAskAgain: true })],
+  ['error', (): NowState => ({ kind: 'error', message: 'errors.noData' })],
+] as const)('no interpolation placeholder reaches the screen: %s', async (_, make) => {
+  mocked.alternative.mockReturnValue(ALT);
+  await show(make());
+  expect(shown(/\{\{|\}\}/)).toEqual([]);
+});

@@ -14,10 +14,6 @@ export interface PlaceRowProps {
   onPress(): void;
 }
 
-/**
- * A place with its band square: the AQI and the band glyph on the band colour, so
- * the square reads without colour (Q5, Task 14 D4). Places (Task 15) reuses it.
- */
 /** The band square alone: the AQI and the glyph on the band colour, neutral without an AQI. */
 export function BandSquare({ aqi }: { aqi: AqiResult | null }) {
   const { t } = useTranslation();
@@ -36,6 +32,10 @@ export function BandSquare({ aqi }: { aqi: AqiResult | null }) {
   );
 }
 
+/**
+ * A place with its band square: the AQI and the band glyph on the band colour, so
+ * the square reads without colour (Q5, Task 14 D4). Places (Task 15) reuses it.
+ */
 export function PlaceRow({ name, detail, aqi, label, onPress }: PlaceRowProps) {
   const { colors } = useTheme();
   return (

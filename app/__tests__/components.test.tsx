@@ -188,13 +188,13 @@ describe('Tiles', () => {
   test('without PM10 the second tile is the next pollutant in order', async () => {
     await render(<Tiles concentrations={{ pm25: 50, co: 1.26, no2: 30 }} extra={null} />);
     const labels = screen.getAllByTestId('tile').map((tile) => tile.props.accessibilityLabel);
-    expect(labels).toEqual(['PM2.5: 50 µg/m³', 'NO2: 30 µg/m³']);
+    expect(labels).toEqual(['PM2.5: 50 µg/m³', 'NO₂: 30 µg/m³']);
   });
 
   test('without PM2.5 the first two available pollutants', async () => {
     await render(<Tiles concentrations={{ co: 1.26, o3: 20 }} extra={null} />);
     const labels = screen.getAllByTestId('tile').map((tile) => tile.props.accessibilityLabel);
-    expect(labels).toEqual(['CO: 1.3 mg/m³', 'O3: 20 µg/m³']);
+    expect(labels).toEqual(['CO: 1.3 mg/m³', 'O₃: 20 µg/m³']);
   });
 });
 
@@ -367,5 +367,26 @@ describe('BandBar at large font sizes', () => {
   test('the marker glyph does not grow with the font scale', async () => {
     await render(<BandBar aqi={420} band="severe" />);
     expect(screen.getByText('X').props.maxFontSizeMultiplier).toBe(1);
+  });
+});
+
+describe('pollutant names (D14)', () => {
+  test('gases use subscript digits', () => {
+    expect(['no2', 'so2', 'o3', 'nh3'].map((p) => en.pollutants[p as 'no2'].name)).toEqual([
+      'NO₂',
+      'SO₂',
+      'O₃',
+      'NH₃',
+    ]);
+  });
+});
+
+describe('AqiBlockEmpty border', () => {
+  test('its border colour comes with a border width', async () => {
+    await render(<AqiBlockEmpty title="No reading" detail="d" />);
+    const style = ReactNative.StyleSheet.flatten(
+      screen.getByRole('header', { name: 'No reading' }).parent?.props.style,
+    );
+    expect(style).toMatchObject({ borderWidth: 1 });
   });
 });

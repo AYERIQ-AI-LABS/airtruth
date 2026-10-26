@@ -63,11 +63,11 @@
       "unit": "µg/m³"
     },
     "no2": {
-      "name": "NO2",
+      "name": "NO₂",
       "unit": "µg/m³"
     },
     "so2": {
-      "name": "SO2",
+      "name": "SO₂",
       "unit": "µg/m³"
     },
     "co": {
@@ -75,11 +75,11 @@
       "unit": "mg/m³"
     },
     "o3": {
-      "name": "O3",
+      "name": "O₃",
       "unit": "µg/m³"
     },
     "nh3": {
-      "name": "NH3",
+      "name": "NH₃",
       "unit": "µg/m³"
     },
     "value": "{{value}} {{unit}}"
@@ -233,11 +233,11 @@
     "othersTitle": "The other pollutants",
     "pollutants": {
       "pm10": "PM10: particles 10 micrometres across or smaller, such as dust from roads and building work.",
-      "no2": "NO2: nitrogen dioxide, mostly from vehicle exhaust and burning fuel.",
-      "so2": "SO2: sulphur dioxide, from burning coal and oil.",
+      "no2": "NO₂: nitrogen dioxide, mostly from vehicle exhaust and burning fuel.",
+      "so2": "SO₂: sulphur dioxide, from burning coal and oil.",
       "co": "CO: carbon monoxide, from fuel that does not burn completely.",
-      "o3": "O3: ground-level ozone, formed when sunlight acts on other pollutants.",
-      "nh3": "NH3: ammonia, mostly from farming and waste."
+      "o3": "O₃: ground-level ozone, formed when sunlight acts on other pollutants.",
+      "nh3": "NH₃: ammonia, mostly from farming and waste."
     },
     "note": "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ.",
     "capped": "Readings above the top of the scale show as 500+."

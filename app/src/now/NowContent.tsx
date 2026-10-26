@@ -601,10 +601,12 @@ function TrendTile({ station }: { station: Station }) {
   const { t } = useTranslation();
   const { data } = useLast24h(station.provider, station.id);
   const now = useNow();
-  const arrow = useMemo(
-    () => (data ? trendArrow(pointsFromRows(data.meta.columns, data.data), now) : null),
-    [data, now],
+  // The rows once per fetch; the comparison once per minute.
+  const points = useMemo(
+    () => (data ? pointsFromRows(data.meta.columns, data.data) : null),
+    [data],
   );
+  const arrow = useMemo(() => (points ? trendArrow(points, now) : null), [points, now]);
   const name = t('now.tiles.trend');
   const value = arrow ? t(`now.tiles.${arrow}`) : t('now.tiles.none');
   return (
