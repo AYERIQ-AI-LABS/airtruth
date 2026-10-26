@@ -32,17 +32,27 @@ function duration(t: TFunction, minutes: number, style: 'short' | 'long'): strin
  * Infinity of a future-dated reading, is "time unclear": never a number (Task 13).
  */
 export function ageText(t: TFunction, minutes: number | null, style: 'short' | 'long'): string {
-  if (minutes === null || !Number.isFinite(minutes) || minutes < 0) return t('age.unknown');
-  const whole = Math.floor(minutes);
-  if (whole < 1) return t('age.justNow');
-  return t('age.ago', { duration: duration(t, whole, style) });
+  const text = (() => {
+    if (minutes === null || !Number.isFinite(minutes) || minutes < 0) return t('age.unknown');
+    const whole = Math.floor(minutes);
+    if (whole < 1) return t('age.justNow');
+    return t('age.ago', { duration: duration(t, whole, style) });
+  })();
+  return style === 'short' ? unbroken(text) : text;
 }
+
+/**
+ * The visible forms keep together: at the largest font a line breaks between the
+ * parts of a detail line (" · "), never inside "1 h 42 min ago" or "19 km" (Task 15
+ * device check, F5). Screen-reader forms keep plain spaces.
+ */
+const unbroken = (text: string) => text.replace(/ /g, ' ');
 
 /** "1.8 km" under 10 km (at least 0.1), else whole kilometres: "96 km". */
 export function distanceText(t: TFunction, km: number): string {
   const tenths = Math.max(0.1, Math.round(km * 10) / 10);
   const value = tenths < 10 ? tenths.toFixed(1) : String(Math.round(km));
-  return t('format.km', { value });
+  return unbroken(t('format.km', { value }));
 }
 
 /**

@@ -53,6 +53,8 @@ export interface PlacesState {
   places: Place[];
   selectedKey: string | null;
   add(p: NewPlace): Place;
+  /** add, then select the place add returned; throws what add throws, selecting nothing (Task 15, D9). */
+  addAndSelect(p: NewPlace): Place;
   remove(key: string): void;
   rename(key: string, name: string): void;
   reorder(keys: string[]): void;
@@ -151,6 +153,11 @@ export function createPlacesStore(
           if (!parsed.success) throw new PlaceInvalidError();
           const place = parsed.data;
           set({ places: [...places, place] });
+          return place;
+        },
+        addAndSelect: (p) => {
+          const place = get().add(p);
+          set({ selectedKey: place.key });
           return place;
         },
         remove: (key) =>

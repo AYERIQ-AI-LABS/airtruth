@@ -2,6 +2,9 @@ import { describe, expect, test } from 'vitest';
 import {
   cityAverage,
   cityGroups,
+  cityKey,
+  cityLookup,
+  cityRows,
   computeAqi,
   concentrationsOf,
   findCity,
@@ -289,5 +292,55 @@ describe('worstStation', () => {
     const live = located({ ...burari!, pm25: 10 });
     expect(worstStation(group([quiet, live]))?.id).toBe(burari!.id);
     expect(worstStation(group([quiet]))).toBeNull();
+  });
+});
+
+test('cityKey trims and lowercases, the rule cityGroups and findCity group by', () => {
+  expect(cityKey(' Leh ')).toBe('leh');
+  expect(cityKey('New Delhi')).toBe(cityKey('new delhi '));
+  expect(cityKey('New Delhi')).not.toBe(cityKey('Delhi'));
+});
+
+describe('cityRows and cityLookup (Search, Task 15)', () => {
+  const kolar = (id: string, lat: number): Station => ({
+    ...stale(crri!),
+    id,
+    city: 'Kolar',
+    lat,
+    lon: 78.1,
+  });
+
+  test('reporting groups with their averages, then stale-only cities with none', () => {
+    const rows = cityRows([crri!, burari!, kolar('k1', 13.1), kolar('k2', 13.2)], now);
+    expect(rows.map((r) => [r.group.city, r.average === null])).toEqual([
+      ['Delhi', false],
+      ['Kolar', true],
+    ]);
+    expect(rows[0]!.average).toEqual(cityAverage(rows[0]!.group));
+    // The stale stations place it, so it can be saved and findCity picks it up later.
+    expect(rows[1]!.group.centroid.lat).toBeCloseTo(13.15, 6);
+  });
+
+  test('a stale station of a reporting city adds no second row', () => {
+    const rows = cityRows([crri!, burari!, stale(northCampus!)], now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.group.stations).toHaveLength(2);
+  });
+
+  test('the reporting groups passed in are used as they are', () => {
+    const reporting = cityGroups([crri!], now);
+    expect(cityRows([crri!], now, reporting)[0]!.group).toBe(reporting[0]);
+  });
+
+  test('cityLookup files a station under the nearest same-name row', () => {
+    const far = north(crri!, 'far', 1000);
+    const rows = cityRows([crri!, burari!, far, kolar('k1', 13.1)], now);
+    const lookup = cityLookup(rows);
+    expect(lookup(crri! as Located)?.group.stations).toContain(crri);
+    expect(lookup(far as Located)?.group.stations[0]!.id).toBe('far');
+    // A stale Delhi station joins the reporting Delhi row; a stale Kolar one its own.
+    expect(lookup(stale(northCampus!) as Located)?.group.city).toBe('Delhi');
+    expect(lookup({ ...kolar('k9', 13.3), city: ' KOLAR' } as Located)?.group.city).toBe('Kolar');
+    expect(lookup({ ...crri!, city: 'Atlantis' } as Located)).toBeNull();
   });
 });

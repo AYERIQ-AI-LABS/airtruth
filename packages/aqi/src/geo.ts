@@ -80,8 +80,11 @@ export interface CityGroup {
   stations: Located[];
 }
 
-/** Feed city names are not tidy (CPCB sends "Leh "), so compare trimmed and case-blind. */
-const cityKey = (city: string) => city.trim().toLowerCase();
+/**
+ * Feed city names are not tidy (CPCB sends "Leh "), so compare trimmed and case-blind.
+ * Exported so Search files a station under a city by the same rule (Task 15).
+ */
+export const cityKey = (city: string) => city.trim().toLowerCase();
 
 /** Splits same-name stations into groups linked by hops of at most CITY_SPLIT_KM. */
 function splitByDistance(members: readonly Located[]): CityGroup[] {
@@ -250,4 +253,56 @@ export function worstStation(group: CityGroup): Located | null {
     }
   }
   return worst?.station ?? null;
+}
+
+/** A city as Search lists it: a group and its average, null when none of it reports. */
+export interface CityRow {
+  group: CityGroup;
+  average: CityAverage | null;
+}
+
+/**
+ * Search's cities (Task 15, D5; owner decision, 23 October: Search covers the
+ * hierarchy). Every reporting group, with its average, then every group of all
+ * located stations, stale ones included, that has no reporting counterpart
+ * (`findCity` finds none for it); those have no average, and their stale
+ * stations still give them a centroid. Pass `reporting` when it is built already.
+ */
+export function cityRows(
+  stations: readonly Station[],
+  now: Date,
+  reporting: readonly CityGroup[] = cityGroups(stations, now),
+): CityRow[] {
+  const quiet = cityGroups(stations, now, () => true).filter(
+    (g) => findCity(reporting, g.city, g.centroid) === null,
+  );
+  return [
+    ...reporting.map((group) => ({ group, average: cityAverage(group) })),
+    ...quiet.map((group) => ({ group, average: null })),
+  ];
+}
+
+/**
+ * Files a station under one of `rows` (Task 15, D6): the row with the same city
+ * name (`cityKey`) whose centroid is nearest it; null when no row has its name.
+ * Every located station has one in `cityRows`' output. Build it once per rows.
+ */
+export function cityLookup<T extends { group: CityGroup }>(
+  rows: readonly T[],
+): (s: LatLon & { city: string }) => T | null {
+  const byName = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = cityKey(row.group.city);
+    const named = byName.get(key);
+    if (named) named.push(row);
+    else byName.set(key, [row]);
+  }
+  return (s) => {
+    let best: { row: T; km: number } | null = null;
+    for (const row of byName.get(cityKey(s.city)) ?? []) {
+      const km = haversineKm(s, row.group.centroid);
+      if (best === null || km < best.km) best = { row, km };
+    }
+    return best?.row ?? null;
+  };
 }

@@ -2,6 +2,8 @@ import i18n from '../src/i18n';
 import { ageText, clockText, concentrationText, distanceText, listText } from '../src/format';
 
 const t = i18n.t.bind(i18n);
+/** The visible forms use no-break spaces (Task 15 device check, F5). */
+const nb = (text: string) => text.replace(/ /g, '\u00a0');
 
 test.each([
   [0, 'just now'],
@@ -16,7 +18,7 @@ test.each([
   [1440, '1 d ago'],
   [4320 + 600, '3 d ago'],
 ])('ageText(%d, short) is %s', (minutes, text) => {
-  expect(ageText(t, minutes, 'short')).toBe(text);
+  expect(ageText(t, minutes, 'short')).toBe(nb(text));
 });
 
 test.each([
@@ -34,7 +36,7 @@ test.each([
 
 // Task 13: ageMinutes is Infinity for a future last_seen. Never render a number for it.
 test.each([Infinity, -Infinity, NaN, -5, null])('ageText(%s) is "time unclear"', (minutes) => {
-  expect(ageText(t, minutes, 'short')).toBe('time unclear');
+  expect(ageText(t, minutes, 'short')).toBe(nb('time unclear'));
   expect(ageText(t, minutes, 'long')).toBe('time unclear');
 });
 
@@ -48,7 +50,7 @@ test.each([
   [96.4, '96 km'],
   [1086.2, '1086 km'],
 ])('distanceText(%d) is %s', (km, text) => {
-  expect(distanceText(t, km)).toBe(text);
+  expect(distanceText(t, km)).toBe(nb(text));
 });
 
 // The IST wall clock, whatever zone the phone is in, as Trend shows (Task 17 D4, Task 14 D16).
@@ -78,4 +80,17 @@ test.each([
   [['CPCB', 'AirView+', 'Airnet'], 'CPCB, AirView+ and Airnet'],
 ])('listText(%j) is %s', (items, text) => {
   expect(listText(t, items)).toBe(text);
+});
+
+// Device check F5: at the largest font a line breaks only between parts (" · "),
+// never inside an age or a distance, so the visible forms use no-break spaces.
+// Screen-reader (long) forms keep plain spaces.
+test('short ages and distances hold together with no-break spaces', () => {
+  const NB = ' ';
+  expect(ageText(t, 102, 'short')).toBe(`1${NB}h${NB}42${NB}min${NB}ago`);
+  expect(ageText(t, 57, 'short')).toBe(`57${NB}min${NB}ago`);
+  expect(ageText(t, 0, 'short')).toBe(`just${NB}now`);
+  expect(ageText(t, Infinity, 'short')).toBe(`time${NB}unclear`);
+  expect(distanceText(t, 19.2)).toBe(`19${NB}km`);
+  expect(ageText(t, 102, 'long')).toBe('1 hour 42 minutes ago');
 });

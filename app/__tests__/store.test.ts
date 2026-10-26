@@ -305,6 +305,35 @@ describe('places', () => {
     expect(store.getState().places).toEqual(before);
   });
 
+  describe('addAndSelect (Task 15, D9)', () => {
+    test('adds the place and selects it', () => {
+      const store = make(sequence('crri'));
+      const place = store.getState().addAndSelect(station);
+      expect(place.key).toBe('crri');
+      expect(store.getState().places).toEqual([place]);
+      expect(store.getState().selectedKey).toBe('crri');
+    });
+
+    test('a re-add selects the saved place and adds nothing', () => {
+      const store = make();
+      const first = store.getState().add(station);
+      store.getState().addAndSelect(point(0));
+      const again = store.getState().addAndSelect({ ...station, name: 'Other' });
+      expect(again).toEqual(first);
+      expect(store.getState().places).toHaveLength(2);
+      expect(store.getState().selectedKey).toBe(first.key);
+    });
+
+    test('at 10 places it throws PlacesFullError and keeps the selection', () => {
+      const store = make();
+      for (let i = 0; i < 10; i++) store.getState().add(point(i));
+      const selected = store.getState().places[3]!.key;
+      store.getState().select(selected);
+      expect(() => store.getState().addAndSelect(station)).toThrow(PlacesFullError);
+      expect(store.getState().selectedKey).toBe(selected);
+    });
+  });
+
   test('places and selection survive store re-creation', () => {
     const store = make();
     store.getState().add(station);

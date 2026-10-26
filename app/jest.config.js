@@ -14,5 +14,10 @@ if (!first.includes('(?!(.pnpm|')) {
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['<rootDir>/jest.setup.js'],
+  // Reanimated 4 and react-native-worklets ship .native.ts files that need the
+  // native runtime; under Jest some must resolve to their web build. The app's own
+  // resolver applies their rules by owning package, since theirs match a substring of
+  // the path, which pnpm's Linux folder names break (Task 15 plan, note 10).
+  resolver: '<rootDir>/jest.resolver.cjs',
   transformIgnorePatterns: [first.replace('(?!(.pnpm|', '(?!(.pnpm|@noble|'), ...rest],
 };

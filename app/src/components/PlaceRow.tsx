@@ -1,5 +1,13 @@
 import type { AqiResult } from '@airtruth/aqi';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { BAND_COLORS, BAND_TEXT } from '../theme/tokens';
@@ -12,6 +20,13 @@ export interface PlaceRowProps {
   aqi: AqiResult | null;
   label: string;
   onPress(): void;
+  /** Shown at the row's end, such as the Places bell (Task 15, D11). */
+  trailing?: ReactNode;
+  /** Screen-reader actions, such as Places' Move up, Move down and Delete (Task 15, D10). */
+  accessibilityActions?: readonly AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
+  /** The row Now shows. */
+  selected?: boolean;
 }
 
 /** The band square alone: the AQI and the glyph on the band colour, neutral without an AQI. */
@@ -36,22 +51,34 @@ export function BandSquare({ aqi }: { aqi: AqiResult | null }) {
  * A place with its band square: the AQI and the band glyph on the band colour, so
  * the square reads without colour (Q5, Task 14 D4). Places (Task 15) reuses it.
  */
-export function PlaceRow({ name, detail, aqi, label, onPress }: PlaceRowProps) {
+export function PlaceRow({
+  name,
+  detail,
+  aqi,
+  label,
+  onPress,
+  trailing,
+  accessibilityActions,
+  onAccessibilityAction,
+  selected,
+}: PlaceRowProps) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       onPress={onPress}
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
       <BandSquare aqi={aqi} />
       <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {name}
-        </Text>
+        <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text>
       </View>
+      {trailing}
     </Pressable>
   );
 }

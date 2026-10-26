@@ -8,7 +8,6 @@ import {
   NOW_STALE_MINUTES,
   pointsFromRows,
   trendArrow,
-  type AqiResult,
   type Group,
   type Nearest,
   type Station,
@@ -39,6 +38,7 @@ import {
   type PlaceReading,
 } from '../hooks/useNowReading';
 import { PlacesFullError, usePlaces, type NewPlace } from '../store/places';
+import { placeSummary } from '../places/text';
 import { useSettings } from '../store/settings';
 import { useTheme } from '../theme/useTheme';
 import {
@@ -101,8 +101,7 @@ function useSaveAndSelect(kind: DataState['kind']) {
   const full = { monitor: 'now.stale.full', city: 'now.noMonitor.full' } as const;
   const save = (p: NewPlace, action: SaveAction) => {
     try {
-      const { add, select } = usePlaces.getState();
-      select(add(p).key);
+      usePlaces.getState().addAndSelect(p);
       setError(null);
     } catch (e) {
       const message =
@@ -179,13 +178,6 @@ function DeniedView({ state }: { state: DeniedState }) {
   );
 }
 
-/** A picker row's AQI and age; null AQI for no reading, no monitor or no city reading. */
-function rowOf(r: PlaceReading): { aqi: AqiResult | null; age: number | null } {
-  if (r.kind === 'reading') return { aqi: r.aqi, age: r.ageMinutes };
-  if (r.kind === 'city') return { aqi: r.average?.aqi ?? null, age: r.ageMinutes };
-  return { aqi: null, age: null };
-}
-
 /** The saved places with their readings, to pick one (spec §7.1, D10). */
 function PlacePicker() {
   const { t } = useTranslation();
@@ -205,10 +197,11 @@ function PlacePicker() {
   );
   const rows = useMemo(
     () =>
-      selections.map(({ place, selection }) => ({
-        place,
-        ...(selection ? rowOf(readingAt(selection, now)) : { aqi: null, age: null }),
-      })),
+      selections.map(({ place, selection }) => {
+        // The same summary as a Places row (Task 15, D12).
+        const summary = selection ? placeSummary(readingAt(selection, now)) : null;
+        return { place, aqi: summary?.aqi ?? null, age: summary?.ageMinutes ?? null };
+      }),
     [selections, now],
   );
   return (

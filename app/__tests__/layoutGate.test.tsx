@@ -63,3 +63,11 @@ test('a cached minAppVersion 1.0.0 shows the tabs', async () => {
   expect(screen.queryByRole('header', { name: 'Please update AirTruth' })).toBeNull();
   expect(tabButtons()).toHaveLength(5);
 });
+
+// Task 15: swipe and drag on Places need gesture handler's root view above every
+// screen, the update screen included.
+test('the root layout wraps everything in GestureHandlerRootView', async () => {
+  cache('1.0.0');
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(screen.queryAllByTestId('gesture-root')).toHaveLength(1);
+});
