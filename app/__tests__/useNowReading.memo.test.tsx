@@ -6,6 +6,7 @@ import type { StationsResult } from '../src/api/stations';
 import { useLocation } from '../src/hooks/useLocation';
 import { useNow } from '../src/hooks/useNow';
 import { useNowReading } from '../src/hooks/useNowReading';
+import { usePlaces } from '../src/store/places';
 import { HOME, MIN, northOf, NOW, result, seen, station } from '../test/stations';
 
 // #67: whole-list passes run once per data update, never per render or tick.
@@ -48,6 +49,7 @@ beforeEach(() => {
   mockedNow.mockReturnValue(new Date(NOW));
   serve(feed());
 });
+afterEach(() => usePlaces.setState({ places: [], selectedKey: null }));
 
 async function mounted() {
   const view = await renderHook(() => useNowReading());
@@ -83,4 +85,43 @@ test('a new stations result calls cityGroups once and nearestStation once', asyn
   await rerender({});
   expect(cityGroups).toHaveBeenCalledTimes(1);
   expect(nearestStation).toHaveBeenCalledTimes(1);
+});
+
+function locatedAt(coords: { lat: number; lon: number }) {
+  jest.mocked(useLocation).mockReturnValue({
+    status: 'granted',
+    coords,
+    canAskAgain: true,
+    locating: false,
+    servicesEnabled: true,
+    request: jest.fn(),
+    refresh: jest.fn(),
+  });
+}
+
+test('a new fix re-resolves the current location once, to the monitor near it', async () => {
+  const far = northOf(HOME, 200);
+  const nearFar = station({ ...northOf(far, 2) });
+  serve(result([station({ ...northOf(HOME, 3) }), nearFar]));
+  const { result: hook, rerender } = await mounted();
+  locatedAt(far);
+  await rerender({});
+  expect(nearestStation).toHaveBeenCalledTimes(1);
+  expect(hook.current).toMatchObject({ kind: 'reading', station: nearFar });
+});
+
+test('a new fix does not re-resolve a point place, which ignores the user', async () => {
+  const office = northOf(HOME, 50);
+  const nearOffice = station({ ...northOf(office, 2) });
+  serve(result([station({ ...northOf(HOME, 3) }), nearOffice]));
+  usePlaces
+    .getState()
+    .select(
+      usePlaces.getState().add({ kind: 'point', name: 'Office', alerts: false, ...office }).key,
+    );
+  const { result: hook, rerender } = await mounted();
+  expect(hook.current).toMatchObject({ kind: 'reading', station: nearOffice });
+  locatedAt(northOf(HOME, 1));
+  await rerender({});
+  expect(nearestStation).not.toHaveBeenCalled();
 });

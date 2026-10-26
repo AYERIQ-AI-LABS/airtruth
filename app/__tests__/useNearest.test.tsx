@@ -115,3 +115,28 @@ test('two hooks over the same query data get the same snapshot object and cityGr
   expect(a!.snapshot).toBe(b!.snapshot);
   expect(cityGroups).toHaveBeenCalledTimes(1);
 });
+
+test('useStaleAlternative follows the clock: none while fresh, one once the station passes 90 minutes', async () => {
+  const ageing = station({ last_seen: seen(85) });
+  const live = station({ ...northOf(HOME, 4), last_seen: seen(5) });
+  serve(result([ageing, live]));
+  const { result: hook, rerender } = await renderHook(() => useStaleAlternative(ageing, HOME));
+  expect(hook.current).toBeNull();
+  mockedNow.mockReturnValue(new Date(NOW + 10 * MIN));
+  await rerender({});
+  expect(hook.current?.station).toBe(live);
+});
+
+test('useStaleAlternative follows the position it is measured from', async () => {
+  const stale = station({ last_seen: seen(100) });
+  const north = station({ ...northOf(HOME, 6), last_seen: seen(5) });
+  const south = station({ ...northOf(HOME, -16), last_seen: seen(5) });
+  serve(result([stale, north, south]));
+  const { result: hook, rerender } = await renderHook(
+    ({ at }: { at: aqi.LatLon }) => useStaleAlternative(stale, at),
+    { initialProps: { at: HOME } },
+  );
+  expect(hook.current?.station).toBe(north);
+  await rerender({ at: northOf(HOME, -14) });
+  expect(hook.current?.station).toBe(south);
+});

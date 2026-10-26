@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import {
   useLocationSnapshot,
@@ -19,5 +19,6 @@ export function useLocation(
   }, [store]);
   const snapshot = useLocationSnapshot(store);
   const { request, refresh } = store.getState();
-  return { ...snapshot, request, refresh };
+  // The same object until the location changes, so consumers can memoise on it.
+  return useMemo(() => ({ ...snapshot, request, refresh }), [snapshot, request, refresh]);
 }

@@ -110,14 +110,16 @@ test('a station place missing from the feed → no_reading with station null, at
   const gone = station({ ...northOf(HOME, 40) });
   const place = stationPlace(gone);
   const r = resolvePlaceReading(place, snap([station()]), HOME, now);
-  expect(r).toEqual({
+  expect(r).toMatchObject({
     kind: 'no_reading',
     place,
     station: null,
     at: { lat: place.lat, lon: place.lon },
-    distanceKm: null,
     ageMinutes: null,
   });
+  // Measured to the saved position, so the header still says how far it is.
+  if (r.kind !== 'no_reading') throw new Error('kind');
+  expect(r.distanceKm).toBeCloseTo(40, 6);
 });
 
 test('a station place is at the station; its distance is from the user, or null without coords', () => {
@@ -128,12 +130,12 @@ test('a station place is at the station; its distance is from the user, or null 
   if (withUser.kind !== 'reading' || without.kind !== 'reading') throw new Error('kind');
   expect(withUser.distanceKm).toBeCloseTo(7, 6);
   expect(without.distanceKm).toBeNull();
-  // Review 1, I1: `at` is the station, so its stale alternative is near the station.
+  // `at` is the station, so its stale alternative is near the station.
   expect(withUser.at).toEqual({ lat: s.lat, lon: s.lon });
   expect(without.at).toEqual({ lat: s.lat, lon: s.lon });
 });
 
-test('I1: a stale station place 500 km away is offered the live monitor near it, not near the user', () => {
+test('a stale station place 500 km away is offered the live monitor near it, not near the user', () => {
   const mumbai = station({ ...northOf(HOME, -500), last_seen: seen(100) });
   const nearUser = station({ ...northOf(HOME, 3), last_seen: seen(5) });
   const nearStation = station({ ...northOf(HOME, -497), last_seen: seen(5) });
@@ -145,13 +147,15 @@ test('I1: a stale station place 500 km away is offered the live monitor near it,
   expect(staleAlternative(snapshot, r.station, r.at, now)?.station).toBe(nearStation);
 });
 
-test('I6: a saved station whose feed record lost its location has no distance, never NaN', () => {
+test('a saved station whose feed record lost its location is measured at its saved position, never NaN', () => {
   const s = station({ lat: null, lon: null });
-  const place = { ...stationPlace(s), lat: HOME.lat + 0.1, lon: HOME.lon };
+  const saved = northOf(HOME, 11);
+  const place = { ...stationPlace(s), ...saved };
   const r = resolvePlaceReading(place, snap([s]), HOME, now);
-  expect(r).toMatchObject({ kind: 'reading', station: s, distanceKm: null });
+  expect(r).toMatchObject({ kind: 'reading', station: s, at: saved });
   if (r.kind !== 'reading') throw new Error('kind');
-  expect(r.at).toEqual({ lat: place.lat, lon: place.lon });
+  expect(r.distanceKm).toBeCloseTo(11, 6);
+  expect(resolvePlaceReading(place, snap([s]), null, now)).toMatchObject({ distanceKm: null });
 });
 
 test("a city place → city with findCity's group and its average; ageMinutes is the oldest member's", () => {

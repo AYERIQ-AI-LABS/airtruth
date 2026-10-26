@@ -8,7 +8,7 @@ import {
 } from '@airtruth/aqi';
 import fc from 'fast-check';
 
-import { resolvePlaceReading } from '../src/hooks/useNowReading';
+import { readingAt, resolvePlaceReading, selectReading } from '../src/hooks/useNowReading';
 import { HOME, MIN, northOf, NOW, seen, snap, station, stationPlace } from '../test/stations';
 
 const now = new Date(NOW);
@@ -77,6 +77,36 @@ test('ageMinutes in a reading is never negative or NaN', () => {
         const snapshot = snap([s]);
         const r = resolvePlaceReading(stationPlace(s), snapshot, null, new Date(NOW + later * MIN));
         return r.kind === 'reading' && !Number.isNaN(r.ageMinutes) && r.ageMinutes >= 0;
+      },
+    ),
+  );
+});
+
+test('the clock only re-ages: the station chosen never depends on `now`', () => {
+  fc.assert(
+    fc.property(
+      fc.array(
+        fc.record({
+          km: fc.double({ min: 0, max: 40, noNaN: true }),
+          age: fc.integer({ min: 0, max: 200 }),
+        }),
+        {
+          minLength: 1,
+          maxLength: 6,
+        },
+      ),
+      fc.integer({ min: 0, max: 24 * 60 }),
+      (specs, later) => {
+        const snapshot = snap(
+          specs.map(({ km, age }) => station({ ...northOf(HOME, km), last_seen: seen(age) })),
+        );
+        // Resolved afresh at two clocks: selection runs as of the snapshot only.
+        const early = resolvePlaceReading(null, snapshot, HOME, now);
+        const late = resolvePlaceReading(null, snapshot, HOME, new Date(NOW + later * MIN));
+        // And the memoised path agrees with it.
+        const aged = readingAt(selectReading(null, snapshot, HOME), new Date(NOW + later * MIN));
+        const pick = (r: typeof early) => ('station' in r ? r.station : null);
+        return late.kind === early.kind && pick(late) === pick(early) && pick(aged) === pick(early);
       },
     ),
   );

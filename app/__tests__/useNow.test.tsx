@@ -150,7 +150,7 @@ test('property: for any start time the snapshot is a whole minute within the las
   );
 });
 
-test('M16: useNow unsubscribes on unmount, clearing its timer and its AppState listener', async () => {
+test('useNow unsubscribes on unmount, clearing its timer and its AppState listener', async () => {
   // React schedules its own timers under fake timers, so track the clock's own.
   const appState = fakeAppState();
   const set = jest.fn((fn: () => void, ms?: number) => setTimeout(fn, ms));

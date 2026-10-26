@@ -45,3 +45,13 @@ test('useLocation re-renders with the coords once the fix arrives', async () => 
   expect(typeof result.current.refresh).toBe('function');
   store.dispose();
 });
+
+test('useLocation returns the same object until the location changes', async () => {
+  const { store } = setup(async () => ({ lat: 28.6, lon: 77.2, at: Date.now() }));
+  const { result, rerender } = await renderHook(() => useLocation(store));
+  await waitFor(() => expect(result.current.status).toBe('granted'));
+  const first = result.current;
+  await rerender({});
+  expect(result.current).toBe(first);
+  store.dispose();
+});

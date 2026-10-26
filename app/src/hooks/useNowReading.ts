@@ -22,7 +22,6 @@ import {
 
 import { useMemo } from 'react';
 
-import type { StationsResult } from '../api/stations';
 import type { LocationSnapshot } from '../store/location';
 import {
   usePlaces,
@@ -45,7 +44,7 @@ export type PlaceReading =
       /**
        * The position the reading is for: the current location, a point place, or a
        * station place's station (its saved position if the feed lost it). The stale
-       * alternative is measured from here (D15, review 1 I1).
+       * alternative is measured from here (D15).
        */
       at: LatLon;
       /** From the user for a station place (null without location), else from `at`. */
@@ -74,7 +73,7 @@ export type PlaceReading =
       /** As on `reading`. */
       at: LatLon;
       distanceKm: number | null;
-      /** Infinity for a future or unreadable last_seen: never render it (review 1, M14). */
+      /** Infinity for a future or unreadable last_seen: never render it. */
       ageMinutes: number | null;
     }
   | {
@@ -100,9 +99,10 @@ export function selectReading(
   if (place?.kind === 'station') {
     const s = snapshot.byId.get(stationKey(place.provider, place.stationId)) ?? null;
     const located = s !== null && hasLocation(s);
-    // The reading is for the station; the header's distance is the user's to it.
+    // The reading is for the station (its saved position if the feed lost it);
+    // the header's distance is the user's to it.
     const at = located ? { lat: s.lat, lon: s.lon } : { lat: place.lat, lon: place.lon };
-    const distanceKm = located && coords ? haversineKm(coords, at) : null;
+    const distanceKm = coords ? haversineKm(coords, at) : null;
     const aqi = s ? computeAqi(concentrationsOf(s)) : null;
     if (s === null || aqi === null) {
       return { kind: 'no_reading', place, station: s, at, distanceKm };
@@ -128,7 +128,7 @@ export function selectReading(
     };
   }
   const at = place ? { lat: place.lat, lon: place.lon } : coords;
-  // deriveNowState never asks without a place or a position (review R12).
+  // deriveNowState never asks without a place or a position.
   if (at === null) throw new Error('selectReading needs a place or coordinates');
   const { stations, asOf } = snapshot;
   const near = nearestStation(stations, at, asOf);
@@ -233,30 +233,37 @@ export type NowState =
 export interface NowInputs {
   place: Place | null;
   location: LocationSnapshot;
-  query: { status: 'pending' | 'error' | 'success'; data: StationsResult | undefined };
+  queryStatus: 'pending' | 'error' | 'success';
+  /** The snapshot of the query's data; null before any data. */
   snapshot: StationsSnapshot | null;
   now: Date;
 }
 
-/** The states that end stage 1: Now is not about any place yet (review 1, N21). */
+/** The states that end stage 1: Now is not about any place yet. */
 type NoSubject = Extract<NowState, { kind: 'loading' | 'denied' }>;
 type Subject = { kind: 'target'; place: Place | null; coords: LatLon | null } | NoSubject;
 
-// Shared constants, so a state that did not change is the same object (review 1, M10).
+// Shared constants, so a state that did not change is the same object.
 const LOADING: Extract<NowState, { kind: 'loading' }> = { kind: 'loading' };
 const NO_DATA: NowState = { kind: 'error', message: 'errors.noData' };
 
 /** Stage 1 (D7): what Now is about — a selected place, else the current location. */
 function subjectOf(place: Place | null, location: LocationSnapshot): Subject {
-  if (place) return { kind: 'target', place, coords: location.coords };
+  // Only a station place uses the user's position (for its distance); point and
+  // city places ignore it, so a new fix does not re-resolve them.
+  if (place) {
+    return { kind: 'target', place, coords: place.kind === 'station' ? location.coords : null };
+  }
   const { status, coords, canAskAgain, locating, servicesEnabled } = location;
-  // A refresh with a position keeps showing it; only a first fix is loading.
-  if (status === 'granted' && coords) return { kind: 'target', place: null, coords };
+  // A position keeps showing through a refresh or a re-ask; only a first fix is loading.
+  if (coords && (status === 'granted' || status === 'asking')) {
+    return { kind: 'target', place: null, coords };
+  }
   if (status === 'idle' || status === 'asking' || (status === 'granted' && locating)) {
     return LOADING;
   }
   if (status === 'denied') return { kind: 'denied', reason: 'denied', canAskAgain };
-  // Review R4: "Turn on location" fits services off only, not a slow fix or an error.
+  // "Turn on location" fits services off only, not a slow fix or a platform error.
   return { kind: 'denied', reason: servicesEnabled ? 'no_fix' : 'services_off', canAskAgain };
 }
 
@@ -265,47 +272,56 @@ type Staged =
   | { done: NowState }
   | { done: null; place: Place | null; coords: LatLon | null; snapshot: StationsSnapshot };
 
-/** Stage 2 (D7): data for any subject. */
+/** Stage 2 (D7): data for any subject. The query status matters only without data. */
 function stage(
   subject: Subject,
-  query: NowInputs['query'],
+  queryStatus: NowInputs['queryStatus'],
   snapshot: StationsSnapshot | null,
 ): Staged {
   if (subject.kind !== 'target') return { done: subject };
-  if (query.data === undefined || snapshot === null) {
-    return { done: query.status === 'error' ? NO_DATA : LOADING };
-  }
-  // Review R9: an empty feed is missing data, not "No monitor within 25 km".
+  if (snapshot === null) return { done: queryStatus === 'error' ? NO_DATA : LOADING };
+  // An empty feed is missing data, not "No monitor within 25 km".
   if (snapshot.stations.length === 0) return { done: NO_DATA };
   return { done: null, place: subject.place, coords: subject.coords, snapshot };
 }
 
-/** The station pass for a staged target (D13: memoise per staged target). */
-function selectionOf(staged: Staged): Selection | null {
-  return staged.done === null ? selectReading(staged.place, staged.snapshot, staged.coords) : null;
+/** A finished state, or the selection to age (the station pass, D13). */
+type Prepared =
+  { done: NowState } | { done: null; selection: Selection; snapshot: StationsSnapshot };
+
+function prepare(staged: Staged): Prepared {
+  if (staged.done !== null) return staged;
+  return {
+    done: null,
+    selection: selectReading(staged.place, staged.snapshot, staged.coords),
+    snapshot: staged.snapshot,
+  };
 }
 
 /** Stage 3: the reading aged against `now`, with the query's state. */
-function compose(
-  staged: Staged,
-  selection: Selection | null,
-  now: Date,
-  queryStatus: NowInputs['query']['status'],
-): NowState {
-  if (staged.done !== null) return staged.done;
-  if (selection === null) return NO_DATA;
+function compose(prepared: Prepared, now: Date, queryStatus: NowInputs['queryStatus']): NowState {
+  if (prepared.done !== null) return prepared.done;
   return {
-    ...readingAt(selection, now),
+    ...readingAt(prepared.selection, now),
     offline: queryStatus === 'error',
-    failedProviders: staged.snapshot.failed,
-    fetchedAt: staged.snapshot.fetchedAt,
+    failedProviders: prepared.snapshot.failed,
+    fetchedAt: prepared.snapshot.fetchedAt,
   };
 }
 
 /** Every Now state from its inputs (D7). useNowReading runs the same stages with memos. */
-export function deriveNowState({ place, location, query, snapshot, now }: NowInputs): NowState {
-  const staged = stage(subjectOf(place, location), query, snapshot);
-  return compose(staged, selectionOf(staged), now, query.status);
+export function deriveNowState({
+  place,
+  location,
+  queryStatus,
+  snapshot,
+  now,
+}: NowInputs): NowState {
+  return compose(
+    prepare(stage(subjectOf(place, location), queryStatus, snapshot)),
+    now,
+    queryStatus,
+  );
 }
 
 /**
@@ -318,19 +334,26 @@ export function useNowReading(): NowState {
   const location = useLocation();
   const place = usePlaces((s) => s.places.find((p) => p.key === s.selectedKey) ?? null);
   const now = useNow();
-  const { status, coords, canAskAgain, locating, servicesEnabled } = location;
+  // Stage 1 is keyed on what the subject reads: the current location reads all of
+  // the location, a station place only its coords, a point or city place nothing.
+  // So neither a new fix nor a locate starting re-resolves a point or city place.
+  const own = place === null;
+  const coords = own || place.kind === 'station' ? location.coords : null;
+  const status = own ? location.status : 'granted';
+  const canAskAgain = own ? location.canAskAgain : true;
+  const locating = own ? location.locating : false;
+  const servicesEnabled = own ? location.servicesEnabled : true;
   const subject = useMemo(
     () => subjectOf(place, { status, coords, canAskAgain, locating, servicesEnabled }),
     [place, status, coords, canAskAgain, locating, servicesEnabled],
   );
-  const { status: queryStatus, data } = query;
+  const queryStatus = query.status;
+  // With data, stage 2 ignores the status, so a refetch error re-runs no station pass.
+  const gateStatus = snapshot === null ? queryStatus : 'success';
   const staged = useMemo(
-    () => stage(subject, { status: queryStatus, data }, snapshot),
-    [subject, queryStatus, data, snapshot],
+    () => stage(subject, gateStatus, snapshot),
+    [subject, gateStatus, snapshot],
   );
-  const selection = useMemo(() => selectionOf(staged), [staged]);
-  return useMemo(
-    () => compose(staged, selection, now, queryStatus),
-    [staged, selection, now, queryStatus],
-  );
+  const prepared = useMemo(() => prepare(staged), [staged]);
+  return useMemo(() => compose(prepared, now, queryStatus), [prepared, now, queryStatus]);
 }

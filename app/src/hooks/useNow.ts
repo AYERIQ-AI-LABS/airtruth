@@ -29,7 +29,7 @@ export function createMinuteClock(deps: Partial<ClockDeps> = {}): MinuteClock {
   const appState = deps.appState ?? AppState;
   const floor = () => Math.floor(now() / MINUTE_MS) * MINUTE_MS;
 
-  // useSyncExternalStore needs the same value until listeners are told (review R7).
+  // useSyncExternalStore needs the same value until listeners are told.
   let value = floor();
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;

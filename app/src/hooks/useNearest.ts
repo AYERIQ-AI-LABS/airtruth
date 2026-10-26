@@ -34,7 +34,7 @@ export interface StationsSnapshot {
 export const stationKey = (provider: ProviderId, id: string): string => `${provider}:${id}`;
 
 // Keyed on the result object, so Now, every Places row and Search share one
-// cityGroups pass per data update (#67, review R1). TanStack keeps the same
+// cityGroups pass per data update (#67). TanStack keeps the same
 // object until the data changes.
 const snapshots = new WeakMap<StationsResult, StationsSnapshot>();
 
@@ -80,7 +80,7 @@ export function staleAlternative(
     accept: (s, n) =>
       !(s.provider === station.provider && s.id === station.id) &&
       // Reporting, and under 90 minutes rather than 120, so a monitor about to go
-      // stale is never offered as the live one (review 1, N20).
+      // stale is never offered as the live one.
       !isStale(s, n, NOW_STALE_MINUTES) &&
       isReporting(s, n),
   });
@@ -88,8 +88,8 @@ export function staleAlternative(
 
 /**
  * The "Nearest live monitor" for a stale reading; null when the station is not
- * stale. A null `at` (a station place with location off) measures from the
- * station itself (review R2).
+ * stale. `at` is the reading's position (for a station place, the station);
+ * a null `at` measures from the station itself.
  */
 export function useStaleAlternative(station: Station | null, at: LatLon | null): Nearest | null {
   const { snapshot } = useStationsSnapshot();

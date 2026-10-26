@@ -55,13 +55,16 @@ const located = (over: Partial<LocationSnapshot> = {}): LocationSnapshot => ({
 
 const near = station({ ...northOf(HOME, 3), last_seen: seen(10, API_NOW) });
 const data = result([near], API_NOW);
-function inputs(over: Partial<NowInputs> = {}): NowInputs {
-  const d = 'query' in over ? over.query?.data : data;
+/** A query's status and data, turned into NowInputs (status plus the snapshot of the data). */
+type Over = Partial<Omit<NowInputs, 'queryStatus'>> & {
+  query?: { status: NowInputs['queryStatus']; data: StationsResult | undefined };
+};
+function inputs({ query = { status: 'success', data }, ...over }: Over = {}): NowInputs {
   return {
     place: null,
     location: located(),
-    query: { status: 'success', data },
-    snapshot: d ? snapshotOf(d) : null,
+    queryStatus: query.status,
+    snapshot: query.data ? snapshotOf(query.data) : null,
     now,
     ...over,
   };
@@ -114,12 +117,12 @@ test('a selected place resolves while location is denied', () => {
   });
 });
 
-test('I5: a refresh with a position keeps the reading instead of flashing loading', () => {
+test('a refresh with a position keeps the reading instead of flashing loading', () => {
   const location = located({ coords: HOME, locating: true });
   expect(deriveNowState(inputs({ location }))).toMatchObject({ kind: 'reading', station: near });
 });
 
-test('M18: a point place resolves through stage 1 from the point', () => {
+test('a point place resolves through stage 1 from the point', () => {
   const office = northOf(HOME, 100);
   const nearOffice = station({ ...northOf(office, 2), last_seen: seen(10, API_NOW) });
   const place = pointPlace(office);
@@ -132,7 +135,7 @@ test('M18: a point place resolves through stage 1 from the point', () => {
   ).toMatchObject({ kind: 'reading', place, station: nearOffice, offline: false });
 });
 
-test('M18: a city place resolves through stage 1 to its city average', () => {
+test('a city place resolves through stage 1 to its city average', () => {
   const snapshot = snapshotOf(data);
   const group = snapshot.groups[0]!;
   const place = cityPlace('Delhi', group.centroid);
@@ -145,7 +148,12 @@ test('M18: a city place resolves through stage 1 to its city average', () => {
   });
 });
 
-test('M10: loading is one shared object, so a re-render while loading returns the same state', () => {
+test('asking for permission with a position keeps the reading instead of blanking it', () => {
+  const location = located({ status: 'asking', coords: HOME });
+  expect(deriveNowState(inputs({ location }))).toMatchObject({ kind: 'reading', station: near });
+});
+
+test('loading is one shared object, so a re-render while loading returns the same state', () => {
   const idle = inputs({ location: located({ status: 'idle', coords: null }) });
   expect(deriveNowState(idle)).toBe(deriveNowState(idle));
   const pending = inputs({ query: { status: 'pending', data: undefined } });
