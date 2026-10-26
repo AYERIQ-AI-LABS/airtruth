@@ -31,12 +31,13 @@ export function base64UrlBytes(text: string, bytes: number): Uint8Array | null {
 
 /**
  * True only when `signature` (an `X-Config-Signature` value) is the Ed25519
- * signature of the UTF-8 bytes of `body` under `publicKey` (both base64url),
+ * signature of `body` (its bytes, or a string's UTF-8 bytes; pass the bytes
+ * when the caller already has them) under `publicKey` (both base64url),
  * by strict RFC 8032 rules. Never throws: anything malformed is false. Two
  * headers joined by ", " fail the format check, by intent (plan, R15).
  */
 export function verifyConfigSignature(
-  body: string,
+  body: Uint8Array | string,
   signature: string,
   publicKey: string | null,
 ): boolean {
@@ -45,7 +46,8 @@ export function verifyConfigSignature(
   const key = base64UrlBytes(publicKey, 32);
   if (sig === null || key === null) return false;
   try {
-    return ed.verify(sig, new TextEncoder().encode(body), key, { zip215: false });
+    const message = typeof body === 'string' ? new TextEncoder().encode(body) : body;
+    return ed.verify(sig, message, key, { zip215: false });
   } catch {
     // noble throws on a point that is not on the curve (plan, P3).
     return false;

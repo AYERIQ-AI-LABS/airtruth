@@ -14,6 +14,7 @@ import {
   isRefreshDue,
   loadRemoteConfig,
   readCachedConfig,
+  readCachedRecord,
   REMOTE_CONFIG_KEY,
   SHORT_REFRESH_MS,
   type ConfigDeps,
@@ -328,5 +329,59 @@ describe('isRefreshDue (D8)', () => {
     [rec(NOW - HOUR, 'response'), false, true],
   ])('isRefreshDue(%j, blocked %p) at NOW is %p', (record, blocked, want) => {
     expect(isRefreshDue(record, NOW, blocked)).toBe(want);
+  });
+});
+
+describe('first code review fixes', () => {
+  // M3: a response without a signature is refused before its body is read.
+  test('no X-Config-Signature: the body is cancelled, never read, failure response', async () => {
+    const text = jest.fn(() => Promise.resolve(PROXY));
+    const cancel = jest.fn(() => Promise.resolve());
+    const res = {
+      status: 200,
+      headers: new Headers(),
+      text,
+      body: { cancel },
+    } as unknown as Response;
+    const d = deps(() => res);
+    await expect(loadRemoteConfig(d)).resolves.toEqual(DEFAULT_REMOTE_CONFIG);
+    expect(text).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(stored(d.store)).toMatchObject({ failure: 'response' });
+  });
+
+  // M8: a body cut off mid-stream is a network failure (retried in 5 minutes).
+  test('a body that errors mid-stream is failure network, and the cache is kept', async () => {
+    const sig = await key.sign(PROXY);
+    const d = deps(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"vers'));
+              controller.error(new Error('connection reset'));
+            },
+          }),
+          { status: 200, headers: { 'X-Config-Signature': sig } },
+        ),
+    );
+    d.store.set(REMOTE_CONFIG_KEY, blob(BLOCKING, NOW - 2 * HOUR));
+    await expect(loadRemoteConfig(d)).resolves.toMatchObject({ minAppVersion: '9.0.0' });
+    expect(stored(d.store)).toEqual({ body: BLOCKING, checkedAt: NOW, failure: 'network' });
+  });
+
+  // M5: the refresh rule reads the record without parsing the body.
+  test('readCachedRecord returns checkedAt and failure even when the body no longer parses', () => {
+    const d = deps(() => 'network');
+    d.store.set(REMOTE_CONFIG_KEY, blob('{"version":2}', NOW - MIN, 'network'));
+    expect(readCachedRecord(d.store)).toEqual({ checkedAt: NOW - MIN, failure: 'network' });
+  });
+
+  test('readCachedRecord is null with no blob or a bad one, which it removes', () => {
+    const d = deps(() => 'network');
+    expect(readCachedRecord(d.store)).toBeNull();
+    d.store.set(REMOTE_CONFIG_KEY, 'not json');
+    expect(readCachedRecord(d.store)).toBeNull();
+    expect(d.store.getString(REMOTE_CONFIG_KEY)).toBeUndefined();
   });
 });

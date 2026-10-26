@@ -23,7 +23,7 @@ import {
   initialConfig,
   isRefreshDue,
   loadRemoteConfig,
-  readCachedConfig,
+  readCachedRecord,
   type ConfigDeps,
 } from './remote';
 
@@ -51,6 +51,9 @@ export function useUpdateRequired(): boolean {
   return useContext(RemoteConfigContext).updateRequired;
 }
 
+/** The longest the first check waits for an idle moment. */
+const IDLE_TIMEOUT_MS = 5000;
+
 /**
  * Runs `fn` once the JS thread is idle after the first frame (R13), so the
  * fetch and the BigInt-heavy signature check stay off the startup render.
@@ -58,8 +61,12 @@ export function useUpdateRequired(): boolean {
  */
 function afterFirstFrame(fn: () => void): () => void {
   if (typeof requestIdleCallback === 'function') {
-    const id = requestIdleCallback(fn);
-    return () => cancelIdleCallback(id);
+    // The timeout keeps a busy start from deferring the check forever, and a
+    // runtime may lack cancelIdleCallback (first code review, M6).
+    const id = requestIdleCallback(fn, { timeout: IDLE_TIMEOUT_MS });
+    return () => {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(id);
+    };
   }
   const timer = setTimeout(fn, 0);
   return () => clearTimeout(timer);
@@ -94,7 +101,7 @@ export function RemoteConfigProvider({
   const check = useCallback(() => {
     if (deps.workerUrl === null || inFlight.current !== null) return;
     const blocked = isUpdateRequired(appVersion, current.current.minAppVersion);
-    if (!isRefreshDue(readCachedConfig(deps.store), deps.now(), blocked)) return;
+    if (!isRefreshDue(readCachedRecord(deps.store), deps.now(), blocked)) return;
     inFlight.current = loadRemoteConfig(deps)
       .then((next) => {
         const prev = current.current;

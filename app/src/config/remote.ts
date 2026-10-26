@@ -44,12 +44,13 @@ export interface CachedConfig {
   failure: ConfigFailure | null;
 }
 
-const BlobSchema = z.object({
+const CacheRecordSchema = z.object({
   body: z.string().nullable(),
   checkedAt: z.number().finite(),
   failure: z.enum(['network', 'response']).nullable(),
 });
-type Blob = z.infer<typeof BlobSchema>;
+/** What MMKV key `remoteConfig` holds (D6). */
+type CacheRecord = z.infer<typeof CacheRecordSchema>;
 
 function parseConfig(text: string): RemoteConfig | null {
   try {
@@ -60,30 +61,47 @@ function parseConfig(text: string): RemoteConfig | null {
   }
 }
 
-/**
- * The cached record. A blob that is not JSON or has the wrong shape is
- * removed and reads as null. The body is not re-verified: it was verified
- * before it was written, and MMKV is app-private.
- */
-export function readCachedConfig(store: KeyValueStore): CachedConfig | null {
+/** The stored record, or null; a blob that is not JSON or has the wrong shape is removed. */
+function readRecord(store: KeyValueStore): CacheRecord | null {
   try {
     const raw = store.getString(REMOTE_CONFIG_KEY);
     if (raw === undefined) return null;
-    let parsed: z.ZodSafeParseResult<Blob>;
+    let json: unknown;
     try {
-      parsed = BlobSchema.safeParse(JSON.parse(raw));
+      json = JSON.parse(raw);
     } catch {
-      parsed = BlobSchema.safeParse(undefined);
+      json = undefined;
     }
-    if (!parsed.success) {
-      store.remove(REMOTE_CONFIG_KEY);
-      return null;
-    }
-    const { body, checkedAt, failure } = parsed.data;
-    return { config: body === null ? null : parseConfig(body), body, checkedAt, failure };
+    const parsed = CacheRecordSchema.safeParse(json);
+    if (parsed.success) return parsed.data;
+    store.remove(REMOTE_CONFIG_KEY);
+    return null;
   } catch {
     return null;
   }
+}
+
+/**
+ * The cached record with its body parsed under the current schema. The body
+ * is not re-verified: it was verified before it was written, and MMKV is
+ * app-private.
+ */
+export function readCachedConfig(store: KeyValueStore): CachedConfig | null {
+  const record = readRecord(store);
+  if (record === null) return null;
+  const { body, checkedAt, failure } = record;
+  return { config: body === null ? null : parseConfig(body), body, checkedAt, failure };
+}
+
+/**
+ * Only the attempt time and failure kind, for the refresh rule: no body parse
+ * on every foreground (first code review, M5).
+ */
+export function readCachedRecord(
+  store: KeyValueStore,
+): Pick<CachedConfig, 'checkedAt' | 'failure'> | null {
+  const record = readRecord(store);
+  return record === null ? null : { checkedAt: record.checkedAt, failure: record.failure };
 }
 
 /**
@@ -116,6 +134,10 @@ type Outcome =
 const refused: Outcome = { ok: false, failure: 'response' };
 const unreachable: Outcome = { ok: false, failure: 'network' };
 
+async function discard(res: Response): Promise<void> {
+  await res.body?.cancel().catch(() => undefined);
+}
+
 async function fetchVerified(deps: ConfigDeps, workerUrl: string, now: number): Promise<Outcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CONFIG_TIMEOUT_MS);
@@ -128,22 +150,24 @@ async function fetchVerified(deps: ConfigDeps, workerUrl: string, now: number): 
     } catch {
       return unreachable;
     }
-    if (res.status !== 200) {
-      await res.body?.cancel().catch(() => undefined);
+    const signature = res.headers.get('X-Config-Signature');
+    // Refused before the body is read (first code review, M3).
+    if (res.status !== 200 || signature === null) {
+      await discard(res);
       return refused;
     }
-    const signature = res.headers.get('X-Config-Signature');
     let text: string;
     try {
       text = await res.text();
     } catch {
       return unreachable; // aborted or cut off mid-body
     }
-    if (signature === null) return refused;
     // UTF-16 units never exceed UTF-8 bytes, so a long string fails before encoding.
     if (text.length > CONFIG_MAX_BYTES) return refused;
-    if (new TextEncoder().encode(text).length > CONFIG_MAX_BYTES) return refused;
-    if (!verifyConfigSignature(text, signature, deps.publicKey)) return refused;
+    // Encoded once, for both the size check and the signature (first code review, M4).
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.length > CONFIG_MAX_BYTES) return refused;
+    if (!verifyConfigSignature(bytes, signature, deps.publicKey)) return refused;
     const config = parseConfig(text);
     return config === null ? refused : { ok: true, body: text, config };
   } finally {
@@ -151,9 +175,9 @@ async function fetchVerified(deps: ConfigDeps, workerUrl: string, now: number): 
   }
 }
 
-function write(store: KeyValueStore, blob: Blob): void {
+function write(store: KeyValueStore, record: CacheRecord): void {
   try {
-    store.set(REMOTE_CONFIG_KEY, JSON.stringify(blob));
+    store.set(REMOTE_CONFIG_KEY, JSON.stringify(record));
   } catch {
     // Storage full or failing: the config still applies for this session.
   }

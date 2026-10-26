@@ -1,4 +1,4 @@
-import { DEFAULT_REMOTE_CONFIG, type RemoteConfig } from '@airtruth/aqi';
+import { DEFAULT_REMOTE_CONFIG, RemoteConfigSchema, type RemoteConfig } from '@airtruth/aqi';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -8,13 +8,10 @@ import { ApiDepsContext } from '../src/api/context';
 import type { ApiDeps } from '../src/api/deps';
 import { createQueryClient } from '../src/api/queryClient';
 import { REMOTE_CONFIG_KEY, type ConfigFailure } from '../src/config/remote';
-import {
-  RemoteConfigProvider,
-  useRemoteConfig,
-  useUpdateRequired,
-} from '../src/config/useRemoteConfig';
+import { useRemoteConfig, useUpdateRequired } from '../src/config/useRemoteConfig';
 import { calledUrls, makeDeps, NOW, WORKER, type Answer } from '../test/apiFakes';
 import {
+  fakeIdleCallbacks,
   newConfigKeyPair,
   TestRemoteConfigProvider,
   type ConfigKeyPair,
@@ -40,22 +37,15 @@ async function signed(text: string): Promise<Response> {
 }
 
 // The mount check runs from requestIdleCallback (D9, R13); tests run it by hand.
-interface Idle {
-  requestIdleCallback?: unknown;
-  cancelIdleCallback?: unknown;
-}
+let fakeIdle: ReturnType<typeof fakeIdleCallbacks>;
 let idle: (() => void)[];
 let appStateHandler: ((s: AppStateStatus) => void) | undefined;
 let removeListener: jest.Mock;
 let cancelIdle: jest.Mock;
 beforeEach(() => {
-  idle = [];
-  cancelIdle = jest.fn();
-  (globalThis as Idle).requestIdleCallback = jest.fn((cb: () => void) => {
-    idle.push(cb);
-    return idle.length;
-  });
-  (globalThis as Idle).cancelIdleCallback = cancelIdle;
+  fakeIdle = fakeIdleCallbacks();
+  idle = fakeIdle.queue;
+  cancelIdle = fakeIdle.cancel;
   removeListener = jest.fn();
   appStateHandler = undefined;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, h) => {
@@ -64,13 +54,12 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  fakeIdle.restore();
   jest.restoreAllMocks();
 });
 
 const runIdle = async () => {
-  await act(async () => {
-    for (const cb of idle.splice(0)) cb();
-  });
+  await act(async () => fakeIdle.run());
 };
 const foreground = async (state: AppStateStatus = 'active') => {
   await act(async () => {
@@ -90,9 +79,7 @@ function setup(route: (url: string) => Answer | Promise<Answer>, o: Partial<ApiD
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <ApiDepsContext.Provider value={deps}>
-        <RemoteConfigProvider publicKey={key.publicKey} appVersion="1.0.0">
-          {children}
-        </RemoteConfigProvider>
+        <TestRemoteConfigProvider configKey={key}>{children}</TestRemoteConfigProvider>
       </ApiDepsContext.Provider>
     </QueryClientProvider>
   );
@@ -301,4 +288,45 @@ test.each([
 test('outside any provider, useUpdateRequired is false', async () => {
   const { result } = await renderHook(() => useUpdateRequired());
   expect(result.current).toBe(false);
+});
+
+// First code review, M5: a foreground that is not due reads only the cached
+// record, never re-parsing the cached body.
+test('a check that is not due does not parse the cached body', async () => {
+  const s = setup(() => signed(body({})));
+  s.deps.store.set(REMOTE_CONFIG_KEY, blob(body({ dataPath: 'proxy' }), NOW));
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  const parse = jest.spyOn(RemoteConfigSchema, 'safeParse');
+  await runIdle();
+  await foreground();
+  await settle();
+  expect(s.deps.fetch).not.toHaveBeenCalled();
+  expect(parse).not.toHaveBeenCalled();
+});
+
+// First code review, M6: the first check cannot wait forever on a busy start,
+// and a runtime without cancelIdleCallback does not throw on unmount.
+test('the idle callback is requested with a 5 s timeout', async () => {
+  const s = setup(() => signed(body({})));
+  await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  expect(fakeIdle.request).toHaveBeenCalledWith(expect.any(Function), { timeout: 5000 });
+});
+
+test('requestIdleCallback without cancelIdleCallback: unmount does not throw', async () => {
+  delete (globalThis as { cancelIdleCallback?: unknown }).cancelIdleCallback;
+  const s = setup(() => signed(body({})));
+  const { unmount } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await expect(unmount()).resolves.toBeUndefined();
+});
+
+test('with neither idle API, the first check still runs on a timer', async () => {
+  fakeIdle.restore();
+  delete (globalThis as { requestIdleCallback?: unknown }).requestIdleCallback;
+  delete (globalThis as { cancelIdleCallback?: unknown }).cancelIdleCallback;
+  const s = setup(() => signed(body({ dataPath: 'proxy' })));
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await settle();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  expect(result.current.dataPath).toBe('proxy');
 });

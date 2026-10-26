@@ -107,3 +107,18 @@ describe('base64UrlBytes', () => {
     expect(base64UrlBytes(appJson.expo.extra.configPublicKey, 32)).not.toBeNull();
   });
 });
+
+// First code review, M4: the caller encodes the body once and passes the bytes.
+describe('verifyConfigSignature over bytes', () => {
+  test('the UTF-8 bytes of the signed body verify', () => {
+    expect(verifyConfigSignature(new TextEncoder().encode(SEEDED_BODY), sig, key.publicKey)).toBe(
+      true,
+    );
+  });
+
+  test('bytes with one changed do not', () => {
+    const bytes = new TextEncoder().encode(SEEDED_BODY);
+    bytes[5] = (bytes[5] ?? 0) ^ 1;
+    expect(verifyConfigSignature(bytes, sig, key.publicKey)).toBe(false);
+  });
+});
