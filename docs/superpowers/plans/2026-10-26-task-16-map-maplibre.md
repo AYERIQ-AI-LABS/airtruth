@@ -1,0 +1,201 @@
+# Task 16: Map features, provider abstraction and the MapLibre engine — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The Map tab (spec §7.4): every located station of the five networks on a MapLibre map with OpenFreeMap tiles, coloured by the chosen parameter's sub-index, circles for reference stations and squares for sensors, stale ones at 40% opacity, clusters when zoomed out, a legend, parameter chips, a station sheet with "Save as place", and the user's position as a dot from the one-shot fix. Behind one `MapProvider` abstraction that Task 16b adds Google Maps to. Folded in: #64 (no live location feed on the map), the Task 16 part of #67 (features built once per data update, parameter and minute), the open items of #20 (the Android navigation bar following a live theme change, the deferred minors), and wiring TanStack's `onlineManager` to NetInfo (Task 11 D11, Task 14 D8). Issue #20.
+
+**Architecture:** Five layers.
+
+- `@airtruth/aqi` gains only `MAP_ENGINES` and `MapEngine` (beside `RemoteConfigSchema`, which already has the enum). Values, bands, validity and staleness come from it unchanged (`concentrationsOf`, `subIndex`, `bandFor`, `hasLocation`, `isStale`, `kindOf`, `computeAqi`, `ageMinutes`).
+- `app/src/map/features.ts` is pure: `toFeatureCollection(stations, param, now)`. `app/src/map/useMapFeatures.ts` memoises it over the shared stations snapshot (#67). `app/src/map/MapProvider.ts` holds the engine types and `availableEngines`, `defaultEngine`, `resolveEngine`.
+- `app/src/map/MapLibreMap.tsx` implements `MapProps` with `@maplibre/maplibre-react-native` 11; `app/src/map/maplibreStyle.ts` names the two OpenFreeMap styles.
+- `app/src/components/{MapOverlay,StationSheet}.tsx` are engine-agnostic and presentational; `app/src/map/text.ts` builds their sentences.
+- `app/app/(tabs)/map.tsx` reads the snapshot, the location, the settings and the remote config, picks the engine and renders it inside the overlay. Outside the map, `app/src/platform/navigationBar.ts` and `app/src/api/queryClient.ts` take the #20 and NetInfo items.
+
+**Tech Stack:** Expo SDK 58 (RN 0.88, React 19.3), TypeScript 5.9, TanStack Query 5.104, Zustand 5, i18next 26. New native modules (commit `7932464`, pushed first so the coordinator can start the development build): `@maplibre/maplibre-react-native` 11.5.0 with its config plugin, `@react-native-community/netinfo` 12.0.1 and `expo-navigation-bar` ~58.0.4 (SDK 58's bundled versions), plus `@types/geojson`. Jest with `jest-expo`, RNTL 14, fast-check 4.10.2.
+
+**Spec:** `docs/superpowers/specs/2026-10-22-airtruth-design.md` §7.4 (Map), §7.8 (map engine row), §8 (validity), §12 (two engines, 44 pt targets, largest font); `docs/tech/2026-10-22-airtruth-1.0-technology.md` ADR-2; `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` § Global Constraints, § Tasks 16 and 16b; `docs/superpowers/plans/2026-10-26-task-11b-remote-config.md` D20 (`defaultMapEngine`); `docs/superpowers/plans/2026-10-25-task-11-api-client.md` D11 and `docs/superpowers/plans/2026-10-26-task-14-now-screen.md` P8, D8 (NetInfo); `docs/superpowers/plans/2026-10-26-task-15-places-search.md` D9 (`addAndSelect`), note 10 (the Jest resolver), F5 (no-break spaces); mockups `docs/mockups/all-screens-both-themes.html` (Map); issues #20, #64, #67.
+
+## Probe findings that shaped this plan
+
+Baseline: `main` at `48cd967` (Task 15 merged). Branch `feat/app-map`, worktree `.claude/worktrees/app-map`; the branch was started on `cb8cdb1`, paused while Task 15 went first, then rebased.
+
+1. **P1: MapLibre React Native 11 renamed its components.** The plan names v10's `ShapeSource`, `CircleLayer` and `SymbolLayer`. 11.5.0 (4 October 2026, the current release; peer `react-native >= 0.80`, `expo >= 54`, New Architecture) has `Map`, `Camera`, `GeoJSONSource`, `Layer` (with `type`), `Images`, and the style spec's `paint`/`layout` props. Its config plugin only sets Gradle properties and Podfile values. See D2.
+2. **P2: station ids repeat across networks.** `id` is unique only within a provider, so a feature id of `station.id` alone can open the wrong station's sheet. The app already keys stations by `stationKey(provider, id)` (`useNearest.ts`). See D3.
+3. **P3: MapLibre's location parts start a live feed** (#64). `UserLocation`, `NativeUserLocation`, `useCurrentPosition`, `LocationManager` and `Camera`'s `trackUserLocation` all subscribe to location updates. `Map` itself does not. Its Android manifest adds `ACCESS_FINE_LOCATION`, which `expo-location`'s plugin already adds, so the permissions do not change. See D8.
+4. **P4: squares need an image.** A circle layer cannot draw a square, and a text "■" depends on the style's glyph ranges. A symbol layer with an SDF square image, tinted per feature with `icon-color`, draws it in any colour. See D7.
+5. **P5: the navigation bar (#20).** The device check found the bar follows the theme at launch but not a live change. `expo-navigation-bar`'s `NavigationBar` component sets `isAppearanceLightNavigationBars` on every style change, and with contrast enforced (the default) Android draws its three-button scrim from that flag, so the scrim follows too. Its iOS build is a component that renders `null`. See D17.
+6. **P6: NetInfo and TanStack's default network mode** (Task 14 P8, D8). With `onlineManager` fed by NetInfo and the default `networkMode: 'online'`, an offline fetch does not fail: it **pauses** (`fetchStatus: 'paused'`) until the phone reconnects. Three things would then break: pull to refresh on Now awaits `refetch()`, which would not settle offline, so the spinner would spin until reconnect; a first launch offline would stay `pending` and show the skeleton forever instead of the no-data error; and a refresh that could not run would leave `status: 'success'`, so Now's "Could not refresh" banner (`offline = status === 'error'`) would never show. See D20.
+7. **P7: `refetchOnReconnect` only refetches stale data.** A pull to refresh that failed offline within the 15-minute `staleTime` leaves `error` beside fresh data; on reconnect TanStack would not retry it, and Now would keep saying "Could not refresh" until the next focus. See D20.
+8. **P8: the remote config default is `google`** (`DEFAULT_REMOTE_CONFIG.defaultMapEngine`). With no Google engine in this task, `resolveEngine('google')` must give `maplibre`. See D10.
+9. **P9: `app.json` → `app.config.ts`.** Six tests and the Jest `expo-constants` mock read `app.json`; a `jestSetup` test was written to fail once `app.config` existed (Task 11b, N13). `EXPO_OFFLINE=1 npx expo config --json` before and after (public and prebuild types) differs only by the MapLibre plugin entry and `extra.googleMapsEnabled: false` (plus Expo's internal `dynamicConfigPath`). See D1.
+10. **P10: mockup differences.** The mockup's subtitle counts the monitors of a region ("Delhi NCR · 62 monitors"), its cluster bubble is red, and its legend floats over the map. A region count changes with every camera move, and a coloured cluster carries meaning by colour alone. See D7, D11.
+
+## Decisions
+
+The coordinator delegated the calls to the implementer on 26 October 2026, as for Tasks 13 to 15. Rows marked **Owner** are for the owner's review.
+
+| #   | Question | Options and choice |
+| --- | -------- | ------------------ |
+| D1  | Config file (P9) | `app/app.config.ts` exports the same `ExpoConfig` object (typed with `expo/config`'s `ExpoConfig`) plus `extra.googleMapsEnabled: false` and the MapLibre plugin. `app.json` is deleted. Tests import `../app.config`; the `expo-constants` Jest mock serves it; the N13 guard test became "app.json is gone, and the mock serves app.config.ts". Comments and docs that said `app.json` (`worker/README.md`, `docs/api/worker-v1.md`, `gen-config-key.mjs`) now say `app.config.ts`. D1 — taken. |
+| D2  | MapLibre version and API (P1) | 11.5.0, exact pin, with its plugin and no options (OpenGL, the default location engine, which nothing starts). The code uses v11's `Map`, `Camera`, `GeoJSONSource`, `Layer type=…` and `Images`; the master plan's v10 names are updated. D2 — taken. |
+| D3  | Feature ids (P2) | A feature's `id` and `properties.id` are `stationKey(provider, id)` (`"cpcb:site_123"`). The sheet looks the station up in `snapshot.byId`. D3 — taken. |
+| D4  | Marker value | `value = subIndex(param, concentrationsOf(s)[param])`, so an implausible reading (A7) is missing, not Severe; `null` when the station has no usable value for `param`. `band = bandFor(value)`, `color = BAND_COLORS[band]`, or the neutral `NO_READING_COLOR` with `band: null`. Stations with no value for `param` are still drawn (grey, no glyph), so the map's coverage does not change with the parameter, and the sheet shows what they do report. Stations without a location are left out (`hasLocation`). A property test covers random stations and every parameter. D4 — taken. |
+| D5  | Stale | `stale = isStale(s, now)` (2 h, `STALE_MINUTES`; future-dated or unreadable is stale), `opacity` 0.4 when stale, else 1. `now` is `useNow()`'s minute, not the snapshot's fetch time: the map shows how old a reading is now. D5 — taken. |
+| D6  | When features are built (#67) | `useMapFeatures(param)` memoises `toFeatureCollection(snapshot.stations, param, now)` on `[snapshot, param, now]`, with `snapshot` from the shared `useStationsSnapshot()` and `now` from `useNow()`. The sheet's selection, the camera and the theme live outside that memo, and `MapLibreMap` is `memo`ised on its props, so a sheet opening or a pan neither rebuilds the collection nor re-sends it to the native source. Tests spy on `toFeatureCollection`. D6 — taken. |
+| D7  | Markers and clusters (P4, P10) | Reference: circle radius 9 px. Sensor: symbol layer with an SDF square image (`assets/map/square-sdf.png`, generated by `scripts/` … see Task 4) tinted by `icon-color`. Both carry the band glyph (`bands.<band>.glyph`, from `en.json`) as text in `BAND_TEXT[band]` and a 1 px outline in the theme's background colour; opacity per feature. Clusters: `cluster: true, clusterRadius: 40` as planned, drawn neutral (theme surface, text-coloured outline and count), not coloured by a band, because a coloured bubble would carry meaning by colour alone (the mockup's red bubble). A cluster tap eases the camera to `getClusterExpansionZoom`. D7 — taken. |
+| D8  | The user dot (#64, P3) | One `GeoJSONSource` with a single point from `MapProps.userLocation` (= `useLocation().coords`, the one-shot fix) and a circle layer (blue `#3b82f6` with a white ring, as the mockup); nothing when `null`. No `UserLocation`, `NativeUserLocation`, `useCurrentPosition`, `LocationManager` or `trackUserLocation`. The map never prompts: `useLocation()` only starts the store. No "centre on me" button in 1.0. Tests: the dot follows `userLocation`, there is none for `null`, `expo-location`'s `watchPositionAsync` and MapLibre's `LocationManager.start` are never called and `UserLocation` is never rendered. D8 — taken. |
+| D9  | First camera | Once at mount: the current fix at zoom 10; else the selected place at zoom 10; else India (22.6° N, 79.0° E) at zoom 3.8. A later fix does not move the camera (the user may have panned). D9 — taken. |
+| D10 | Engine choice (P8) | `MAP_ENGINES` and `MapEngine` move to `@airtruth/aqi` `config.ts` and the remote config schema uses them. `MapProvider.ts` re-exports the type; `availableEngines(extra = expo extra)` is `['google', 'maplibre']` only when `extra.googleMapsEnabled === true`; `defaultEngine` is the first available; `resolveEngine(preferred, available)` returns `preferred` if available, else the default. The settings store gains `mapEngine: MapEngine \| undefined` (default `undefined`, validated on load like the other fields). The map tab renders `ENGINES[resolveEngine(settings.mapEngine ?? remote.defaultMapEngine)] ?? MapLibreMap`, where `ENGINES` has only `maplibre` until Task 16b. D10 — taken. |
+| D11 | Layout (P10) | Title "Map" with the subtitle "{n} monitors · {k} with a PM2.5 reading" (the whole map, not the visible region, so it never changes on a pan), then the four parameter chips (buttons with `selected`, 44 pt), then the map, then the legend below it as a wrapping row: six swatches with their glyph and band name, "No reading" in grey, and "● reference station ■ sensor". Below the map rather than floating over it, so it wraps at the largest font without covering the map. The OSM attribution text sits over the map's bottom-left corner, MapLibre's attribution button at the bottom-right. D11 — taken. |
+| D12 | The sheet | A React Native `Modal` (`transparent`, `animationType="slide"`, `onRequestClose` for the back button) with a dimmed backdrop that closes it, the panel at the bottom with the bottom safe-area inset as padding. No gesture library: a tap on the backdrop or "Close" (44 pt) dismisses it. It reads the station from `snapshot.byId` at render, so it shows the latest data, and closes itself if the station leaves the feed. D12 — taken. |
+| D13 | Sheet content and "Save as place" | Header: the station name. Line: "{network} · {kind}". The AQI block: number ("500+" when capped), band name and glyph on the band colour with `BAND_TEXT`, "partial" when incomplete; "No reading" with no colour when `computeAqi(concentrationsOf(s))` is null. Age: "Read 14 min ago" (short, no-break spaces) or "time unclear"; "Not reporting for over 2 hours" when stale. Then every usable pollutant value (`concentrationsOf`, `POLLUTANTS` order) as "PM2.5 148 µg/m³". "Save as place" calls `usePlaces.getState().addAndSelect({ kind: 'station', name, provider, stationId, lat, lon, alerts: false })` (Task 15 D9), closes the sheet and switches to Now, which then shows it; a station saved earlier is found, not added twice (Task 12 D8). `PlacesFullError` keeps the sheet open with "You have 10 saved places. Remove one in Places to save this monitor."; any other error with "Could not save this monitor as a place." D13 — taken. |
+| D14 | Text alternative | MapLibre's layers are not reachable by a screen reader. The map view is one element labelled "Map of {n} air quality monitors" with the hint "Search or Places list them by name"; the subtitle gives the counts; the legend is text; the sheet is fully labelled. TalkBack users reach any monitor through Search (Task 15). D14 — taken. |
+| D15 | Styles and attribution | `https://tiles.openfreemap.org/styles/liberty` (light) and `…/styles/dark` (dark) from `useTheme().name`. MapLibre's attribution button stays on (it lists the style's OpenFreeMap, OpenMapTiles and OpenStreetMap credits), the MapLibre logo is off (not required), and the visible text "© OpenStreetMap contributors" (`map.attribution`) is drawn over the map as the mockup and ADR-2 ask. Glyph and count labels use the styles' own font `Noto Sans Bold`. D15 — taken. |
+| D16 | `predictiveBackGestureEnabled` (#20 minor) | (a) Turn it on now. (b) Keep `false` for 1.0 and revisit at 1.1. **Taken (b)**: the template's value; the preview animation with the tab and modal stacks has not been checked on a device, and the back button and gesture work without it. A test pins it, and the `app.config.ts` comment names this decision. D16 — taken. |
+| D17 | Navigation bar (#20, P5) | `app/src/platform/navigationBar.ts` (the `expo-*` wrapper rule) exports `NavigationBar` and `navigationBarStyle(theme)` (`'light'` buttons on dark, `'dark'` on light). The root layout renders `<NavigationBar style={navigationBarStyle(name)} />` beside the `StatusBar`, so a live theme change, from the system or the app's setting, restyles the bar. `enforceContrast` stays at its default (true), so three-button navigation keeps its scrim, now in the right colour. The iOS build renders nothing. Test: the layout passes `light` in dark, then `dark` after the theme setting changes, without a remount. D17 — taken; the coordinator checks it on the OnePlus. |
+| D18 | `tabIcon` (#20 minor) | Hoisted: one module-level `TAB_ICONS` record of the five icon components, so a theme change re-renders the tabs without creating new component types. D18 — taken. |
+| D19 | Favicon and splash placeholders (#20 minor) | Left as they are; the app icon task (spec §18) replaces them. D19 — taken. |
+| D20 | NetInfo (Task 11 D11, Task 14 D8; P6, P7) | `watchNetwork(subscribe = NetInfo.addEventListener)` in `queryClient.ts` sets `onlineManager.setEventListener`, mapping `isConnected === false` to offline and `true` or `null` (unknown) to online; `ApiProviders` runs it in an effect next to `watchAppFocus`. The query client's defaults become `networkMode: 'offlineFirst'`, so a fetch while offline still runs once and fails as today (Now's "Could not refresh" semantics, pull to refresh settling and the first-launch error state are unchanged), and `refetchOnReconnect: (q) => q.state.status === 'error' ? 'always' : true`, so a reconnect retries a failed refresh even inside `staleTime` and otherwise refetches only stale data. Options rejected: (a) the default `online` mode (P6); (b) `always` mode, which turns reconnect refetches off. Task 11 D11 and Task 14 D8 are updated. D20 — taken. |
+| D21 | Copy | All new strings under `map` in `en.json`. Band names, glyphs, pollutant names and units, ages and the place-limit number reuse `bands`, `pollutants`, `age`, `format` and `MAX_PLACES`. Parameter chips use the pollutant names ("PM2.5", "PM10", "NO₂", "O₃"). D21 — taken. |
+| D22 | Map data states | Before any data: the map with no markers and the subtitle "Loading monitors…". No data and the query failed: Now's no-data banner with "Try again" (`refetch()`). A refresh that failed with cached data: "Could not refresh. Showing data loaded at 7:14 am." with "Try again" (Task 14 D8 wording). Tiles that cannot load leave the map blank under the markers; nothing else changes. D22 — taken. |
+| D23 | Jest | `jest.setup.js` mocks `@maplibre/maplibre-react-native` with host-component stand-ins from `app/test/maplibreMock.tsx` (each renders a `View` carrying its props, `Camera` and `GeoJSONSource` expose their ref methods as `jest.fn`s), mocks NetInfo with the package's own `jest/netinfo-mock.js`, and leaves `expo-navigation-bar` real (its iOS build, which Jest uses, is a no-op component). The app's resolver (Task 15 note 10) needs no change; a resolver test pins that neither package is routed to a web build. D23 — taken. |
+
+## Review Focus
+
+1. A live location feed on the map (#64). Tests: `watchPositionAsync` and `LocationManager.start` are never called, `UserLocation` is never rendered, the dot is exactly `userLocation`, and there is none when it is null.
+2. The feature collection rebuilt on a pan or a sheet (#67). Tests: re-rendering with the same snapshot, parameter and minute, opening and closing the sheet, or a camera event, calls `toFeatureCollection` no more; a new stations result, a parameter change or a minute tick calls it once.
+3. An implausible or missing value painted as a band (A7). Property test: `value` is `null` exactly when `concentrationsOf(s)[param]` is absent, and otherwise equals `subIndex`, with `band = bandFor(value)`.
+4. Colour alone. Tests: every legend swatch has its band name in text, markers carry the glyph, chips are buttons with `selected`, the sheet names the band next to its colour and its text on the band colour is `BAND_TEXT`.
+5. Could not refresh broken by NetInfo (P6). Tests: with `onlineManager` offline, a stations refetch that fails ends `error` (not `paused`), and `refetch()` settles; reconnecting refetches an errored query once and leaves a fresh successful one alone.
+
+## File structure
+
+```text
+packages/aqi/src/config.ts               + MAP_ENGINES, MapEngine (D10)
+app/app.config.ts                        replaces app.json (D1, D16)
+app/assets/map/square-sdf.png            the sensor square (D7)
+app/src/map/features.ts                  MapParam, StationFeatureProps, toFeatureCollection, NO_READING_COLOR
+app/src/map/useMapFeatures.ts            memoised features and counts (D6)
+app/src/map/MapProvider.ts               MapEngine, MapProps, availableEngines, defaultEngine, resolveEngine
+app/src/map/maplibreStyle.ts             OpenFreeMap style URLs
+app/src/map/MapLibreMap.tsx              the engine (D7, D8, D15)
+app/src/map/text.ts                      sheet and overlay sentences
+app/src/components/MapOverlay.tsx        subtitle, chips, legend, banners (D11, D22)
+app/src/components/StationSheet.tsx      the sheet (D12, D13)
+app/src/platform/navigationBar.ts        expo-navigation-bar wrapper (D17)
+app/src/api/queryClient.ts               + watchNetwork, offlineFirst, refetchOnReconnect (D20)
+app/src/api/ApiProviders.tsx             + watchNetwork effect
+app/src/store/settings.ts                + mapEngine
+app/app/_layout.tsx                      + NavigationBar
+app/app/(tabs)/_layout.tsx               hoisted TAB_ICONS (D18)
+app/app/(tabs)/map.tsx                   the Map tab
+app/src/i18n/en.json                     + map
+app/jest.setup.js  app/test/maplibreMock.tsx
+app/__tests__/{mapFeatures,mapFeatures.property,mapProvider,useMapFeatures,mapLibreMap,stationSheet,mapOverlay,map,navigationBar,network}.test.ts(x)
+docs                                     this plan; master plan Tasks 11, 14, 16, 16b; spec §7.4; Task 11 D11, Task 14 D8
+```
+
+## Interfaces
+
+```ts
+// packages/aqi/src/config.ts
+export const MAP_ENGINES = ['google', 'maplibre'] as const;
+export type MapEngine = (typeof MAP_ENGINES)[number];
+
+// app/src/map/features.ts
+export const MAP_PARAMS = ['pm25', 'pm10', 'no2', 'o3'] as const;
+export type MapParam = (typeof MAP_PARAMS)[number];
+export interface StationFeatureProps {
+  id: string; // stationKey(provider, id) (D3)
+  provider: ProviderId;
+  name: string;
+  value: number | null; // subIndex for param (D4)
+  band: Band | null;
+  color: string; // BAND_COLORS[band] or NO_READING_COLOR
+  kind: StationKind;
+  stale: boolean;
+  opacity: 1 | 0.4;
+}
+export type StationFeatures = FeatureCollection<Point, StationFeatureProps>;
+export function toFeatureCollection(stations: readonly Station[], param: MapParam, now: Date): StationFeatures;
+
+// app/src/map/useMapFeatures.ts
+export function useMapFeatures(param: MapParam): {
+  features: StationFeatures;
+  total: number; // located stations on the map
+  withValue: number; // of those, with a value for param
+};
+
+// app/src/map/MapProvider.ts
+export type { MapEngine } from '@airtruth/aqi';
+export interface MapProps {
+  features: StationFeatures;
+  theme: ThemeName;
+  userLocation: LatLon | null;
+  initialCenter: LatLon;
+  initialZoom: number;
+  onPressStation(id: string): void;
+}
+export function availableEngines(extra?: Record<string, unknown>): MapEngine[];
+export function defaultEngine(available?: MapEngine[]): MapEngine;
+export function resolveEngine(preferred: MapEngine | undefined, available?: MapEngine[]): MapEngine;
+
+// app/src/platform/navigationBar.ts
+export { NavigationBar } from 'expo-navigation-bar';
+export function navigationBarStyle(theme: ThemeName): 'light' | 'dark';
+
+// app/src/api/queryClient.ts
+export function watchNetwork(subscribe?: (listener: (s: { isConnected: boolean | null }) => void) => () => void): () => void;
+
+// components
+MapOverlay({ subtitle; param; onParam(p); banner?: ReactNode; children })
+StationSheet({ station: Station | null; now: Date; onClose(): void; onSaved(): void })
+```
+
+---
+
+### Task 1: Dependencies and `app.config.ts` (D1, D2, D16)
+
+- [x] `EXPO_OFFLINE=1 expo install expo-navigation-bar @react-native-community/netinfo` (SDK 58's versions); `pnpm add --save-exact @maplibre/maplibre-react-native@11.5.0`, `-D @types/geojson@7946.0.16`.
+- [x] Tests first: `appConfig.test.ts` pins the ids, owner, project id and public key, `googleMapsEnabled: false`, the MapLibre plugin and `predictiveBackGestureEnabled: false`; seen failing with the two new entries removed. The six config tests import `app.config`; the N13 guard test is rewritten as its own step (P9).
+- [x] `app.config.ts`; the `expo-constants` mock reads it; `expo config` diff before/after as P9; `expo install --check` and `expo-doctor` (20/20) clean offline; no `minimumReleaseAgeExclude`. **Commit** `7932464` `feat(app): add MapLibre, NetInfo and navigation bar; move app.json to app.config.ts`, pushed.
+
+### Task 2: Engines and settings (D10)
+
+- [ ] **Failing tests** (`mapProvider.test.ts`, `store.test.ts`): `availableEngines({})` and `({ googleMapsEnabled: 'yes' })` → `['maplibre']`, `({ googleMapsEnabled: true })` → both; `defaultEngine` → `google` only when available; `resolveEngine('google')` without the flag → `maplibre`, with it → `google`; `resolveEngine(undefined)` → default; a stored `mapEngine: 'maplibre'` survives a restart, `'bing'` falls back to `undefined` and the other settings stay. `aqi` test: `RemoteConfigSchema` accepts exactly `MAP_ENGINES`.
+- [ ] **Implement.** **Commit** `feat(app): map engine choice and setting`.
+
+### Task 3: Features (D3–D6)
+
+- [ ] **Stub** `toFeatureCollection` returning an empty collection; `useMapFeatures` returning it.
+- [ ] **Failing tests** (`mapFeatures.test.ts`): omits null, (0, 0) and off-globe locations; coordinates are `[lon, lat]`; `id` is the station key; colours by the chosen param's sub-index (PM2.5 148 → Poor's colour, PM10 262 on the same station → its own band); an implausible value (PM2.5 1200) is `null` and grey; stale at 121 minutes and future-dated → `opacity: 0.4`, 119 minutes → 1; kind from `kindOf`. Property (`mapFeatures.property.test.ts`): for random stations and every param, one feature per located station, `value` null iff the screened value is absent, else `subIndex`, `band = bandFor(value)`, `color` the band's or `NO_READING_COLOR`, `opacity` 0.4 iff `isStale`. Memo (`useMapFeatures.test.tsx`): the #67 cases of Review Focus 2 and the counts.
+- [ ] **Run** → FAIL on assertions. **Implement.** **Run** → PASS. **Commit** `feat(app): station map features built once per data update`.
+
+### Task 4: The MapLibre engine (D7, D8, D9, D15, D23)
+
+- [ ] Generate `app/assets/map/square-sdf.png` (48 × 48, a 32 px square whose alpha is a signed distance field, so `icon-color` tints it with smooth edges) with a one-off Node script kept in the plan, not the repo.
+- [ ] Jest: `test/maplibreMock.tsx` and the `jest.setup.js` mocks; a `jestSetup` test that the mock's components render and its ref methods exist.
+- [ ] **Failing tests** (`mapLibreMap.test.tsx`): light and dark style URLs; the stations source has `cluster`, `clusterRadius: 40` and the features object passed in (same reference); reference, sensor, glyph, cluster and count layers with the filters of D7; a press on a station feature calls `onPressStation(key)`; a press on a cluster eases the camera to the expansion zoom; the dot source has exactly `userLocation`, and none when null; `watchPositionAsync`, `LocationManager.start` never called, no `UserLocation`; the attribution text is shown.
+- [ ] **Implement.** **Commit** `feat(app): MapLibre engine with clusters and a one-shot location dot`.
+
+### Task 5: Overlay and sheet (D11–D14, D21, D22)
+
+- [ ] **Stubs** rendering `null`.
+- [ ] **Failing tests** (`mapOverlay.test.tsx`, `stationSheet.test.tsx`): four chips, buttons, exactly one `selected`, a tap calls `onParam`; the legend names all six bands with glyphs and "No reading"; the sheet shows the name, network and kind, the AQI with band name and glyph in `BAND_TEXT` on the band colour, "500+" capped, "partial", "No reading" with no number, the age with no-break spaces, the stale line, every usable pollutant value and none implausible; "Save as place" calls `addAndSelect` with the station place and `onSaved`; at 10 places it shows the limit and stays open; "Close" and the back button call `onClose`; the bottom inset is padding.
+- [ ] **Run** → FAIL. **Implement.** **Run** → PASS. **Commit** `feat(app): map overlay and station sheet`.
+
+### Task 6: The Map tab (D6, D9, D10, D14, D22)
+
+- [ ] **Failing tests** (`map.test.tsx`, mocks for the engine's native parts only): the subtitle counts; the chips recolour (the engine receives a new collection for PM10); tapping a station opens the sheet and does not rebuild the features; "Save as place" selects the place and navigates to `/`; the first camera from the fix, the selected place and India; `google` from the remote config renders MapLibre; the no-data and could-not-refresh banners; the map element's label. `tabs.test.tsx` stops expecting the Map placeholder (its own step).
+- [ ] **Implement.** **Commit** `feat(app): the Map tab`.
+
+### Task 7: #20 items and NetInfo (D17, D18, D20)
+
+- [ ] **Failing tests** (`navigationBar.test.tsx`): `navigationBarStyle`; the root layout's `NavigationBar` gets `light` in dark and `dark` after `settings.set('theme', 'light')`. (`tabs.test.tsx`): the tab icons are the same component types across a theme change. (`network.test.tsx`): `watchNetwork` maps `false` → offline, `true`/`null` → online, and unsubscribes; with the client's defaults and `onlineManager` offline, a failing stations refetch ends `error` and `refetch()` settles; going online refetches an errored query and not a fresh successful one.
+- [ ] **Implement.** **Commits** `fix(app): navigation bar follows a live theme change`, `refactor(app): hoist the tab icons`, `feat(app): detect offline with NetInfo`.
+
+### Task 8: Docs and the gate
+
+- [ ] Master plan Task 16 (as built, v11 names, #64 dot, #67), Task 16b (`Marker` dot from `userLocation`, no `showsUserLocation`, `MapEngine` from `@airtruth/aqi`), Task 11 and Task 14 NetInfo notes; spec §7.4; Task 11 D11, Task 14 D8; the file-structure block.
+- [ ] `pnpm check` green. **Commit** `docs(docs): map plan and spec as built`. Push. No PR, no EAS build (coordinator).
