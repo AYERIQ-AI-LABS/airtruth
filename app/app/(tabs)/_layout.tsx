@@ -18,6 +18,16 @@ function tabIcon(name: IconName) {
   };
 }
 
+// Made once, so a theme or language change re-renders the tabs with the same
+// component types instead of new ones (#20, Task 16 D18).
+const TAB_ICONS = {
+  now: tabIcon('speedometer-outline'),
+  places: tabIcon('location-outline'),
+  map: tabIcon('map-outline'),
+  trend: tabIcon('trending-up-outline'),
+  about: tabIcon('information-circle-outline'),
+};
+
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -30,26 +40,14 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: t('tabs.now'), tabBarIcon: tabIcon('speedometer-outline') }}
-      />
+      <Tabs.Screen name="index" options={{ title: t('tabs.now'), tabBarIcon: TAB_ICONS.now }} />
       <Tabs.Screen
         name="places"
-        options={{ title: t('tabs.places'), tabBarIcon: tabIcon('location-outline') }}
+        options={{ title: t('tabs.places'), tabBarIcon: TAB_ICONS.places }}
       />
-      <Tabs.Screen
-        name="map"
-        options={{ title: t('tabs.map'), tabBarIcon: tabIcon('map-outline') }}
-      />
-      <Tabs.Screen
-        name="trend"
-        options={{ title: t('tabs.trend'), tabBarIcon: tabIcon('trending-up-outline') }}
-      />
-      <Tabs.Screen
-        name="about"
-        options={{ title: t('tabs.about'), tabBarIcon: tabIcon('information-circle-outline') }}
-      />
+      <Tabs.Screen name="map" options={{ title: t('tabs.map'), tabBarIcon: TAB_ICONS.map }} />
+      <Tabs.Screen name="trend" options={{ title: t('tabs.trend'), tabBarIcon: TAB_ICONS.trend }} />
+      <Tabs.Screen name="about" options={{ title: t('tabs.about'), tabBarIcon: TAB_ICONS.about }} />
     </Tabs>
   );
 }
