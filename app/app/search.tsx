@@ -238,7 +238,10 @@ export default function SearchScreen() {
             })}
           </View>
         ))}
-        {!blank && results.status === 'ready' && results.cities.length === 0 ? (
+        {!blank &&
+        results.status === 'ready' &&
+        results.cities.length === 0 &&
+        results.stations.length === 0 ? (
           <Text style={[styles.note, { color: colors.muted }]}>
             {t('search.noMatch', { query: query.trim() })}
           </Text>

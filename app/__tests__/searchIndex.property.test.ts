@@ -94,22 +94,16 @@ test('matchRank: null when absent, 0 at the start, at most 1 after a space, else
 
 // Review pass 1, N5: the Cities section lists the name matches by rank, then the
 // cities of the stations found, each once.
-test('cities: name matches by rank first, then the matched stations’ cities', () => {
+// Device check F7: only cities whose name matches are listed.
+test('cities: only name matches, by rank', () => {
   fc.assert(
     fc.property(fc.array(stationArb, { maxLength: 60 }), query, (stations, raw) => {
       const q = normalise(raw);
       fc.pre(q !== '');
       const r = search(searchIndex(snap(stations)), raw);
       const ranks = r.cities.map((c) => matchRank(normalise(c.group.city), q));
-      const firstOther = ranks.findIndex((x) => x === null);
-      const named = firstOther === -1 ? ranks : ranks.slice(0, firstOther);
-      const others = firstOther === -1 ? [] : r.cities.slice(firstOther);
-      expect(named).toEqual([...named].sort((a, b) => (a ?? 9) - (b ?? 9)));
-      // After the first city that does not match by name, none does.
-      expect(others.every((c) => matchRank(normalise(c.group.city), q) === null)).toBe(true);
-      // Each of those is the city of a station result.
-      const stationCities = new Set(r.stations.map((s) => s.city));
-      expect(others.every((c) => stationCities.has(c))).toBe(true);
+      expect(ranks.every((x) => x !== null)).toBe(true);
+      expect(ranks).toEqual([...ranks].sort((a, b) => (a ?? 9) - (b ?? 9)));
     }),
   );
 });

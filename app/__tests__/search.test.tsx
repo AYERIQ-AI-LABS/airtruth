@@ -118,7 +118,11 @@ test('"vasant" shows the Delhi heading with its stations, and no Bengaluru one',
   expect(screen.getByText('AirView+ · community sensor · Satisfactory')).toBeTruthy();
   expect(screen.getByText('CPCB · reference station · Very Poor')).toBeTruthy();
   expect(screen.queryByText('Silk Board')).toBeNull();
-  // The Cities section offers Delhi itself.
+  // No Cities section: "Delhi" does not match "vasant", and the heading names it (F7).
+  expect(screen.queryByRole('header', { name: 'Cities' })).toBeNull();
+  // Stations matched, so this is not "no match".
+  expect(screen.queryByText(/No city or monitor matches/)).toBeNull();
+  await type('delhi');
   expect(screen.getByRole('header', { name: 'Cities' })).toBeTruthy();
   const delhi = cityAverage(cityGroups([kunj, vihar, crri], new Date(NOW))[0]!)!;
   expect(screen.getByText(`${en.bands[delhi.aqi.band].name} · 3 reporting monitors`)).toBeTruthy();

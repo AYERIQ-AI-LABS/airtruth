@@ -50,8 +50,9 @@ test('"vasant" returns the Delhi stations grouped under Delhi, and no Bengaluru 
   expect(r.sections).toHaveLength(1);
   expect(r.sections[0]!.city.group.city).toBe('Delhi');
   expect(r.sections[0]!.stations).toHaveLength(3);
-  // The Cities section lists the city of the matched stations (the mockup).
-  expect(r.cities.map((c) => c.group.city)).toEqual(['Delhi']);
+  // Cities list only name matches: the section heading already names a station's
+  // city (device check F7, coordinator call).
+  expect(r.cities).toEqual([]);
 });
 
 test('matching ignores case and outer or repeated spaces', () => {

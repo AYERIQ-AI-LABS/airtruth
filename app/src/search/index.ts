@@ -179,8 +179,7 @@ export function searchIndex(snapshot: StationsSnapshot): SearchIndex {
 
 /**
  * The matches for `query` (D4): a station whose name or city contains it, a city
- * whose name does, ranked, at most SEARCH_MAX each. The cities are the name
- * matches, then the cities of the stations found.
+ * whose name does, ranked, at most SEARCH_MAX each.
  */
 export function search(index: SearchIndex, query: string): SearchResults {
   const q = normalise(query);
@@ -188,14 +187,9 @@ export function search(index: SearchIndex, query: string): SearchResults {
   const stations = ranked(index.stations, (e) =>
     better(matchRank(e.name, q), matchRank(e.city, q)),
   ).slice(0, SEARCH_MAX);
+  // Only cities whose name matches: a station's city is named by its section heading,
+  // and listing every such city buried the name matches (device check F7).
   const cities = ranked(index.cities, (e) => matchRank(e.name, q));
-  const seen = new Set(cities);
-  for (const s of stations) {
-    if (!seen.has(s.city)) {
-      seen.add(s.city);
-      cities.push(s.city);
-    }
-  }
   const sections = new Map<CityResult, StationResult[]>();
   for (const s of stations) sections.set(s.city, [...(sections.get(s.city) ?? []), s]);
   return {
