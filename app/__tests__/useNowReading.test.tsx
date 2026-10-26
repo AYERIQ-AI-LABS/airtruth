@@ -11,7 +11,12 @@ import { feedPath, type StationsResult } from '../src/api/stations';
 import { useLocation } from '../src/hooks/useLocation';
 import { snapshotOf } from '../src/hooks/useNearest';
 import { useNow } from '../src/hooks/useNow';
-import { deriveNowState, useNowReading, type NowInputs } from '../src/hooks/useNowReading';
+import {
+  deriveNowState,
+  locationIssue,
+  useNowReading,
+  type NowInputs,
+} from '../src/hooks/useNowReading';
 import type { LocationSnapshot } from '../src/store/location';
 import { usePlaces } from '../src/store/places';
 import {
@@ -74,6 +79,19 @@ test.each(['idle', 'asking'] as const)('no place and location %s → loading', (
   expect(deriveNowState(inputs({ location: located({ status: s, coords: null }) }))).toEqual({
     kind: 'loading',
   });
+});
+
+// Task 14, D10: the screen asks the same helper as stage 1 why the location is unusable.
+test.each([
+  [{ status: 'denied', servicesEnabled: true }, 'denied'],
+  [{ status: 'denied', servicesEnabled: false }, 'denied'],
+  [{ status: 'unavailable', servicesEnabled: false }, 'services_off'],
+  [{ status: 'unavailable', servicesEnabled: true }, 'no_fix'],
+  [{ status: 'granted', servicesEnabled: true }, null],
+  [{ status: 'idle', servicesEnabled: true }, null],
+  [{ status: 'asking', servicesEnabled: true }, null],
+] as const)('locationIssue(%j) is %s', (location, issue) => {
+  expect(locationIssue(location)).toBe(issue);
 });
 
 test('denied with no places → denied with its canAskAgain', () => {
