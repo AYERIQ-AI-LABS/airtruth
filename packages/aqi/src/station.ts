@@ -173,12 +173,18 @@ export function isStale(s: Station, now: Date, maxMinutes = STALE_MINUTES): bool
   return age == null || age === Infinity || age > maxMinutes;
 }
 
-/** Splits a station's pollutant values into usable ones and whether any was implausible. */
-function screen(s: Station): { usable: Concentrations; implausible: boolean } {
+/**
+ * Splits pollutant values (a station's, or one row of a series) into usable ones and
+ * whether any was implausible. Internal: `concentrationsOf` and `pointsFromRows` share it.
+ */
+export function screen(values: Partial<Record<Pollutant, number | null | undefined>>): {
+  usable: Concentrations;
+  implausible: boolean;
+} {
   const usable: Concentrations = {};
   let implausible = false;
   for (const pollutant of POLLUTANTS) {
-    const value = s[pollutant];
+    const value = values[pollutant];
     // Null and negative are ordinary missing data (spec §8), not a fault.
     if (value == null || value < 0) continue;
     if (value > PLAUSIBLE_MAX[pollutant]) {
