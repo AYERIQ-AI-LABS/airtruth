@@ -1,4 +1,4 @@
-import { CLOCK_SKEW_MINUTES, RUN_GAP_MINUTES, type Point } from '@airtruth/aqi';
+import { BANDS, CLOCK_SKEW_MINUTES, RUN_GAP_MINUTES, splitRuns, type Point } from '@airtruth/aqi';
 import fc from 'fast-check';
 
 import {
@@ -175,6 +175,31 @@ describe('chart scaling over any point set', () => {
           for (const p of s) expect(best).toBeLessThanOrEqual(Math.abs(xOf(f, p.t) - x));
         },
       ),
+    );
+  });
+});
+
+describe('shared domain rules (review item 6)', () => {
+  test('the y axis snaps to the edges in BANDS', () => {
+    // A day spanning exactly one band shows exactly that band.
+    for (const b of BANDS) {
+      const day = [
+        { t: now, aqi: b.min },
+        { t: now, aqi: b.max },
+      ];
+      expect(yDomain(day)).toEqual({ lo: b.min === 0 ? 0 : b.min - 1, hi: b.max });
+    }
+  });
+
+  test('the line breaks exactly where splitRuns (bestWindow’s split) does', () => {
+    fc.assert(
+      fc.property(fc.array(recentPoint, { maxLength: 96 }), (pts) => {
+        const s = sorted(pts).filter(
+          (p, i, all) => i === 0 || p.t.getTime() !== all[i - 1]!.t.getTime(),
+        );
+        const f = chartFrame(s, now, 320, 140);
+        expect(linePaths(f, s)).toHaveLength(splitRuns(s).length);
+      }),
     );
   });
 });

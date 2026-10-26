@@ -1,13 +1,23 @@
 // Pure geometry for the trend chart (Task 17, D12, D13): scales, paths, thresholds and ticks.
 // It positions what @airtruth/aqi computed; it decides no AQI, band or window itself.
-import { bandFor, IST_OFFSET_MINUTES, RUN_GAP_MINUTES, type Band, type Point } from '@airtruth/aqi';
+import {
+  bandFor,
+  BANDS,
+  IST_OFFSET_MINUTES,
+  splitRuns,
+  type Band,
+  type Point,
+} from '@airtruth/aqi';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The band boundaries of the Indian AQI; the y axis starts and ends on one of them. */
-const BOUNDARIES = [0, 50, 100, 200, 300, 400, 500] as const;
+/**
+ * The band boundaries of the Indian AQI, from `BANDS` (0, 50, 100, 200, 300, 400, 500);
+ * the y axis starts and ends on one of them.
+ */
+const BOUNDARIES: readonly number[] = [0, ...BANDS.map((b) => b.max)];
 
 /** The chart's drawing box and the data range it shows. */
 export interface Frame {
@@ -38,7 +48,7 @@ export function yDomain(points: readonly Point[]): { lo: number; hi: number } {
   let lo: number = [...BOUNDARIES].reverse().find((b) => b <= min) ?? 0;
   let hi: number = BOUNDARIES.find((b) => b >= max) ?? 500;
   if (hi === lo) {
-    const i = BOUNDARIES.indexOf(lo as (typeof BOUNDARIES)[number]);
+    const i = BOUNDARIES.indexOf(lo);
     if (i < BOUNDARIES.length - 1) hi = BOUNDARIES[i + 1] ?? 500;
     else lo = BOUNDARIES[i - 1] ?? 0;
   }
@@ -105,23 +115,11 @@ export interface LinePath {
 
 /**
  * One path per run of readings, from points sorted by time (`trendDay` output). An outage
- * (a gap over `RUN_GAP_MINUTES`) breaks the line, so the chart never draws data that is not
+ * (a gap over `RUN_GAP_MINUTES`, split by `splitRuns` exactly as `bestWindow` splits) breaks the line, so the chart never draws data that is not
  * there; a gap of exactly that is one missed reading and stays joined.
  */
 export function linePaths(frame: Frame, points: readonly Point[]): LinePath[] {
-  const runs: Point[][] = [];
-  let current: Point[] = [];
-  for (const p of points) {
-    const prev = current.at(-1);
-    if (prev && p.t.getTime() - prev.t.getTime() > RUN_GAP_MINUTES * MINUTE_MS) {
-      runs.push(current);
-      current = [];
-    }
-    current.push(p);
-  }
-  if (current.length > 0) runs.push(current);
-
-  return runs.map((run) => {
+  return splitRuns(points).map((run) => {
     const xy = run.map((p) => ({ x: round(xOf(frame, p.t)), y: round(yOf(frame, p.aqi)) }));
     const [first] = xy;
     if (xy.length === 1 && first) return { line: '', area: '', dot: first };
