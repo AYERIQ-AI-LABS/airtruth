@@ -223,6 +223,13 @@ describe('Trend tab', () => {
     expect(screen.getByTestId('trend-chart')).toBeOnTheScreen();
   });
 
+  test('empty history after a failed refresh says only that there is no history (review 2, item 3)', async () => {
+    show(of(home), dipDay('2026-09-07'), {}, 'error');
+    await render(<TrendScreen />);
+    expect(screen.getByText('No history for this monitor yet')).toBeOnTheScreen();
+    expect(screen.queryByText('Could not refresh. Showing the history loaded earlier.')).toBeNull();
+  });
+
   test('a city place says the station is its highest', async () => {
     show(of({ place: cityPlace('Delhi', HOME), station: crri, city: 'Delhi' }), dipDay());
     await render(<TrendScreen />);

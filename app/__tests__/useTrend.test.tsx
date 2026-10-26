@@ -204,6 +204,11 @@ describe('deriveTrend', () => {
     });
   });
 
+  test('a failed refresh beside weeks-old data is empty, not offline: no history is shown (review 2)', () => {
+    const r = deriveTrend(subject, { status: 'error', data: dipDay('2026-09-07') }, DIP_NOW);
+    expect(r).toMatchObject({ status: 'empty', reason: 'no_history', offline: false });
+  });
+
   test('a failed refresh beside cached data is ready and offline', () => {
     const r = deriveTrend(subject, { status: 'error', data: dipDay() }, DIP_NOW);
     expect(r).toMatchObject({ status: 'ready', offline: true });

@@ -55,7 +55,7 @@ export default function TrendScreen() {
           <TrendBody trend={trend} colors={colors} />
         </View>
         {trend.status === 'ready' ? <TrendDetails trend={trend} colors={colors} /> : null}
-        {trend.offline ? (
+        {trend.status === 'ready' && trend.offline ? (
           <Text style={[styles.note, { color: colors.muted }]}>{t('trend.offline')}</Text>
         ) : null}
       </ScrollView>

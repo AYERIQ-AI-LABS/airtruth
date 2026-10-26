@@ -40,7 +40,7 @@ export interface TrendState extends TrendDay<SeriesPoint> {
   /** Set only when `status` is `empty`. */
   reason: TrendEmptyReason | null;
   subject: TrendSubject | null;
-  /** Cached history is shown because the last refresh failed. */
+  /** Cached history is shown because the last refresh failed; only with `ready`. */
   offline: boolean;
   /** A pull to refresh is in flight (not a background refetch). */
   refreshing: boolean;
@@ -122,11 +122,11 @@ export function deriveTrend(
   }
   // trendDay cuts to the last 24 hours itself, so weeks-old files come out empty.
   const day = trendDay(pointsOf(query.data), now);
-  const offline = query.status === 'error';
   if (day.points.length === 0) {
-    return { ...withSubject, ...day, offline, status: 'empty', reason: 'no_history' };
+    // Nothing earlier is shown, so "showing the history loaded earlier" would be untrue.
+    return { ...withSubject, ...day, status: 'empty', reason: 'no_history' };
   }
-  return { ...withSubject, ...day, offline, status: 'ready' };
+  return { ...withSubject, ...day, offline: query.status === 'error', status: 'ready' };
 }
 
 /**
