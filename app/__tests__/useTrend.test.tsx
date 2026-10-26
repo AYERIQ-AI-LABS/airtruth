@@ -1,5 +1,11 @@
-import { cityGroups, type Station } from '@airtruth/aqi';
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import type * as Aqi from '@airtruth/aqi';
+import { cityGroups, pointsFromRows, type Station } from '@airtruth/aqi';
+import {
+  QueryClientProvider,
+  useIsFetching,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 
@@ -7,6 +13,7 @@ import { OAQ_BASE } from '../src/api/config';
 import { ApiDepsContext } from '../src/api/context';
 import type { ApiDeps } from '../src/api/deps';
 import { createQueryClient } from '../src/api/queryClient';
+import { useAllStations } from '../src/api/queries';
 import type { Last24h } from '../src/api/schemas';
 import { useNow } from '../src/hooks/useNow';
 import { useNowReading, type NowState } from '../src/hooks/useNowReading';
@@ -25,6 +32,11 @@ jest.mock('../src/hooks/useNowReading', () => ({
   useNowReading: jest.fn(),
 }));
 jest.mock('../src/hooks/useNow', () => ({ useNow: jest.fn() }));
+// Wrapped, not replaced, so the memo test can count calls (review item 12).
+jest.mock('@airtruth/aqi', () => {
+  const actual = jest.requireActual<typeof Aqi>('@airtruth/aqi');
+  return { ...actual, pointsFromRows: jest.fn(actual.pointsFromRows) };
+});
 
 const mockedNowReading = jest.mocked(useNowReading);
 const mockedNow = jest.mocked(useNow);
@@ -273,7 +285,7 @@ describe('useTrend', () => {
     expect(result.current.subject?.city).toBe('Delhi');
   });
 
-  test('no station: no request, and refresh does nothing', async () => {
+  test('no station: no history request, even on refresh', async () => {
     mockedNowReading.mockReturnValue({ kind: 'denied', reason: 'denied', canAskAgain: true });
     const { deps, wrapper } = setup();
     const { result } = await renderHook(() => useTrend(), { wrapper });
@@ -282,6 +294,77 @@ describe('useTrend', () => {
       result.current.refresh();
     });
     expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
+  test('Now error: refresh refetches the stations feed, as the copy promises (review item 1)', async () => {
+    mockedNowReading.mockReturnValue({ kind: 'error', message: 'errors.noData' });
+    const { deps, wrapper } = setup(() => status(404));
+    const feeds = () =>
+      deps.fetch.mock.calls.filter((c) => String(c[0]).includes('all_stations_latest')).length;
+    // useNowReading's own useAllStations observer, as in the app.
+    const { result } = await renderHook(
+      () => {
+        const stations = useAllStations();
+        void stations.status;
+        return useTrend();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(feeds()).toBe(5));
+    expect(result.current.status).toBe('error');
+    await act(async () => {
+      result.current.refresh();
+    });
+    await waitFor(() => expect(feeds()).toBe(10));
+    expect(deps.fetch.mock.calls.some((c) => String(c[0]).includes('last24h'))).toBe(false);
+  });
+
+  test('refreshing is the pull only, not a background refetch (review item 3)', async () => {
+    mockedNowReading.mockReturnValue(readingState());
+    let gate = held();
+    const { wrapper } = setup(() => gate.wait.then(() => json(dipDay())));
+    const { result } = await renderHook(
+      () => ({ trend: useTrend(), client: useQueryClient(), fetching: useIsFetching() }),
+      { wrapper },
+    );
+    gate.release();
+    await waitFor(() => expect(result.current.trend.status).toBe('ready'));
+
+    // A focus or mount refetch: no pull spinner.
+    gate = held();
+    let background: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      background = result.current.client.refetchQueries({ queryKey: ['last24h'] });
+    });
+    // Wait for the render that sees the refetch.
+    await waitFor(() => expect(result.current.fetching).toBe(1));
+    expect(result.current.trend.refreshing).toBe(false);
+    gate.release();
+    await act(async () => {
+      await background;
+    });
+
+    // The pull: the spinner shows until the refetch settles.
+    gate = held();
+    await act(async () => {
+      result.current.trend.refresh();
+    });
+    expect(result.current.trend.refreshing).toBe(true);
+    gate.release();
+    await waitFor(() => expect(result.current.trend.refreshing).toBe(false));
+  });
+
+  test('a minute tick re-cuts the day but does not re-parse the file (review item 12)', async () => {
+    mockedNowReading.mockReturnValue(readingState());
+    const { wrapper } = setup();
+    const { result, rerender } = await renderHook(() => useTrend(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const parsed = jest.mocked(pointsFromRows).mock.calls.length;
+    const later = new Date(DIP_NOW.getTime() + 60_000);
+    mockedNow.mockReturnValue(later);
+    await rerender({});
+    expect(result.current.now).toBe(later);
+    expect(jest.mocked(pointsFromRows).mock.calls.length).toBe(parsed);
   });
 
   test('a failed fetch with no cache is error', async () => {

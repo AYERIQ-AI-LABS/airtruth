@@ -6,7 +6,8 @@ import {
   type Station,
   type TrendDay,
 } from '@airtruth/aqi';
-import { useCallback, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
 
 import { useLast24h } from '../api/queries';
 import type { Last24h } from '../api/schemas';
@@ -41,8 +42,12 @@ export interface TrendState extends TrendDay<SeriesPoint> {
   subject: TrendSubject | null;
   /** Cached history is shown because the last refresh failed. */
   offline: boolean;
+  /** A pull to refresh is in flight (not a background refetch). */
   refreshing: boolean;
-  /** Pull to refresh: refetches the history, ignoring the stale time (#66). */
+  /**
+   * Pull to refresh, ignoring the stale time (#66): the station's history, or the stations
+   * feed when there is no station yet.
+   */
   refresh(): void;
   /** The minute clock the trend was cut with. */
   now: Date;
@@ -80,6 +85,18 @@ export function trendSubjectOf(state: NowState): TrendSubjectResult {
   }
 }
 
+// Keyed on the file object: TanStack keeps the same data until it changes, so a minute
+// tick re-cuts the day with trendDay but never re-parses the file (review item 12).
+const parsed = new WeakMap<Last24h, SeriesPoint[]>();
+
+function pointsOf(data: Last24h): SeriesPoint[] {
+  const cached = parsed.get(data);
+  if (cached) return cached;
+  const points = pointsFromRows(data.meta.columns, data.data);
+  parsed.set(data, points);
+  return points;
+}
+
 const EMPTY_DAY: TrendDay<SeriesPoint> = { points: [], window: null, climb: null, summary: null };
 
 /** The Trend state from its subject and the history query, as of `now` (D10). */
@@ -104,7 +121,7 @@ export function deriveTrend(
     return { ...withSubject, status: query.status === 'error' ? 'error' : 'loading' };
   }
   // trendDay cuts to the last 24 hours itself, so weeks-old files come out empty.
-  const day = trendDay(pointsFromRows(query.data.meta.columns, query.data.data), now);
+  const day = trendDay(pointsOf(query.data), now);
   const offline = query.status === 'error';
   if (day.points.length === 0) {
     return { ...withSubject, ...day, offline, status: 'empty', reason: 'no_history' };
@@ -122,18 +139,23 @@ export function useTrend(): TrendState {
   const subject = useMemo(() => trendSubjectOf(state), [state]);
   const station = subject.kind === 'subject' ? subject.subject.station : null;
   const query = useLast24h(station?.provider ?? null, station?.id ?? null);
-  const { status, data, refetch, isRefetching } = query;
+  const { status, data, refetch } = query;
+  const client = useQueryClient();
   const derived = useMemo(
     () => deriveTrend(subject, { status, data }, now),
     [subject, status, data, now],
   );
   const hasStation = station !== null;
+  // The pull spinner follows the pull only, not focus or mount refetches (review item 3).
+  const [pulling, setPulling] = useState(false);
   const refresh = useCallback(() => {
-    // A query with no station has no queryFn (skipToken); refetching it would throw.
-    if (hasStation) void refetch();
-  }, [hasStation, refetch]);
-  return useMemo(
-    () => ({ ...derived, refreshing: isRefetching, refresh }),
-    [derived, isRefetching, refresh],
-  );
+    setPulling(true);
+    // With a station, its history. Without one (Now could not load the stations, or found
+    // no monitor), the stations feed through its existing query, so "Pull down to try
+    // again" does what it says (review item 1). A no-station history query has no queryFn
+    // (skipToken), so it is never refetched.
+    const settled = hasStation ? refetch() : client.refetchQueries({ queryKey: ['stations'] });
+    void settled.finally(() => setPulling(false));
+  }, [hasStation, refetch, client]);
+  return useMemo(() => ({ ...derived, refreshing: pulling, refresh }), [derived, pulling, refresh]);
 }

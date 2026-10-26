@@ -351,6 +351,19 @@ describe('hooks', () => {
     expect(deps.fetch).not.toHaveBeenCalled();
   });
 
+  test('refetch() of useLast24h(null, null) still fetches nothing (skipToken, not enabled; review 7a)', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const client = newClient();
+    const deps = sessionDeps();
+    const { result } = await renderHook(() => useLast24h(null, null), {
+      wrapper: wrapper(client, deps),
+    });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
   test('a second visit within 15 minutes does not download again (#66)', async () => {
     const client = newClient();
     const deps = sessionDeps();
