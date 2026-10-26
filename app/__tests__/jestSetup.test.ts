@@ -74,3 +74,10 @@ test('a test-signed config does not verify under the default public key', async 
   );
   expect(verifyConfigSignature(SEEDED_BODY, await key.sign(SEEDED_BODY), key.publicKey)).toBe(true);
 });
+
+// Second code review, N13: jest.setup.js mocks expo-constants with app.json.
+// Task 16 replaces app.json with app.config.ts; this fails once that file
+// exists, so the mock is updated with it instead of silently going stale.
+test('there is no app.config file yet, so app.json is the config the mock must read', () => {
+  expect(() => jest.requireActual('../app.config')).toThrow(/Cannot find module/);
+});

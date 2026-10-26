@@ -28,6 +28,10 @@ jest.mock('expo-crypto', () => ({
 // redefined on it. The mock is an object whose prototype is the real one: its
 // other getters (manifest, manifest2, expoGoConfig, easConfig) stay lazy and are
 // never evaluated or copied (first code review, M9).
+// It reads app.json because that is the app's config today. When Task 16 moves
+// it to app.config.ts, this mock must read that instead; a jestSetup test fails
+// as soon as an app.config file exists, so the switch cannot be missed
+// (second code review, N13).
 jest.mock('expo-constants', () => {
   const actual = jest.requireActual('expo-constants');
   const constants = Object.create(actual.default, {

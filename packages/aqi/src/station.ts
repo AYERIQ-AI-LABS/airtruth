@@ -79,11 +79,6 @@ export interface ParsedFeed {
   rejected: number;
 }
 
-/**
- * Parses one provider's feed. A malformed envelope throws (`ZodError`), since
- * that means the API changed; a malformed station is dropped and counted, so
- * one bad record cannot hide every other station of that provider.
- */
 /** The records that pass StationSchema and `accept`, and a count of the rest. */
 function collectStations(
   raw: readonly unknown[],
@@ -102,6 +97,11 @@ function collectStations(
   return { stations, rejected };
 }
 
+/**
+ * Parses one provider's feed. A malformed envelope throws (`ZodError`), since
+ * that means the API changed; a malformed station is dropped and counted, so
+ * one bad record cannot hide every other station of that provider.
+ */
 export function parseFeed(json: unknown): ParsedFeed {
   const feed = FeedSchema.parse(json);
   const { stations, rejected } = collectStations(

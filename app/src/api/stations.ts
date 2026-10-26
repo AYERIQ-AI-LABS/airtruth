@@ -64,13 +64,7 @@ export async function fetchAllStations(
   return { stations, failed, fetchedAt: deps.now() };
 }
 
-/**
- * Every station from the worker's `/v1/feeds/latest` (A1, Task 11b D16), for
- * remote config `dataPath: 'proxy'`. The response carries no per-provider
- * failure list, so `failed` here means "no station of that provider in the
- * response"; those keep their stations from `previous`, as on the direct path.
- * A response with no station at all throws, as five failed feeds do.
- */
+/** Groups stations by provider, in one pass. */
 function byProvider(stations: readonly Station[]): Map<ProviderId, Station[]> {
   const groups = new Map<ProviderId, Station[]>();
   for (const s of stations) {
@@ -81,6 +75,13 @@ function byProvider(stations: readonly Station[]): Map<ProviderId, Station[]> {
   return groups;
 }
 
+/**
+ * Every station from the worker's `/v1/feeds/latest` (A1, Task 11b D16), for
+ * remote config `dataPath: 'proxy'`. The response carries no per-provider
+ * failure list, so `failed` here means "no station of that provider in the
+ * response"; those keep their stations from `previous`, as on the direct path.
+ * A response with no station at all throws, as five failed feeds do.
+ */
 export async function fetchProxyStations(
   deps: ApiDeps,
   previous?: StationsResult,
