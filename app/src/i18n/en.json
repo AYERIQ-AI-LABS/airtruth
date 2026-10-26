@@ -18,5 +18,96 @@
   "maintenance": {
     "label": "Service notice",
     "a11y": "Service notice: {{message}}"
+  },
+  "bands": {
+    "good": {
+      "name": "Good",
+      "glyph": "G"
+    },
+    "satisfactory": {
+      "name": "Satisfactory",
+      "glyph": "S"
+    },
+    "moderate": {
+      "name": "Moderate",
+      "glyph": "M"
+    },
+    "poor": {
+      "name": "Poor",
+      "glyph": "P"
+    },
+    "very_poor": {
+      "name": "Very Poor",
+      "glyph": "V"
+    },
+    "severe": {
+      "name": "Severe",
+      "glyph": "X"
+    }
+  },
+  "groups": {
+    "general": "General",
+    "children": "Children",
+    "asthma_copd": "Asthma / COPD",
+    "elderly": "Elderly",
+    "heart": "Heart",
+    "pregnant": "Pregnant"
+  },
+  "pollutants": {
+    "pm25": {
+      "name": "PM2.5",
+      "unit": "µg/m³"
+    },
+    "pm10": {
+      "name": "PM10",
+      "unit": "µg/m³"
+    },
+    "no2": {
+      "name": "NO2",
+      "unit": "µg/m³"
+    },
+    "so2": {
+      "name": "SO2",
+      "unit": "µg/m³"
+    },
+    "co": {
+      "name": "CO",
+      "unit": "mg/m³"
+    },
+    "o3": {
+      "name": "O3",
+      "unit": "µg/m³"
+    },
+    "nh3": {
+      "name": "NH3",
+      "unit": "µg/m³"
+    },
+    "value": "{{value}} {{unit}}"
+  },
+  "age": {
+    "justNow": "just now",
+    "ago": "{{duration}} ago",
+    "unknown": "time unclear",
+    "short": {
+      "minutes": "{{n}} min",
+      "hours": "{{n}} h",
+      "days": "{{n}} d",
+      "pair": "{{first}} {{second}}"
+    },
+    "long": {
+      "minute": "1 minute",
+      "minutes": "{{n}} minutes",
+      "hour": "1 hour",
+      "hours": "{{n}} hours",
+      "day": "1 day",
+      "days": "{{n}} days",
+      "pair": "{{first}} {{second}}"
+    }
+  },
+  "format": {
+    "km": "{{value}} km",
+    "listTwo": "{{first}} and {{second}}",
+    "listMore": "{{rest}} and {{last}}",
+    "listSeparator": ", "
   }
 }
