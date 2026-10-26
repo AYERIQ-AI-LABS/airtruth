@@ -737,3 +737,10 @@ test('a city average of one monitor reads in the singular', async () => {
     }),
   ).toBeOnTheScreen();
 });
+
+// Review pass 1, #9: the could-not-refresh banner already gives the time.
+test('could not refresh hides the "Checked at" line', async () => {
+  await show(stateFor([crri()], null, { offline: true, fetchedAt: NOW - 30 * MIN }));
+  expect(screen.queryByText(/^Checked at/)).toBeNull();
+  expect(screen.getByText(/Showing data loaded at 5:00 pm/)).toBeOnTheScreen();
+});

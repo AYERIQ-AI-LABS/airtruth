@@ -286,9 +286,12 @@ function Checked({ state }: { state: DataState }) {
   const failed = providers.filter((p) => state.failedProviders.includes(p.id)).map((p) => p.name);
   return (
     <View>
-      <Text style={[styles.checked, { color: colors.muted }]}>
-        {t('now.checked', { time: clockText(t, state.fetchedAt) })}
-      </Text>
+      {/* Offline, the could-not-refresh banner gives the time instead (review pass 1, #9). */}
+      {state.offline ? null : (
+        <Text style={[styles.checked, { color: colors.muted }]}>
+          {t('now.checked', { time: clockText(t, state.fetchedAt) })}
+        </Text>
+      )}
       {failed.length > 0 ? (
         <Text style={[styles.checked, { color: colors.muted }]}>
           {t('now.noNewData', { networks: listText(t, failed) })}
