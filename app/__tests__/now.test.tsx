@@ -300,7 +300,7 @@ test('a city reading shows the average label and range', async () => {
   await show(state);
   const avg = Math.round((412 + computeAqi({ pm25: 120, pm10: 100, no2: 40 })!.aqi) / 2);
   expect(screen.getByRole('header', { name: 'Delhi' })).toBeOnTheScreen();
-  expect(screen.getByText('City average of 2 live monitors · 30 min ago')).toBeOnTheScreen();
+  expect(screen.getByText('City average of 2 reporting monitors · 30 min ago')).toBeOnTheScreen();
   expect(
     screen.getByRole('button', {
       name: `AQI ${avg}, Very Poor, average of 2 monitors in Delhi, 30 minutes ago`,
@@ -339,7 +339,7 @@ test('stale state shows amber banner and alternative monitor', async () => {
   expect(mocked.alternative).toHaveBeenCalledWith(s, { lat: s.lat, lon: s.lon });
   expect(
     screen.getByRole('alert', {
-      name: 'Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest live monitor below.',
+      name: 'Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest reporting monitor below.',
     }),
   ).toBeOnTheScreen();
   // The number stays, with the reading time instead of "tap for scale".
@@ -347,7 +347,7 @@ test('stale state shows amber banner and alternative monitor', async () => {
   expect(screen.getByText('as of 2:50 pm')).toBeOnTheScreen();
   expect(screen.getByText('Advice at 2:50 pm')).toBeOnTheScreen();
   const card = screen.getByTestId('alternative');
-  expect(within(card).getByText('Nearest live monitor')).toBeOnTheScreen();
+  expect(within(card).getByText('Nearest reporting monitor')).toBeOnTheScreen();
   expect(within(card).getByText('Vikas Sadan')).toBeOnTheScreen();
   expect(
     within(card).getByText('reference station · 3.4 km from CRRI Mathura Road · 12 min ago'),
@@ -599,4 +599,38 @@ test('pull to refresh calls refetch and location.refresh', async () => {
   expect(refetch).toHaveBeenCalledTimes(1);
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('now-scroll').props.refreshControl.props.refreshing).toBe(false);
+});
+
+// Review pass 1, #2: nothing under the could-not-refresh banner may call the data live.
+const NOT_LIVE = /offline|live|just fetched/i;
+/** Every text node and accessibility label on screen that matches `re`. */
+const shown = (re: RegExp) => [...screen.queryAllByText(re), ...screen.queryAllByLabelText(re)];
+
+test('could not refresh over a city: no offline, live or just-fetched copy', async () => {
+  const a = crri({ city: 'Delhi' });
+  const b = station({ city: 'Delhi', ...northOf(HOME, 3), pm25: 120, pm10: 100, no2: 40 });
+  await show(stateFor([a, b], cityPlace('Delhi', HOME), { offline: true }));
+  expect(screen.getByText(/^City average of 2 reporting monitors/)).toBeOnTheScreen();
+  expect(shown(NOT_LIVE)).toEqual([]);
+});
+
+test('could not refresh over a stale reading with an alternative: no live copy', async () => {
+  mocked.alternative.mockReturnValue(ALT);
+  const s = crri({ last_seen: seen(160) });
+  await show(stateFor([s], stationPlace(s), { offline: true }));
+  expect(screen.getByText('Nearest reporting monitor')).toBeOnTheScreen();
+  expect(shown(NOT_LIVE)).toEqual([]);
+});
+
+// Review pass 1, #17: the card shows for a future-dated reading too, so the banner says so.
+test('a future-dated reading with an alternative names it in the banner', async () => {
+  mocked.alternative.mockReturnValue(ALT);
+  const s = crri({ last_seen: seen(-180) });
+  await show(stateFor([s], stationPlace(s)));
+  expect(
+    screen.getByRole('alert', {
+      name: 'This monitor reports a time in the future, so its reading may be wrong. Showing the nearest reporting monitor below.',
+    }),
+  ).toBeOnTheScreen();
+  expect(screen.getByTestId('alternative')).toBeOnTheScreen();
 });

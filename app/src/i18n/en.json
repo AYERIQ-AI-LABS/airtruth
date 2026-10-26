@@ -137,7 +137,7 @@
       "marker": "Scale marker at {{band}}"
     },
     "city": {
-      "average": "City average of {{count}} live monitors",
+      "average": "City average of {{count}} reporting monitors",
       "noReading": "No current reading",
       "noReadingDetail": "None of the monitors in {{city}} is reporting right now."
     },
@@ -162,9 +162,9 @@
     },
     "stale": {
       "banner": "Last reading {{age}}. The monitor may be down.",
-      "withAlternative": "Showing the nearest live monitor below.",
+      "withAlternative": "Showing the nearest reporting monitor below.",
       "future": "This monitor reports a time in the future, so its reading may be wrong.",
-      "alternative": "Nearest live monitor",
+      "alternative": "Nearest reporting monitor",
       "use": "Use this monitor",
       "away": "{{distance}} away",
       "from": "{{distance}} from {{name}}",

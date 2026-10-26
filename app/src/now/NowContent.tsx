@@ -316,7 +316,7 @@ function PlaceView({ state, alternative }: { state: DataState; alternative: Near
         <Banner
           tone="info"
           icon="cloud-offline-outline"
-          // "Could not refresh", never "offline" or "live": the HTTP cache can answer a
+          // "Could not refresh", never "offline" or "live" (anywhere on this screen): the HTTP cache can answer a
           // refetch, and all feeds failing looks the same (D8).
           message={t('now.offline.banner', { time: clockText(t, state.fetchedAt) })}
         />
@@ -326,14 +326,12 @@ function PlaceView({ state, alternative }: { state: DataState; alternative: Near
         <Banner
           tone="warn"
           icon="warning-outline"
-          message={
+          message={[
             Number.isFinite(state.ageMinutes)
-              ? [
-                  t('now.stale.banner', { age: ageText(t, state.ageMinutes, 'short') }),
-                  ...(alternative ? [t('now.stale.withAlternative')] : []),
-                ].join(' ')
-              : t('now.stale.future')
-          }
+              ? t('now.stale.banner', { age: ageText(t, state.ageMinutes, 'short') })
+              : t('now.stale.future'),
+            ...(alternative ? [t('now.stale.withAlternative')] : []),
+          ].join(' ')}
         />
       ) : null}
       <View testID="now-content">
@@ -512,7 +510,7 @@ function ErrorLine({ text }: { text: string }) {
   );
 }
 
-/** "Nearest live monitor" under a stale reading, with "Use this monitor" (D6, D7). */
+/** "Nearest reporting monitor" under a stale reading, with "Use this monitor" (D6, D7). */
 function Alternative({
   alternative,
   from,
