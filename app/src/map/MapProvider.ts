@@ -42,3 +42,10 @@ export function resolveEngine(
     ? preferred
     : defaultEngine(available);
 }
+
+/** City zoom: the first view of a fix or a place, and where clustering stops (I1). */
+export const CITY_ZOOM = 10;
+/** Clusters form only below city zoom (spec §7.4); Task 16b's supercluster `maxZoom` too. */
+export const CLUSTER_MAX_ZOOM = CITY_ZOOM - 1;
+/** The cluster radius in pixels, the same for both engines. */
+export const CLUSTER_RADIUS = 40;

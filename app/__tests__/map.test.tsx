@@ -199,7 +199,7 @@ describe('Map tab (Task 16)', () => {
       HOME.lon,
       HOME.lat,
     ]);
-    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toMatchObject({
       center: [HOME.lon, HOME.lat],
       zoom: 10,
     });
@@ -212,13 +212,13 @@ describe('Map tab (Task 16)', () => {
       .addAndSelect({ kind: 'point', name: 'Office', lat: 19.07, lon: 72.88, alerts: false });
     await open();
     expect(screen.queryByTestId('maplibre-source-me')).toBeNull();
-    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toMatchObject({
       center: [place.lon, place.lat],
       zoom: 10,
     });
     usePlaces.setState({ places: [], selectedKey: null });
     await open();
-    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toMatchObject({
       center: [79.0, 22.6],
       zoom: 3.8,
     });

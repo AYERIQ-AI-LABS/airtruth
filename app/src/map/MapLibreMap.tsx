@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import squareSdf from '../../assets/map/square-sdf.png';
 import { BAND_TEXT, TOKENS, USER_DOT } from '../theme/tokens';
 import { MAPLIBRE_FONT, MAPLIBRE_STYLES } from './maplibreStyle';
-import type { MapProps } from './MapProvider';
+import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from './MapProvider';
 
 // The sensor square: a white SDF image tinted per feature by icon-color (D7, P4).
 const IMAGES = { square: { source: squareSdf, sdf: true } };
@@ -28,6 +28,8 @@ type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
 
 const CLUSTER: FilterSpecification = ['has', 'point_count'];
 const POINT: FilterSpecification = ['!', ['has', 'point_count']];
+// Where markers overlap, the worse sub-index draws on top; no value lowest (I1).
+const SORT_KEY: ['coalesce', ['get', 'value'], number] = ['coalesce', ['get', 'value'], -1];
 const ofKind = (kind: 'reference' | 'sensor'): FilterSpecification => [
   'all',
   POINT,
@@ -105,7 +107,9 @@ export const MapLibreMap = memo(function MapLibreMap({
         ref={source}
         data={data}
         cluster
-        clusterRadius={40}
+        clusterRadius={CLUSTER_RADIUS}
+        // Spec §7.4: clusters below city zoom only, so at city zoom every monitor shows.
+        clusterMaxZoom={CLUSTER_MAX_ZOOM}
         onPress={onPress}
       >
         <Layer
@@ -136,6 +140,7 @@ export const MapLibreMap = memo(function MapLibreMap({
           id="reference"
           type="circle"
           filter={ofKind('reference')}
+          layout={{ 'circle-sort-key': SORT_KEY }}
           paint={{
             'circle-color': ['get', 'color'],
             'circle-opacity': ['get', 'opacity'],
@@ -154,12 +159,15 @@ export const MapLibreMap = memo(function MapLibreMap({
             'icon-size': 0.55,
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
+            'symbol-sort-key': SORT_KEY,
           }}
           paint={{
             'icon-color': ['get', 'color'],
             'icon-opacity': ['get', 'opacity'],
             'icon-halo-color': colors.bg,
-            'icon-halo-width': 1.5,
+            // An SDF halo is drawn under the whole fill, so a faded stale square would
+            // show it through and look dark (F1); stale squares fade without one.
+            'icon-halo-width': ['case', ['get', 'stale'], 0, 1.5],
           }}
         />
         <Layer
@@ -172,6 +180,7 @@ export const MapLibreMap = memo(function MapLibreMap({
             'text-size': 10,
             'text-allow-overlap': true,
             'text-ignore-placement': true,
+            'symbol-sort-key': SORT_KEY,
           }}
           // A stale marker fades its fill only: the letter is the cue that does not rely
           // on colour, so it stays at full strength, outlined in the band colour so it
@@ -205,10 +214,21 @@ export const MapLibreMap = memo(function MapLibreMap({
         attribution
         attributionPosition={{ bottom: 8, right: 8 }}
         logo={false}
+        // North up only (F4): a style reload had left a bearing and the compass.
+        touchRotate={false}
+        touchPitch={false}
+        compass={false}
       >
         <Camera
           ref={camera}
-          initialViewState={{ center: [initialCenter.lon, initialCenter.lat], zoom: initialZoom }}
+          initialViewState={{
+            center: [initialCenter.lon, initialCenter.lat],
+            zoom: initialZoom,
+            bearing: 0,
+            pitch: 0,
+          }}
+          bearing={0}
+          pitch={0}
         />
         <Images images={IMAGES} />
         {stations}

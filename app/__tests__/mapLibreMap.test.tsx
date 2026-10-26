@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 
 import { toFeatureCollection } from '../src/map/features';
 import { MapLibreMap } from '../src/map/MapLibreMap';
-import type { MapProps } from '../src/map/MapProvider';
+import { CITY_ZOOM, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from '../src/map/MapProvider';
 import { cameraRef, LocationManager, sourceRef } from '../test/maplibreMock';
 import { HOME, NOW, station } from '../test/stations';
 
@@ -62,6 +62,50 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(source.props.cluster).toBe(true);
     expect(source.props.clusterRadius).toBe(40);
     expect(source.props.data).toBe(JSON.stringify(features));
+  });
+
+  // Coordinator call on the device (I1): over central Delhi the first view was almost
+  // all bubbles. Spec §7.4 clusters below city zoom only, and 16b's supercluster uses
+  // the same constant.
+  test('clusters stop below city zoom: at city zoom and closer every monitor shows', async () => {
+    expect(CITY_ZOOM).toBe(10);
+    expect(CLUSTER_MAX_ZOOM).toBe(CITY_ZOOM - 1);
+    expect(CLUSTER_RADIUS).toBe(40);
+    await render(<MapLibreMap {...props()} />);
+    const source = screen.getByTestId('maplibre-source-stations').props;
+    expect(source.clusterMaxZoom).toBe(CLUSTER_MAX_ZOOM);
+    expect(source.clusterRadius).toBe(CLUSTER_RADIUS);
+  });
+
+  test('where markers overlap, worse bands draw on top and no-value markers lowest', async () => {
+    await render(<MapLibreMap {...props()} />);
+    const layer = (id: string) => screen.getByTestId(`maplibre-layer-${id}`).props;
+    const key = ['coalesce', ['get', 'value'], -1];
+    expect(layer('reference').layout['circle-sort-key']).toEqual(key);
+    expect(layer('sensor').layout['symbol-sort-key']).toEqual(key);
+    expect(layer('glyphs').layout['symbol-sort-key']).toEqual(key);
+  });
+
+  // F1 (device): a stale sensor drew as a small dark square. Its halo sat under the
+  // faded fill, so a stale square gets no halo and fades like a stale circle.
+  test('a stale sensor square has no halo under its faded fill', async () => {
+    await render(<MapLibreMap {...props()} />);
+    const sensor = screen.getByTestId('maplibre-layer-sensor').props;
+    expect(sensor.paint['icon-halo-width']).toEqual(['case', ['get', 'stale'], 0, 1.5]);
+    expect(sensor.paint['icon-opacity']).toEqual(['get', 'opacity']);
+  });
+
+  // F4 (coordinator call): north-up only; a style reload had left a bearing.
+  test('north up: no rotate or pitch gestures, no compass, bearing and pitch pinned at 0', async () => {
+    await render(<MapLibreMap {...props()} />);
+    const map = screen.getByTestId('maplibre-map').props;
+    expect(map.touchRotate).toBe(false);
+    expect(map.touchPitch).toBe(false);
+    expect(map.compass).toBe(false);
+    const camera = screen.getByTestId('maplibre-camera').props;
+    expect(camera.bearing).toBe(0);
+    expect(camera.pitch).toBe(0);
+    expect(camera.initialViewState).toMatchObject({ bearing: 0, pitch: 0 });
   });
 
   test('circles for reference stations, SDF squares for sensors, glyphs, neutral clusters with counts', async () => {
@@ -145,7 +189,12 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
   test('the camera starts at the given centre and zoom and never tracks the user', async () => {
     await render(<MapLibreMap {...props()} />);
     const camera = screen.getByTestId('maplibre-camera').props;
-    expect(camera.initialViewState).toEqual({ center: [77.2, 28.6], zoom: 10 });
+    expect(camera.initialViewState).toEqual({
+      center: [77.2, 28.6],
+      zoom: 10,
+      bearing: 0,
+      pitch: 0,
+    });
     expect(camera.trackUserLocation).toBeUndefined();
   });
 
