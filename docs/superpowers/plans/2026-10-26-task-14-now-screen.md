@@ -62,6 +62,22 @@ The coordinator delegated the calls to the implementer on 26 October 2026 ("make
 | D25 | Error and loading | `error` (`errors.noData`): "Could not load air quality data." with "Try again" (`refetch()`) and pull to refresh. `loading`: the skeleton (`accessibilityRole="progressbar"`, label "Finding monitors near you") and the line "Finding monitors near you…", no spinner. D25 — recommended option taken. |
 | D26 | Pull to refresh | A `ScrollView` with `RefreshControl` in every state. `onRefresh` runs `refetch()` and `useLocation().refresh()` together and ends the spinner when both settle; `refresh()` never prompts (Task 13 D9). D26 — recommended option taken. |
 
+## Implementation notes (26 October)
+
+Built natively and test-first in this worktree. Where the build differed from the text above:
+
+1. **D2, the coordinator's ruling.** This branch's `seriesPoints` (`d4aea81`) duplicated Task 17's `pointsFromRows` (`39dacb1` on `feat/app-trend`). `d4aea81` was dropped with `git rebase --onto d4aea81^ d4aea81` and `39dacb1` cherry-picked with the same patch-id, so it drops out when the second branch rebases. Nothing else new went into `packages/aqi`; `locationIssue` stays in the app (it reads location state, not a domain rule).
+2. **Clock times moved to `istClock`** (D16) after the cherry-pick, so Now and Trend show the same clock and nothing depends on `Intl` on Hermes.
+3. **The banner's alert is its message row, not the whole banner.** An `accessible` banner would fold its action button into one TalkBack element, so the icon and message are the `alert` and the action stays its own button. The component test was written that way before it first passed.
+4. **The screen's views live in `app/src/now/`** (`NowContent.tsx`, `text.ts` for the sentences) so `app/app/(tabs)/index.tsx` is only the scroll view, pull to refresh and the state. `PlaceRow` exports its `BandSquare`, which the stale-alternative card reuses.
+5. **The screen fixture was corrected before it first passed:** a station with PM2.5 and PM10 only is `complete: false` (CPCB's minimum is three pollutants), so the label correctly read ", partial reading". The fixture now adds NO2, and a fixture test pins AQI 412, Severe, complete.
+6. **RNTL 14's `fireEvent` is async.** An un-awaited press leaked into the next test (a NoMonitor test passed alone and failed in the file); every press is awaited.
+7. **The explainer uses no `SafeAreaView`.** It shows the stack header (`presentation: 'modal'`), which already takes the top inset.
+8. **`theme.test.tsx`** pins the token objects exactly; it gained the three warning tokens (the mockup's tint and border, and the darker light-theme text of D21).
+9. **`tabs.test.tsx`** stopped asserting the Now placeholder and mocks the Now hooks so the router test makes no network or location calls (P6). `layoutGate.test.tsx` needed no change: with every fetch rejected, Now renders its error or denied state.
+10. **Router tests allow 20 s.** `tabs`, `layoutGate` and `explainer` render the whole `./app` router; with the Now screen in it, the first render timed out at Jest's 5 s default once under `pnpm check`'s parallel load (it passes in about 1 s alone). Each file sets `jest.setTimeout(20_000)` with the reason. The group chips' `hitSlop` went from 6 to 8, so a chip reaches 44 pt.
+11. **Not done here:** the device check (both themes, every state, the shade, the Google dialog, could-not-refresh, the largest font of #20) is the coordinator's. NetInfo stays unwired (D8).
+
 ## Global Constraints
 
 - Domain rules come only from `@airtruth/aqi` and Task 13's `NowState`. Screens re-derive no AQI, band, validity, staleness or distance.
@@ -158,39 +174,39 @@ PlaceRow({ name: string; detail: string; aqi: AqiResult | null; onPress(): void;
 
 **Files:** Modify `app/src/store/location.ts`; test `app/__tests__/locationStore.test.ts`.
 
-- [ ] **Step 1:** The fake AppState keeps one handler per event type and gains `focus()`. This changes test plumbing only; every existing test still passes unchanged.
-- [ ] **Step 2: Write the failing tests**: "services turned on from the shade: a focus re-check reads granted" (services off → `unavailable`, `servicesEnabled: false`; services on; `focus()` → `granted` with the fix); "a revoke noticed on focus clears the coords"; "focus while the prompt is open does not override it".
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/locationStore.test.ts` → the new tests FAIL.
-- [ ] **Step 4: Implement**: `listen()` also subscribes to `focus` and calls `check()`; `dispose()` removes both.
-- [ ] **Step 5: Run** → PASS. **Commit** `fix(app): re-check location when the app regains focus`.
+- [x] **Step 1:** The fake AppState keeps one handler per event type and gains `focus()`. This changes test plumbing only; every existing test still passes unchanged.
+- [x] **Step 2: Write the failing tests**: "services turned on from the shade: a focus re-check reads granted" (services off → `unavailable`, `servicesEnabled: false`; services on; `focus()` → `granted` with the fix); "a revoke noticed on focus clears the coords"; "focus while the prompt is open does not override it".
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/locationStore.test.ts` → the new tests FAIL.
+- [x] **Step 4: Implement**: `listen()` also subscribes to `focus` and calls `check()`; `dispose()` removes both.
+- [x] **Step 5: Run** → PASS. **Commit** `fix(app): re-check location when the app regains focus`.
 
 ### Task 3: Typed i18n keys (D19)
 
-- [ ] **Step 1:** Add a test-only `// @ts-expect-error` line in `app/__tests__/i18n.test.ts` calling `t('tabs.nwo')`; `pnpm --filter @airtruth/app typecheck` → FAILS ("unused @ts-expect-error").
-- [ ] **Step 2:** Add `app/src/i18n/i18next.d.ts`; typecheck → PASS. **Commit** `feat(app): type-check translation keys`.
+- [x] **Step 1:** Add a test-only `// @ts-expect-error` line in `app/__tests__/i18n.test.ts` calling `t('tabs.nwo')`; `pnpm --filter @airtruth/app typecheck` → FAILS ("unused @ts-expect-error").
+- [x] **Step 2:** Add `app/src/i18n/i18next.d.ts`; typecheck → PASS. **Commit** `feat(app): type-check translation keys`.
 
 ### Task 4: Formatting, contrast and tokens (D1, D3, D14–D16, D21)
 
 **Files:** create `app/src/format.ts`, `app/src/theme/contrast.ts`; modify `app/src/theme/tokens.ts`, `app/src/i18n/en.json` (`age`, `bands`, `pollutants`, `groups`); tests `format.test.ts`, `format.property.test.ts`, `contrast.test.ts`.
 
-- [ ] **Step 1: Stubs** returning `''`, `1` and placeholder tokens.
-- [ ] **Step 2: Write the failing tests**: `ageText` examples (0.4 → "just now", 14 → "14 min ago", 160 → "2 h 40 min ago", 120 → "2 h ago", 4320 → "3 d ago", long 1 → "1 minute ago", long 65 → "1 hour 5 minutes ago", `Infinity`/`NaN`/`-5`/`null` → "time unclear"); property: for any finite minutes in [0, 10⁷] the text has no "NaN" or "Infinity", and under 60 it names exactly `floor(minutes)`; `distanceText` (0.04 → "0.1 km", 1.84 → "1.8 km", 96.4 → "96 km"); `clockText` at 01:44Z → "7:14 am" (IST); `concentrationText` (pm25 296.4 → "296 µg/m³", co 1.26 → "1.3 mg/m³"); `contrastRatio` reference pairs (black/white 21, `#777777`/white 4.48); property: every AQI 0–520 → `BAND_TEXT[bandFor(min(aqi, 500))]` on its colour ≥ 4.5 and is white only on Very Poor and Severe; `text`, `muted` and `warnText` (over `warnBg` on `bg`) ≥ 4.5 in both themes; every band has a one-letter glyph, all six distinct.
-- [ ] **Step 3: Run** → FAIL on assertions. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): display formatting and band text colours`.
+- [x] **Step 1: Stubs** returning `''`, `1` and placeholder tokens.
+- [x] **Step 2: Write the failing tests**: `ageText` examples (0.4 → "just now", 14 → "14 min ago", 160 → "2 h 40 min ago", 120 → "2 h ago", 4320 → "3 d ago", long 1 → "1 minute ago", long 65 → "1 hour 5 minutes ago", `Infinity`/`NaN`/`-5`/`null` → "time unclear"); property: for any finite minutes in [0, 10⁷] the text has no "NaN" or "Infinity", and under 60 it names exactly `floor(minutes)`; `distanceText` (0.04 → "0.1 km", 1.84 → "1.8 km", 96.4 → "96 km"); `clockText` at 01:44Z → "7:14 am" (IST); `concentrationText` (pm25 296.4 → "296 µg/m³", co 1.26 → "1.3 mg/m³"); `contrastRatio` reference pairs (black/white 21, `#777777`/white 4.48); property: every AQI 0–520 → `BAND_TEXT[bandFor(min(aqi, 500))]` on its colour ≥ 4.5 and is white only on Very Poor and Severe; `text`, `muted` and `warnText` (over `warnBg` on `bg`) ≥ 4.5 in both themes; every band has a one-letter glyph, all six distinct.
+- [x] **Step 3: Run** → FAIL on assertions. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): display formatting and band text colours`.
 
 ### Task 5: Components (D4, D5, D13, D20, D24)
 
 **Files:** create the nine components; `app/src/i18n/en.json` (`now.*` used by them); test `app/__tests__/components.test.tsx`.
 
-- [ ] **Step 1: Stubs** that render `null`.
-- [ ] **Step 2: Write the failing tests**: `BandBar` marker shows the band glyph and its label names the band, for each band; `AqiBlock` renders "500+" for a capped result, "partial" for an incomplete one, the band name in text, `BAND_TEXT` as the text colour on `BAND_COLORS` and the label passed in; `GroupChips` renders six buttons in `GROUPS` order with exactly one `selected`, and a tap calls `onSelect`; `AdviceCard` shows Mask, Outdoors, Indoors and Watch for from `getAdvice(band, group)` and "General guidance, not medical advice. Source: …"; `Tiles` shows the first two usable pollutants (PM2.5 first; NO₂ when only PM2.5 and NO₂; nothing for an implausible value); `PlaceRow` shows the AQI and glyph in the square and is a button with the given label, and a null AQI shows no glyph; `Banner` is an `alert` with its action as a button; `Skeleton` is a `progressbar`.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): Now screen components`.
+- [x] **Step 1: Stubs** that render `null`.
+- [x] **Step 2: Write the failing tests**: `BandBar` marker shows the band glyph and its label names the band, for each band; `AqiBlock` renders "500+" for a capped result, "partial" for an incomplete one, the band name in text, `BAND_TEXT` as the text colour on `BAND_COLORS` and the label passed in; `GroupChips` renders six buttons in `GROUPS` order with exactly one `selected`, and a tap calls `onSelect`; `AdviceCard` shows Mask, Outdoors, Indoors and Watch for from `getAdvice(band, group)` and "General guidance, not medical advice. Source: …"; `Tiles` shows the first two usable pollutants (PM2.5 first; NO₂ when only PM2.5 and NO₂; nothing for an implausible value); `PlaceRow` shows the AQI and glyph in the square and is a button with the given label, and a null AQI shows no glyph; `Banner` is an `alert` with its action as a button; `Skeleton` is a `progressbar`.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): Now screen components`.
 
 ### Task 6: The Now screen (D6–D11, D20, D22–D26)
 
 **Files:** modify `app/app/(tabs)/index.tsx`, `app/src/hooks/useNowReading.ts` (`locationIssue`), `app/src/i18n/en.json`; create `app/app/search.tsx`, `app/app/share.tsx`; test `app/__tests__/now.test.tsx`; update `tabs.test.tsx`, `layoutGate.test.tsx` if needed (P6).
 
-- [ ] **Step 1:** `locationIssue` stub and its failing `useNowReading.test.tsx` cases (`denied` → 'denied'; `unavailable` with and without services → 'services_off' / 'no_fix'; granted → null). Implement, then make `subjectOf` use it (refactor, the state-machine tests stay green).
-- [ ] **Step 2: Write the failing screen tests** (the master plan's six, plus):
+- [x] **Step 1:** `locationIssue` stub and its failing `useNowReading.test.tsx` cases (`denied` → 'denied'; `unavailable` with and without services → 'services_off' / 'no_fix'; granted → null). Implement, then make `subjectOf` use it (refactor, the state-machine tests stay green).
+- [x] **Step 2: Write the failing screen tests** (the master plan's six, plus):
 
 ```tsx
 test('renders AQI 412 Severe with Asthma/COPD advice and the disclaimer', ...); // settings.group asthma_copd
@@ -215,18 +231,18 @@ test('pull to refresh calls refetch and location.refresh', ...);
 test('the trend tile shows the arrow from the last24h points', ...);
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/now.test.tsx` → FAIL on assertions.
-- [ ] **Step 4: Implement** the screen and the placeholders.
-- [ ] **Step 5: Update `tabs.test.tsx`** (P6): the Now placeholder test becomes "the Now tab renders the Now screen" with the hooks mocked to `loading`. Run the whole app suite → PASS. **Commit** `feat(app): Now screen with every state`.
+- [x] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/now.test.tsx` → FAIL on assertions.
+- [x] **Step 4: Implement** the screen and the placeholders.
+- [x] **Step 5: Update `tabs.test.tsx`** (P6): the Now placeholder test becomes "the Now tab renders the Now screen" with the hooks mocked to `loading`. Run the whole app suite → PASS. **Commit** `feat(app): Now screen with every state`.
 
 ### Task 7: The explainer (D17)
 
 **Files:** create `app/app/explainer.tsx`; `en.json` `explainer.*`; test `app/__tests__/explainer.test.tsx`.
 
-- [ ] **Step 1: Stub**, **Step 2: failing tests**: six band rows in order with names, glyphs and ranges "0–50", "51–100", "101–200", "201–300", "301–400", "401–500+"; each row's meaning is the general advice `effects`; the PM2.5 card; the 15-minute vs 24-hour note; reached from the Now screen's AQI block through the router. **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): AQI explainer`.
+- [x] **Step 1: Stub**, **Step 2: failing tests**: six band rows in order with names, glyphs and ranges "0–50", "51–100", "101–200", "201–300", "301–400", "401–500+"; each row's meaning is the general advice `effects`; the PM2.5 card; the 15-minute vs 24-hour note; reached from the Now screen's AQI block through the router. **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): AQI explainer`.
 
 ### Task 8: Docs and the gate
 
-- [ ] **Step 1:** Master plan Task 14: the interfaces as built (D2 `pointsFromRows`, D10 picker, D3 contrast, D8 copy, D12); Task 11's D11 NetInfo note points at the follow-up. Spec §7.1: offline copy "could not refresh", the place picker; §7.9 the 24-hour note.
-- [ ] **Step 2:** `pnpm check` → green. **Commit** `docs(docs): sync plan and spec for the Now screen`.
+- [x] **Step 1:** Master plan Task 14: the interfaces as built (D2 `pointsFromRows`, D10 picker, D3 contrast, D8 copy, D12); the NetInfo deferral (D8) is noted there. Spec §7.1: offline copy "could not refresh", the place picker; §7.9 the 24-hour note.
+- [x] **Step 2:** `pnpm check` → green. **Commit** `docs(docs): sync plan and spec for the Now screen`.
 - [ ] **Step 3 (coordinator):** device check in both themes and at the largest font (#20): every state, the shade finding, the Google dialog copy, offline. Push, PR, review.
