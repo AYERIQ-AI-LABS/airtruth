@@ -313,6 +313,25 @@
     "moveUp": "Move up",
     "moveDown": "Move down"
   },
+  "search": {
+    "title": "Add a place",
+    "placeholder": "Search a city or monitor",
+    "inputLabel": "Search cities and monitors",
+    "useCurrent": "Use my current location",
+    "currentLocationName": "Current location",
+    "cities": "Cities",
+    "matches": "{{city}} · {{n}} matches",
+    "matchesOne": "{{city}} · 1 match",
+    "monitors": "{{n}} reporting monitors",
+    "monitorsOne": "1 reporting monitor",
+    "near": "near {{station}}",
+    "resultLabel": "{{label}}. {{detail}}",
+    "hint": "Pick a city to follow its average, or a station for one exact monitor.",
+    "noMatch": "No city or monitor matches “{{query}}”.",
+    "loading": "Loading monitors…",
+    "full": "You have {{max}} saved places. Remove one in Places to add another.",
+    "failed": "Could not save this place."
+  },
   "placeholders": {
     "search": "Search",
     "share": "Share"
