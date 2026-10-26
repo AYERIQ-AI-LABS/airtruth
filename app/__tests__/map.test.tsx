@@ -1,0 +1,219 @@
+import '../src/i18n';
+
+import type { Station } from '@airtruth/aqi';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+
+import { useRemoteConfig } from '../src/config/useRemoteConfig';
+import { useLocation } from '../src/hooks/useLocation';
+import { useStationsSnapshot } from '../src/hooks/useNearest';
+import { useNow } from '../src/hooks/useNow';
+import * as features from '../src/map/features';
+import type { LocationSnapshot } from '../src/store/location';
+import { usePlaces } from '../src/store/places';
+import { useSettings } from '../src/store/settings';
+import { HOME, northOf, NOW, seen, snap, station } from '../test/stations';
+
+// Router screens load on first use; see layoutGate.test.tsx (Task 14).
+jest.setTimeout(20_000);
+
+// Task 16: the Map tab over real features; the stations, the location, the clock,
+// the remote config and the router's navigate are mocked, MapLibre is the Jest
+// stand-in (test/maplibreMock.tsx).
+jest.mock('../src/map/features', () => {
+  const actual = jest.requireActual('../src/map/features');
+  return { ...actual, toFeatureCollection: jest.fn(actual.toFeatureCollection) };
+});
+jest.mock('../src/hooks/useNearest', () => ({
+  ...jest.requireActual('../src/hooks/useNearest'),
+  useStationsSnapshot: jest.fn(),
+  useStaleAlternative: () => null,
+}));
+jest.mock('../src/hooks/useLocation', () => ({ useLocation: jest.fn() }));
+jest.mock('../src/hooks/useNow', () => ({ useNow: jest.fn() }));
+jest.mock('../src/config/useRemoteConfig', () => ({
+  ...jest.requireActual('../src/config/useRemoteConfig'),
+  useRemoteConfig: jest.fn(),
+}));
+jest.mock('../src/api/queries', () => ({
+  ...jest.requireActual('../src/api/queries'),
+  useAllStations: () => ({ refetch: jest.fn() }),
+  useLast24h: () => ({ data: undefined }),
+}));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => {
+  const actual = jest.requireActual('expo-router');
+  return {
+    ...actual,
+    useRouter: () => ({ ...actual.useRouter(), navigate: mockNavigate }),
+  };
+});
+
+type Query = ReturnType<typeof useStationsSnapshot>['query'];
+const build = jest.mocked(features.toFeatureCollection);
+const refetch = jest.fn();
+
+const crri = station({ name: 'CRRI Mathura Road', ...northOf(HOME, 1.8), pm25: 148, pm10: 262 });
+const sensor = station({
+  name: 'Okhla Sensor',
+  type: 'Sensor',
+  provider: 'airnet',
+  pm25: null,
+  pm10: 90,
+});
+const far = station({ name: 'Old Monitor', ...northOf(HOME, 30), last_seen: seen(200) });
+const nowhere = station({ name: 'Nowhere', lat: null, lon: null });
+
+function stations(list: Station[] | null, status: Query['status'] = 'success', fetchedAt = NOW) {
+  jest.mocked(useStationsSnapshot).mockReturnValue({
+    snapshot: list ? snap(list, fetchedAt) : null,
+    query: { status, refetch } as unknown as Query,
+  });
+}
+function location(over: Partial<LocationSnapshot> = {}) {
+  jest.mocked(useLocation).mockReturnValue({
+    status: 'granted',
+    coords: HOME,
+    canAskAgain: true,
+    locating: false,
+    servicesEnabled: true,
+    ...over,
+    request: jest.fn(),
+    refresh: jest.fn(),
+  });
+}
+function remote(defaultMapEngine: 'google' | 'maplibre' = 'google') {
+  jest.mocked(useRemoteConfig).mockReturnValue({
+    ...jest.requireActual('@airtruth/aqi').DEFAULT_REMOTE_CONFIG,
+    defaultMapEngine,
+  });
+}
+
+beforeEach(() => {
+  build.mockClear();
+  mockNavigate.mockClear();
+  refetch.mockClear();
+  usePlaces.setState({ places: [], selectedKey: null });
+  useSettings.getState().set('mapEngine', undefined);
+  stations([crri, sensor, far, nowhere]);
+  location();
+  remote();
+  jest.mocked(useNow).mockReturnValue(new Date(NOW));
+});
+
+const open = () => renderRouter('./app', { initialUrl: '/map' });
+const source = () => screen.getByTestId('maplibre-source-stations');
+const pressFeature = (index: number) =>
+  act(async () => {
+    const data = source().props.data as features.StationFeatures;
+    (source().props.onPress as (e: unknown) => void)({
+      nativeEvent: { features: [data.features[index]] },
+      stopPropagation: jest.fn(),
+    });
+  });
+
+describe('Map tab (Task 16)', () => {
+  test('counts the monitors on the map and those with a reading, and labels the map', async () => {
+    await open();
+    expect(screen.getByText('3 monitors · 2 with a PM2.5 reading')).toBeTruthy();
+    expect(screen.getByTestId('map-area').props.accessibilityLabel).toBe(
+      'Map of 3 air quality monitors',
+    );
+  });
+
+  test("the remote default 'google' and a 'google' setting still draw MapLibre in this build (D10)", async () => {
+    await open();
+    expect(screen.getByTestId('maplibre-map')).toBeTruthy();
+    useSettings.getState().set('mapEngine', 'google');
+    await open();
+    expect(screen.getByTestId('maplibre-map')).toBeTruthy();
+  });
+
+  test('a parameter chip recolours: the engine gets the PM10 collection', async () => {
+    await open();
+    const before = source().props.data as features.StationFeatures;
+    await fireEvent.press(screen.getByRole('button', { name: 'PM10' }));
+    const after = source().props.data as features.StationFeatures;
+    expect(after).not.toBe(before);
+    expect(after.features.map((f) => f.properties.value)).toEqual(
+      features
+        .toFeatureCollection([crri, sensor, far], 'pm10', new Date(NOW))
+        .features.map((f) => f.properties.value),
+    );
+    expect(screen.getByText('3 monitors · 2 with a PM10 reading')).toBeTruthy();
+  });
+
+  test('#67: opening and closing the sheet builds no features and keeps the same collection', async () => {
+    await open();
+    const data = source().props.data;
+    const calls = build.mock.calls.length;
+    await pressFeature(0);
+    expect(screen.getByTestId('station-sheet')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'CRRI Mathura Road' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('station-sheet')).toBeNull();
+    expect(build.mock.calls.length).toBe(calls);
+    expect(source().props.data).toBe(data);
+  });
+
+  test('the sheet names the network; "Save as place" selects it and switches to Now', async () => {
+    await open();
+    await pressFeature(1);
+    expect(screen.getByText('Airnet · community sensor')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save as place' }));
+    const { places, selectedKey } = usePlaces.getState();
+    expect(places).toEqual([expect.objectContaining({ kind: 'station', stationId: sensor.id })]);
+    expect(selectedKey).toBe(places[0]!.key);
+    expect(mockNavigate).toHaveBeenCalledWith('/');
+    expect(screen.queryByTestId('station-sheet')).toBeNull();
+  });
+
+  test('#64: the dot is the current fix, and the camera starts there at zoom 10', async () => {
+    await open();
+    expect(screen.getByTestId('maplibre-source-me').props.data.geometry.coordinates).toEqual([
+      HOME.lon,
+      HOME.lat,
+    ]);
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+      center: [HOME.lon, HOME.lat],
+      zoom: 10,
+    });
+  });
+
+  test('without a fix: no dot, and the camera starts at the selected place, else India (D9)', async () => {
+    location({ status: 'denied', coords: null });
+    const place = usePlaces
+      .getState()
+      .addAndSelect({ kind: 'point', name: 'Office', lat: 19.07, lon: 72.88, alerts: false });
+    await open();
+    expect(screen.queryByTestId('maplibre-source-me')).toBeNull();
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+      center: [place.lon, place.lat],
+      zoom: 10,
+    });
+    usePlaces.setState({ places: [], selectedKey: null });
+    await open();
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toEqual({
+      center: [79.0, 22.6],
+      zoom: 3.8,
+    });
+  });
+
+  test('before data: "Loading monitors…"; with no data and an error: Try again (D22)', async () => {
+    stations(null, 'pending');
+    await open();
+    expect(screen.getByText('Loading monitors…')).toBeTruthy();
+    stations(null, 'error');
+    await open();
+    expect(screen.getByText('Could not load air quality data.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test('a failed refresh over cached data says so with the time it was loaded (Task 14 D8)', async () => {
+    stations([crri], 'error', Date.parse('2026-10-26T01:44:00Z'));
+    await open();
+    expect(screen.getByText('Could not refresh. Showing data loaded at 7:14 am.')).toBeTruthy();
+    expect(screen.queryByText(/offline|live/i)).toBeNull();
+  });
+});
