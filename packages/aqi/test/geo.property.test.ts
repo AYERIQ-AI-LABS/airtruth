@@ -47,8 +47,9 @@ const stationArb = fc
   .record({
     id: fc.uuid(),
     city: cityName,
-    lat: fc.double({ min: 12, max: 30, noNaN: true }),
-    lon: fc.double({ min: 75, max: 85, noNaN: true }),
+    // Unlocated stations too, so the hasLocation skips are exercised (review pass 2, N-N4).
+    lat: fc.option(fc.double({ min: 12, max: 30, noNaN: true }), { nil: null }),
+    lon: fc.option(fc.double({ min: 75, max: 85, noNaN: true }), { nil: null }),
     minutesAgo: fc.constantFrom(5, 200),
     pm25: fc.option(fc.integer({ min: 0, max: 500 }), { nil: null }),
   })
@@ -89,6 +90,24 @@ test('every located station has a same-name row, the nearest one; rows are repor
         const best = Math.min(...same.map((r) => haversineKm(s, r.group.centroid)));
         expect(haversineKm(s, row!.group.centroid)).toBe(best);
       }
+    }),
+  );
+});
+
+test('cityRows and cityLookup ignore stations without a location', () => {
+  fc.assert(
+    fc.property(fc.array(stationArb, { maxLength: 40 }), (stations) => {
+      const now = new Date(nowMs);
+      const rows = cityRows(stations, now);
+      const placed = rows.flatMap((r) => r.group.stations);
+      expect(placed.every((s) => hasLocation(s))).toBe(true);
+      // Dropping the unlocated stations changes nothing.
+      expect(
+        cityRows(
+          stations.filter((s) => hasLocation(s)),
+          now,
+        ),
+      ).toEqual(rows);
     }),
   );
 });
