@@ -1,3 +1,4 @@
+import type { Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -32,6 +33,12 @@ export function ApiProviders({ children }: { children: ReactNode }) {
         persister: createQueryPersister(storage),
         maxAge: PERSIST_MAX_AGE_MS,
         buster: PERSIST_BUSTER,
+        // TanStack saves only "success" queries by default. A refetch that
+        // failed offline leaves "error" with the data kept, and that data is
+        // what the next offline start must show.
+        dehydrateOptions: {
+          shouldDehydrateQuery: (query: Query) => query.state.data !== undefined,
+        },
       },
     };
   });
