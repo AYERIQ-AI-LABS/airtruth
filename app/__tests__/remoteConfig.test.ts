@@ -38,6 +38,9 @@ beforeAll(async () => {
 const body = (c: Partial<RemoteConfig>) => JSON.stringify({ ...DEFAULT_REMOTE_CONFIG, ...c });
 const PROXY = body({ dataPath: 'proxy' });
 const BLOCKING = body({ minAppVersion: '9.0.0' });
+// An unknown key of 'é' (2 bytes each in UTF-8): under CONFIG_MAX_BYTES in UTF-16
+// units, over it in bytes (second code review, M6).
+const WIDE = PROXY.replace('{', `{"pad":"${'é'.repeat(4100)}",`);
 
 /** A 200 with the signature of `signedText` (by `by`) over the actual `text`. */
 async function signed(
@@ -172,6 +175,23 @@ describe('loadRemoteConfig with a worker (D5, D6)', () => {
     ['HTTP 404', async () => status(404)],
     ['HTTP 429', async () => status(429, { 'Retry-After': '60' })],
     ['HTTP 204', async () => new Response(null, { status: 204 })],
+    // Second code review, M5: a correctly signed body is refused unless it is a 200.
+    [
+      'a signed body with HTTP 500',
+      async () => {
+        const r = await signed(PROXY);
+        return new Response(PROXY, { status: 500, headers: r.headers });
+      },
+    ],
+    [
+      'a signed body with HTTP 206',
+      async () => {
+        const r = await signed(PROXY);
+        return new Response(PROXY, { status: 206, headers: r.headers });
+      },
+    ],
+    // M6: within CONFIG_MAX_BYTES UTF-16 units but over it in UTF-8 bytes.
+    ['signed but over CONFIG_MAX_BYTES in UTF-8 bytes only', () => signed(WIDE)],
   ])('%s → the cached config; cache body unchanged, failure response', async (...row) => {
     // Rest args: a third named parameter would make Jest pass a done callback.
     const [, answer, o] = row;
@@ -383,5 +403,43 @@ describe('first code review fixes', () => {
     d.store.set(REMOTE_CONFIG_KEY, 'not json');
     expect(readCachedRecord(d.store)).toBeNull();
     expect(d.store.getString(REMOTE_CONFIG_KEY)).toBeUndefined();
+  });
+});
+
+describe('second code review fixes', () => {
+  test('WIDE is within CONFIG_MAX_BYTES UTF-16 units but over it in bytes (M6)', () => {
+    expect(WIDE.length).toBeLessThanOrEqual(CONFIG_MAX_BYTES);
+    expect(new TextEncoder().encode(WIDE).length).toBeGreaterThan(CONFIG_MAX_BYTES);
+  });
+
+  // N14 (coordinator ruling): a declared Content-Length over the limit is
+  // refused before the body is downloaded.
+  test('Content-Length over CONFIG_MAX_BYTES: refused, the body never read', async () => {
+    const text = jest.fn(() => Promise.resolve(PROXY));
+    const cancel = jest.fn(() => Promise.resolve());
+    const res = {
+      status: 200,
+      headers: new Headers({
+        'X-Config-Signature': await key.sign(PROXY),
+        'Content-Length': String(CONFIG_MAX_BYTES + 1),
+      }),
+      text,
+      body: { cancel },
+    } as unknown as Response;
+    const d = deps(() => res);
+    await expect(loadRemoteConfig(d)).resolves.toEqual(DEFAULT_REMOTE_CONFIG);
+    expect(text).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(stored(d.store)).toMatchObject({ failure: 'response' });
+  });
+
+  test('a Content-Length at the limit, or a malformed one, is read as usual', async () => {
+    for (const length of [String(CONFIG_MAX_BYTES), 'abc']) {
+      const r = await signed(PROXY);
+      const headers = new Headers(r.headers);
+      headers.set('Content-Length', length);
+      const d = deps(() => new Response(PROXY, { status: 200, headers }));
+      await expect(loadRemoteConfig(d)).resolves.toMatchObject({ dataPath: 'proxy' });
+    }
   });
 });

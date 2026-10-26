@@ -144,15 +144,21 @@ async function fetchVerified(deps: ConfigDeps, workerUrl: string, now: number): 
   try {
     let res: Response;
     try {
-      // React Native's fetch passes no `cache` option to the native layer, so
-      // the query string is the cache buster (plan P8, R5). The worker ignores it.
+      // Expo SDK 58 replaces the global fetch with expo/fetch, whose handling of
+      // the `cache` option on each platform's HTTP cache is not something to
+      // rely on. The query string busts any cache whatever the fetch does
+      // (plan P8, R5; second code review, M9). The worker ignores it.
       res = await deps.fetch(`${workerUrl}/v1/config?t=${now}`, { signal: controller.signal });
     } catch {
       return unreachable;
     }
     const signature = res.headers.get('X-Config-Signature');
+    // A declared length over the limit is refused before the download (second
+    // code review, N14); a missing or malformed one is checked after reading.
+    const declared = Number(res.headers.get('Content-Length') ?? NaN);
+    const tooLong = Number.isFinite(declared) && declared > CONFIG_MAX_BYTES;
     // Refused before the body is read (first code review, M3).
-    if (res.status !== 200 || signature === null) {
+    if (res.status !== 200 || signature === null || tooLong) {
       await discard(res);
       return refused;
     }

@@ -8,6 +8,7 @@ import {
   RFC8032_TEST1,
   SEEDED_BODY,
   toBase64,
+  toBase64Url,
   type ConfigKeyPair,
 } from '../test/configFakes';
 
@@ -121,4 +122,18 @@ describe('verifyConfigSignature over bytes', () => {
     bytes[5] = (bytes[5] ?? 0) ^ 1;
     expect(verifyConfigSignature(bytes, sig, key.publicKey)).toBe(false);
   });
+});
+
+// Second code review, M7: strict RFC 8032 (zip215: false, D1). The identity
+// point as the public key with R = identity and S = 0 verifies any message
+// under ZIP-215 and must fail under strict rules.
+test('a small-order (identity) key and signature never verify', () => {
+  const identityKey = new Uint8Array(32);
+  identityKey[0] = 1;
+  const identitySig = new Uint8Array(64);
+  identitySig[0] = 1;
+  expect(
+    verifyConfigSignature(SEEDED_BODY, toBase64Url(identitySig), toBase64Url(identityKey)),
+  ).toBe(false);
+  expect(verifyConfigSignature('', toBase64Url(identitySig), toBase64Url(identityKey))).toBe(false);
 });
