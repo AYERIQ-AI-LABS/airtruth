@@ -330,3 +330,34 @@ test('with neither idle API, the first check still runs on a timer', async () =>
   expect(s.deps.fetch).toHaveBeenCalledTimes(1);
   expect(result.current.dataPath).toBe('proxy');
 });
+
+// Second code review, M2: a cold start with a cached proxy config must not
+// invalidate the stations (that would refetch on every launch, past staleTime).
+test('a cached proxy config and the same signed config: no invalidation on mount', async () => {
+  const text = body({ dataPath: 'proxy' });
+  const s = setup(() => signed(text));
+  s.deps.store.set(REMOTE_CONFIG_KEY, blob(text, NOW - 2 * HOUR));
+  const invalidate = jest.spyOn(s.client, 'invalidateQueries');
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await settle();
+  expect(s.deps.fetch).toHaveBeenCalledTimes(1);
+  expect(result.current.dataPath).toBe('proxy');
+  expect(invalidate).not.toHaveBeenCalled();
+});
+
+// Second code review, M3: only a dataPath change refetches the stations.
+test('a change to the maintenance message or flags alone does not invalidate the stations', async () => {
+  let text = body({});
+  const s = setup(() => signed(text));
+  const invalidate = jest.spyOn(s.client, 'invalidateQueries');
+  const { result } = await renderHook(() => useRemoteConfig(), { wrapper: s.wrapper });
+  await runIdle();
+  await settle();
+  text = body({ maintenanceMessage: 'Planned work', flags: { beta: true } });
+  s.advance(HOUR);
+  await foreground();
+  await settle();
+  expect(result.current.maintenanceMessage).toBe('Planned work');
+  expect(invalidate).not.toHaveBeenCalled();
+});

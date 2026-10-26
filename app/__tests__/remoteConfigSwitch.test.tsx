@@ -1,15 +1,15 @@
-import { DEFAULT_REMOTE_CONFIG, type ProviderId } from '@airtruth/aqi';
+import { DEFAULT_REMOTE_CONFIG, type ProviderId, type RemoteConfig } from '@airtruth/aqi';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { HANDSHAKE_URL, OAQ_BASE, PROVIDERS } from '../src/api/config';
 import { ApiDepsContext } from '../src/api/context';
 import { useAllStations } from '../src/api/queries';
 import { createQueryClient } from '../src/api/queryClient';
 import { feedPath } from '../src/api/stations';
-import { calledUrls, json, makeDeps, NOW_SEC, signature, WORKER } from '../test/apiFakes';
+import { calledUrls, json, makeDeps, NOW, NOW_SEC, signature, WORKER } from '../test/apiFakes';
 import {
   fakeIdleCallbacks,
   newConfigKeyPair,
@@ -17,10 +17,12 @@ import {
   type ConfigKeyPair,
 } from '../test/configFakes';
 
-// Task 11b, first code review I1: when a signed config switches dataPath, the
-// stations query must refetch on the NEW path. Rendered end to end: the real
-// provider, the real useAllStations and one fake network.
+// Task 11b, first code review I1 and second review M4: when a signed config
+// switches dataPath, the stations query must refetch on the NEW path, in both
+// directions. Rendered end to end: the real provider, the real useAllStations
+// and one fake network.
 
+const HOUR = 3_600_000;
 const PROXY_URL = `${WORKER}/v1/feeds/latest`;
 const isOaq = (url: string) => url.startsWith(OAQ_BASE) || url === HANDSHAKE_URL;
 
@@ -44,22 +46,33 @@ beforeAll(async () => {
 });
 
 let idle: ReturnType<typeof fakeIdleCallbacks>;
+let appStateHandler: ((s: AppStateStatus) => void) | undefined;
 beforeEach(() => {
   idle = fakeIdleCallbacks();
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: () => undefined }));
+  appStateHandler = undefined;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, h) => {
+    appStateHandler = h as (s: AppStateStatus) => void;
+    return { remove: () => undefined };
+  });
 });
 afterEach(() => {
   idle.restore();
   jest.restoreAllMocks();
 });
 
-test('a signed config that switches to proxy makes the stations query refetch from the worker, not OAQ', async () => {
-  const configText = JSON.stringify({ ...DEFAULT_REMOTE_CONFIG, dataPath: 'proxy' });
-  const sig = await key.sign(configText);
+test('a signed config switch moves the stations query to the new path, proxy and back to direct', async () => {
+  let configText = JSON.stringify({ ...DEFAULT_REMOTE_CONFIG, dataPath: 'proxy' });
+  const setConfig = (c: Partial<RemoteConfig>) => {
+    configText = JSON.stringify({ ...DEFAULT_REMOTE_CONFIG, ...c });
+  };
+  let now = NOW;
   const deps = makeDeps(
-    (url) => {
+    async (url) => {
       if (url.startsWith(`${WORKER}/v1/config`)) {
-        return new Response(configText, { status: 200, headers: { 'X-Config-Signature': sig } });
+        return new Response(configText, {
+          status: 200,
+          headers: { 'X-Config-Signature': await key.sign(configText) },
+        });
       }
       if (url === PROXY_URL) {
         return json({ generatedAt: 'x', stations: PROVIDERS.map((p) => station(p, `proxy-${p}`)) });
@@ -71,7 +84,7 @@ test('a signed config that switches to proxy makes the stations query refetch fr
       }
       throw new Error(`unexpected fetch ${url}`);
     },
-    { random: () => 0 },
+    { random: () => 0, now: () => now },
   );
   deps.store.set(
     'session',
@@ -90,21 +103,33 @@ test('a signed config that switches to proxy makes the stations query refetch fr
     </QueryClientProvider>
   );
 
+  const { result, unmount } = await renderHook(() => useAllStations(), { wrapper });
   try {
-    const { result } = await renderHook(() => useAllStations(), { wrapper });
     // The bundled default is direct: the first read is the five OAQ feeds.
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.stations[0]?.id).toBe('direct-cpcb');
-    const before = calledUrls(deps.fetch).length;
 
     // The first check finds the signed proxy config.
+    let before = calledUrls(deps.fetch).length;
     await act(async () => idle.run());
-
     await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('proxy-cpcb'));
-    const after = calledUrls(deps.fetch).slice(before);
+    let after = calledUrls(deps.fetch).slice(before);
     expect(after).toContain(PROXY_URL);
     expect(after.filter(isOaq)).toEqual([]);
+
+    // An hour later the config goes back to direct (second code review, M4).
+    setConfig({ dataPath: 'direct' });
+    now += HOUR;
+    before = calledUrls(deps.fetch).length;
+    await act(async () => appStateHandler?.('active'));
+    await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('direct-cpcb'));
+    after = calledUrls(deps.fetch).slice(before);
+    expect(after.filter((u) => u.startsWith(OAQ_BASE))).toHaveLength(5);
+    expect(after).not.toContain(PROXY_URL);
   } finally {
+    // Unmount before clearing: the unmount removes the observer, which would
+    // otherwise schedule a 24-hour gc timer that keeps Jest alive (review M1).
+    await unmount();
     client.clear();
   }
 });

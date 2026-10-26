@@ -96,7 +96,6 @@ export function RemoteConfigProvider({
   const [config, setConfig] = useState(() => initialConfig(deps));
   const current = useRef(config);
   const inFlight = useRef<Promise<void> | null>(null);
-  const mounted = useRef(true);
 
   const check = useCallback(() => {
     if (deps.workerUrl === null || inFlight.current !== null) return;
@@ -105,8 +104,9 @@ export function RemoteConfigProvider({
     inFlight.current = loadRemoteConfig(deps)
       .then((next) => {
         const prev = current.current;
-        // Same content: keep the old object, so consumers do not re-render.
-        if (!mounted.current || JSON.stringify(next) === JSON.stringify(prev)) return;
+        // Same content: keep the old object, so consumers do not re-render. After
+        // an unmount, setConfig is a no-op in React 18+, so no mounted flag.
+        if (JSON.stringify(next) === JSON.stringify(prev)) return;
         current.current = next;
         setConfig(next);
       })
@@ -127,13 +127,11 @@ export function RemoteConfigProvider({
   }, [config.dataPath, client]);
 
   useEffect(() => {
-    mounted.current = true;
     const cancel = afterFirstFrame(check);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') check();
     });
     return () => {
-      mounted.current = false;
       cancel();
       sub.remove();
     };
