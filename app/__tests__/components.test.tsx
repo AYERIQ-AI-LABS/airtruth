@@ -360,3 +360,12 @@ describe('GroupChips touch targets', () => {
     }
   });
 });
+
+describe('BandBar at large font sizes', () => {
+  // Review pass 1, #11: the marker is a fixed 18 × 18 circle; its glyph is decorative
+  // (the label names the band), so it does not scale with the OS font size.
+  test('the marker glyph does not grow with the font scale', async () => {
+    await render(<BandBar aqi={420} band="severe" />);
+    expect(screen.getByText('X').props.maxFontSizeMultiplier).toBe(1);
+  });
+});

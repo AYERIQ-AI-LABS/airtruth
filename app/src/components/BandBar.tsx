@@ -33,7 +33,10 @@ export function BandBar({ aqi, band }: { aqi: number; band: Band }) {
         accessibilityLabel={t('now.aqi.marker', { band: t(`bands.${band}.name`) })}
         style={[styles.marker, marker, position]}
       >
-        <Text style={[styles.glyph, glyph]}>{t(`bands.${band}.glyph`)}</Text>
+        {/* Decorative: the label names the band, and the marker is a fixed 18 × 18. */}
+        <Text maxFontSizeMultiplier={1} style={[styles.glyph, glyph]}>
+          {t(`bands.${band}.glyph`)}
+        </Text>
       </View>
     </View>
   );
