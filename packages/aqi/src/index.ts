@@ -37,6 +37,8 @@ export type { Located, ParsedFeed, ParsedProxyFeed, Station, StationKind } from 
 export {
   CITY_SPLIT_KM,
   cityKey,
+  cityLookup,
+  cityRows,
   cityAverage,
   cityGroups,
   findCity,
@@ -50,6 +52,7 @@ export {
 export type {
   CityAverage,
   CityGroup,
+  CityRow,
   LatLon,
   Nearest,
   NearestCity,

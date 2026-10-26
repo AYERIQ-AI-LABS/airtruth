@@ -2,14 +2,12 @@
 // Pure: the index is built once per stations snapshot, and a query only matches
 // strings against it. Bands, AQI, validity and city groups come from @airtruth/aqi.
 import {
-  cityAverage,
-  cityGroups,
   cityKey,
+  cityLookup,
+  cityRows,
   computeAqi,
   concentrationsOf,
-  findCity,
   hasLocation,
-  haversineKm,
   isReporting,
   type AqiResult,
   type CityGroup,
@@ -116,56 +114,33 @@ function ranked<T>(entries: readonly Entry<T>[], score: (e: Entry<T>) => number 
 }
 
 /**
- * City rows (D5): every reporting group with its average, plus every group of all
- * located stations, stale ones included, that has no reporting counterpart; those
- * read "No current reading", and their stale stations still give them a centroid.
+ * The city rows of @airtruth/aqi's cityRows (D5), as results: the AQI and count of
+ * the average, and the first station's name when two rows share a name.
  */
-function cityRows(snapshot: StationsSnapshot): CityResult[] {
-  const reporting = snapshot.groups;
-  const quiet = cityGroups(snapshot.stations, snapshot.asOf, () => true).filter(
-    (g) => findCity(reporting, g.city, g.centroid) === null,
-  );
-  const rows = [
-    ...reporting.map((group) => {
-      const average = cityAverage(group);
-      return { group, aqi: average?.aqi ?? null, count: average?.count ?? 0 };
-    }),
-    ...quiet.map((group) => ({ group, aqi: null, count: 0 })),
-  ];
+function cityResults(snapshot: StationsSnapshot): CityResult[] {
+  const rows = cityRows(snapshot.stations, snapshot.asOf, snapshot.groups);
   const named = new Map<string, number>();
-  for (const { group } of rows)
+  for (const { group } of rows) {
     named.set(cityKey(group.city), (named.get(cityKey(group.city)) ?? 0) + 1);
-  return rows.map((row, i) => ({
-    ...row,
+  }
+  return rows.map(({ group, average }, i) => ({
     key: `city-${i}`,
-    near:
-      (named.get(cityKey(row.group.city)) ?? 0) > 1 ? (row.group.stations[0]?.name ?? null) : null,
+    group,
+    aqi: average?.aqi ?? null,
+    count: average?.count ?? 0,
+    near: (named.get(cityKey(group.city)) ?? 0) > 1 ? (group.stations[0]?.name ?? null) : null,
   }));
 }
 
-/** The same-name city row whose centroid is nearest the station (D6). */
-function cityOf(rowsByName: ReadonlyMap<string, CityResult[]>, s: Located): CityResult | null {
-  let best: { row: CityResult; km: number } | null = null;
-  for (const row of rowsByName.get(cityKey(s.city)) ?? []) {
-    const km = haversineKm(s, row.group.centroid);
-    if (best === null || km < best.km) best = { row, km };
-  }
-  return best?.row ?? null;
-}
-
 function build(snapshot: StationsSnapshot): SearchIndex {
-  const rows = cityRows(snapshot);
-  const rowsByName = new Map<string, CityResult[]>();
-  for (const row of rows) {
-    const key = cityKey(row.group.city);
-    rowsByName.set(key, [...(rowsByName.get(key) ?? []), row]);
-  }
+  const rows = cityResults(snapshot);
+  const cityOf = cityLookup(rows);
   const stations: Entry<StationResult>[] = [];
   snapshot.stations.forEach((s, order) => {
     // A station without coordinates cannot be saved or measured (D6, P4).
     if (!hasLocation(s)) return;
     // Every located station has a row: its own group, or the reporting one it joins.
-    const city = cityOf(rowsByName, s);
+    const city = cityOf(s);
     if (city === null) return;
     const aqi = isReporting(s, snapshot.asOf) ? computeAqi(concentrationsOf(s)) : null;
     stations.push({

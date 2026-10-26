@@ -1,4 +1,4 @@
-import { cityAverage, cityGroups, computeAqi, type Station } from '@airtruth/aqi';
+import { cityAverage, cityRows, computeAqi, type Station } from '@airtruth/aqi';
 
 import { search, searchIndex, SEARCH_MAX, normalise } from '../src/search/index';
 import { HOME, northOf, seen, silent, snap, station } from '../test/stations';
@@ -8,7 +8,7 @@ jest.mock('@airtruth/aqi', () => {
   const actual = jest.requireActual('@airtruth/aqi');
   return {
     ...actual,
-    cityGroups: jest.fn(actual.cityGroups),
+    cityRows: jest.fn(actual.cityRows),
     computeAqi: jest.fn(actual.computeAqi),
   };
 });
@@ -32,7 +32,7 @@ const ALL = [kunj, viharA, viharB, crri, lodhi, silk, hebbal];
 const names = (r: { station: Station }[]) => r.map((s) => s.station.name);
 
 beforeEach(() => {
-  jest.mocked(cityGroups).mockClear();
+  jest.mocked(cityRows).mockClear();
   jest.mocked(computeAqi).mockClear();
 });
 
@@ -161,17 +161,17 @@ test('a stale station of a reporting city is listed under that city', () => {
 
 test('the index is built once per snapshot; a new query re-runs no station pass', () => {
   const snapshot = snap(ALL);
-  jest.mocked(cityGroups).mockClear();
+  jest.mocked(cityRows).mockClear();
   jest.mocked(computeAqi).mockClear();
   const index = searchIndex(snapshot);
   expect(searchIndex(snapshot)).toBe(index);
-  expect(jest.mocked(cityGroups)).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(cityRows)).toHaveBeenCalledTimes(1);
   const built = jest.mocked(computeAqi).mock.calls.length;
   expect(built).toBeGreaterThan(0);
   search(index, 'vasant');
   search(index, 'delhi');
   search(index, 'd');
-  expect(jest.mocked(cityGroups)).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(cityRows)).toHaveBeenCalledTimes(1);
   expect(jest.mocked(computeAqi)).toHaveBeenCalledTimes(built);
   expect(searchIndex(snap(ALL))).not.toBe(index);
 });
