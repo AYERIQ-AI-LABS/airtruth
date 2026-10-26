@@ -84,20 +84,35 @@ export function NowContent({ state, onRetry }: { state: NowState; onRetry(): voi
   }
 }
 
-/** Saves a place and selects it; a full list shows `full` instead (Task 14, D7, D24). */
-function useSaveAndSelect() {
-  const [error, setError] = useState<string | null>(null);
+type SaveAction = 'monitor' | 'city';
+
+/**
+ * Saves a place and selects it; a full list shows its message instead (Task 14, D7,
+ * D24). The message belongs to the action and the state it was raised in, so it never
+ * shows under another view after the state changes (review pass 2, #5).
+ */
+function useSaveAndSelect(kind: DataState['kind']) {
+  const [error, setError] = useState<{
+    action: SaveAction;
+    kind: DataState['kind'];
+    message: string;
+  } | null>(null);
   const { t } = useTranslation();
-  const save = (p: NewPlace, full: 'now.stale.full' | 'now.noMonitor.full') => {
+  const full = { monitor: 'now.stale.full', city: 'now.noMonitor.full' } as const;
+  const save = (p: NewPlace, action: SaveAction) => {
     try {
       const { add, select } = usePlaces.getState();
       select(add(p).key);
       setError(null);
     } catch (e) {
-      setError(e instanceof PlacesFullError ? t(full, { max: MAX_PLACES }) : t('now.stale.failed'));
+      const message =
+        e instanceof PlacesFullError ? t(full[action], { max: MAX_PLACES }) : t('now.stale.failed');
+      setError({ action, kind, message });
     }
   };
-  return { save, error };
+  const errorFor = (action: SaveAction): string | null =>
+    error && error.action === action && error.kind === kind ? error.message : null;
+  return { save, errorFor };
 }
 
 /**
@@ -177,7 +192,7 @@ function PlacePicker() {
   const { colors } = useTheme();
   const router = useRouter();
   const places = usePlaces((s) => s.places);
-  const { snapshot } = useStationsSnapshot();
+  const { snapshot, query } = useStationsSnapshot();
   const now = useNow();
   // Which monitor each place gets, once per data update; ages once per minute (#67).
   const selections = useMemo(
@@ -198,6 +213,15 @@ function PlacePicker() {
   );
   return (
     <View>
+      {/* No stations yet: the rows wait, and a failed load says so (review pass 2, #1). */}
+      {snapshot === null && query.status === 'error' ? (
+        <Banner
+          tone="info"
+          icon="cloud-offline-outline"
+          message={t('errors.noData')}
+          action={{ label: t('now.error.retry'), onPress: () => void query.refetch() }}
+        />
+      ) : null}
       <Text style={[styles.section, { color: colors.muted }]}>
         {t(places.length > 0 ? 'now.location.pick' : 'now.location.noPlaces')}
       </Text>
@@ -206,12 +230,18 @@ function PlacePicker() {
           key={place.key}
           name={place.name}
           detail={
-            aqi
-              ? [bandName(t, aqi), ageText(t, age, 'short')].join(t('now.separator'))
-              : t('now.place.noReading')
+            snapshot === null
+              ? t('now.place.loading')
+              : aqi
+                ? [bandName(t, aqi), ageText(t, age, 'short')].join(t('now.separator'))
+                : t('now.place.noReading')
           }
           aqi={aqi}
-          label={placeLabel(t, place.name, aqi, age)}
+          label={
+            snapshot === null
+              ? t('now.place.labelLoading', { name: place.name })
+              : placeLabel(t, place.name, aqi, age)
+          }
           onPress={() => usePlaces.getState().select(place.key)}
         />
       ))}
@@ -391,7 +421,7 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
   const { t } = useTranslation();
   const router = useRouter();
   const [group, setGroup] = useGroup();
-  const { save, error } = useSaveAndSelect();
+  const { save, errorFor } = useSaveAndSelect(state.kind);
   const openScale = () => router.push('/explainer');
   switch (state.kind) {
     case 'reading': {
@@ -424,10 +454,10 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
                     lon: alternative.station.lon,
                     alerts: false,
                   },
-                  'now.stale.full',
+                  'monitor',
                 )
               }
-              error={error}
+              error={errorFor('monitor')}
             />
           ) : null}
           <AdviceCard
@@ -525,21 +555,22 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
                   lon: near.group.centroid.lon,
                   alerts: false,
                 },
-                'now.noMonitor.full',
+                'city',
               );
             }}
             onSearch={() => router.push('/search')}
             onHost={() => void Linking.openURL(HOST_URL)}
           />
-          {error ? <ErrorLine text={error} /> : null}
+          <ErrorLine text={errorFor('city')} />
         </View>
       );
     }
   }
 }
 
-function ErrorLine({ text }: { text: string }) {
+function ErrorLine({ text }: { text: string | null }) {
   const { colors } = useTheme();
+  if (text === null) return null;
   return (
     <Text accessibilityRole="alert" style={[styles.error, { color: colors.text }]}>
       {text}
@@ -591,7 +622,7 @@ function Alternative({
         </View>
       </View>
       <OutlineButton label={t('now.stale.use')} onPress={onUse} />
-      {error ? <ErrorLine text={error} /> : null}
+      <ErrorLine text={error} />
     </View>
   );
 }

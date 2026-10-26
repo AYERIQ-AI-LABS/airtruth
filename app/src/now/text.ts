@@ -64,11 +64,11 @@ export function cityLabel(
   return average.aqi.complete ? label : t('now.aqi.labelPartial', { label });
 }
 
-/** "PM2.5 leads". */
 /** "City average of 38 reporting monitors", singular for one. */
 export const cityAverageText = (t: TFunction, count: number): string =>
   count === 1 ? t('now.city.averageOne') : t('now.city.average', { n: count });
 
+/** "PM2.5 leads". */
 export const leads = (t: TFunction, aqi: AqiResult): string =>
   t('now.aqi.leads', { pollutant: t(`pollutants.${aqi.dominant}.name`) });
 

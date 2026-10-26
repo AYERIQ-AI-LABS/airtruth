@@ -763,3 +763,49 @@ test.each([
   await show(make());
   expect(shown(/\{\{|\}\}/)).toEqual([]);
 });
+
+// Review pass 2, #1: with no stations yet, the picker must not claim "no reading".
+function showDeniedWithoutData(status: 'pending' | 'error') {
+  const s = crri();
+  usePlaces.getState().add({ ...stationPlace(s), name: 'Home' });
+  setLocation({ status: 'denied', coords: null });
+  mocked.reading.mockReturnValue({ kind: 'denied', reason: 'denied', canAskAgain: true });
+  mocked.snapshot.mockReturnValue({
+    snapshot: null,
+    query: { status, refetch } as unknown as ReturnType<typeof useStationsSnapshot>['query'],
+  });
+  return render(<NowScreen />);
+}
+
+test('the picker before any data: loading rows, never "no reading"', async () => {
+  await showDeniedWithoutData('pending');
+  expect(screen.getByRole('button', { name: 'Home, loading' })).toBeOnTheScreen();
+  expect(screen.queryByText('No reading')).toBeNull();
+  expect(screen.queryByLabelText(/no reading/)).toBeNull();
+});
+
+test('the picker when the data failed to load: the no-data banner with Try again', async () => {
+  await showDeniedWithoutData('error');
+  expect(screen.getByRole('alert', { name: 'Could not load air quality data.' })).toBeOnTheScreen();
+  expect(screen.queryByText('No reading')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Home, loading' })).toBeOnTheScreen();
+});
+
+// Review pass 2, #5: a save error belongs to the view that raised it.
+test('a full-list error from "Use this monitor" does not follow Now to the nearest-city view', async () => {
+  for (let i = 0; i < 10; i += 1) {
+    usePlaces.getState().add({ kind: 'point', name: `P${i}`, lat: 20 + i, lon: 77, alerts: false });
+  }
+  mocked.alternative.mockReturnValue(ALT);
+  const s = crri({ last_seen: seen(160) });
+  await show(stateFor([s], stationPlace(s)));
+  await fireEvent.press(screen.getByRole('button', { name: 'Use this monitor' }));
+  expect(screen.getByText(/to use this monitor\.$/)).toBeOnTheScreen();
+  mocked.alternative.mockReturnValue(null);
+  mocked.reading.mockReturnValue(stateFor([crri()], null, {}, SHIMLA));
+  await screen.rerender(<NowScreen />);
+  expect(screen.getByRole('header', { name: 'No monitor within 25 km of you' })).toBeOnTheScreen();
+  expect(screen.queryByText(/saved places/)).toBeNull();
+});
