@@ -1,6 +1,6 @@
 import * as aqi from '@airtruth/aqi';
 
-import { snapshotOf, stationKey } from '../src/hooks/useNearest';
+import { snapshotOf, staleAlternative, stationKey } from '../src/hooks/useNearest';
 import { readingAt, resolvePlaceReading, selectReading } from '../src/hooks/useNowReading';
 import {
   cityPlace,
@@ -98,33 +98,60 @@ test('a station place with no usable value → no_reading with the station', () 
   // A PM2.5 of 6,000 is implausible (A7), so it is dropped, not shown as Severe.
   const broken = station({ pm25: 6000 });
   const r = resolvePlaceReading(stationPlace(broken), snap([broken]), null, now);
-  expect(r).toMatchObject({ kind: 'no_reading', station: broken, at: null, distanceKm: null });
+  expect(r).toMatchObject({
+    kind: 'no_reading',
+    station: broken,
+    at: { lat: broken.lat, lon: broken.lon },
+    distanceKm: null,
+  });
 });
 
-test('a station place missing from the feed → no_reading with station null', () => {
-  const gone = station();
+test('a station place missing from the feed → no_reading with station null, at its saved position', () => {
+  const gone = station({ ...northOf(HOME, 40) });
   const place = stationPlace(gone);
   const r = resolvePlaceReading(place, snap([station()]), HOME, now);
   expect(r).toEqual({
     kind: 'no_reading',
     place,
     station: null,
-    at: HOME,
+    at: { lat: place.lat, lon: place.lon },
     distanceKm: null,
     ageMinutes: null,
   });
 });
 
-test('a station place measures distance from the user, or null without coords', () => {
+test('a station place is at the station; its distance is from the user, or null without coords', () => {
   const s = station({ ...northOf(HOME, 7) });
   const snapshot = snap([s]);
   const withUser = resolvePlaceReading(stationPlace(s), snapshot, HOME, now);
   const without = resolvePlaceReading(stationPlace(s), snapshot, null, now);
   if (withUser.kind !== 'reading' || without.kind !== 'reading') throw new Error('kind');
   expect(withUser.distanceKm).toBeCloseTo(7, 6);
-  expect(withUser.at).toEqual(HOME);
   expect(without.distanceKm).toBeNull();
-  expect(without.at).toBeNull();
+  // Review 1, I1: `at` is the station, so its stale alternative is near the station.
+  expect(withUser.at).toEqual({ lat: s.lat, lon: s.lon });
+  expect(without.at).toEqual({ lat: s.lat, lon: s.lon });
+});
+
+test('I1: a stale station place 500 km away is offered the live monitor near it, not near the user', () => {
+  const mumbai = station({ ...northOf(HOME, -500), last_seen: seen(100) });
+  const nearUser = station({ ...northOf(HOME, 3), last_seen: seen(5) });
+  const nearStation = station({ ...northOf(HOME, -497), last_seen: seen(5) });
+  const snapshot = snap([mumbai, nearUser, nearStation]);
+  const r = resolvePlaceReading(stationPlace(mumbai), snapshot, HOME, now);
+  if (r.kind !== 'reading') throw new Error('kind');
+  expect(r.stale).toBe(true);
+  expect(r.distanceKm).toBeCloseTo(500, 6);
+  expect(staleAlternative(snapshot, r.station, r.at, now)?.station).toBe(nearStation);
+});
+
+test('I6: a saved station whose feed record lost its location has no distance, never NaN', () => {
+  const s = station({ lat: null, lon: null });
+  const place = { ...stationPlace(s), lat: HOME.lat + 0.1, lon: HOME.lon };
+  const r = resolvePlaceReading(place, snap([s]), HOME, now);
+  expect(r).toMatchObject({ kind: 'reading', station: s, distanceKm: null });
+  if (r.kind !== 'reading') throw new Error('kind');
+  expect(r.at).toEqual({ lat: place.lat, lon: place.lon });
 });
 
 test("a city place → city with findCity's group and its average; ageMinutes is the oldest member's", () => {

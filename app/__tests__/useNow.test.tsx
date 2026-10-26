@@ -149,3 +149,24 @@ test('property: for any start time the snapshot is a whole minute within the las
     }),
   );
 });
+
+test('M16: useNow unsubscribes on unmount, clearing its timer and its AppState listener', async () => {
+  // React schedules its own timers under fake timers, so track the clock's own.
+  const appState = fakeAppState();
+  const set = jest.fn((fn: () => void, ms?: number) => setTimeout(fn, ms));
+  const clear = jest.fn((id?: ReturnType<typeof setTimeout>) => clearTimeout(id));
+  const clock = createMinuteClock({
+    now: () => Date.now(),
+    setTimeout: set as unknown as typeof setTimeout,
+    clearTimeout: clear as unknown as typeof clearTimeout,
+    appState: appState as unknown as ClockDeps['appState'],
+  });
+  const view = await renderHook(() => useNow(clock));
+  expect(set).toHaveBeenCalledTimes(1);
+  const timer = set.mock.results[0]!.value;
+  await view.unmount();
+  expect(clear).toHaveBeenCalledWith(timer);
+  expect(appState.removed).toBe(1);
+  jest.advanceTimersByTime(5 * MIN);
+  expect(set).toHaveBeenCalledTimes(1);
+});

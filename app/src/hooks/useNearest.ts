@@ -79,6 +79,8 @@ export function staleAlternative(
   return nearestStation(snapshot.stations, at, now, {
     accept: (s, n) =>
       !(s.provider === station.provider && s.id === station.id) &&
+      // Reporting, and under 90 minutes rather than 120, so a monitor about to go
+      // stale is never offered as the live one (review 1, N20).
       !isStale(s, n, NOW_STALE_MINUTES) &&
       isReporting(s, n),
   });

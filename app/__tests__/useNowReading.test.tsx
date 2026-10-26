@@ -23,7 +23,17 @@ import {
   WORKER,
   type Answer,
 } from '../test/apiFakes';
-import { HOME, MIN, northOf, result, seen, station, stationPlace } from '../test/stations';
+import {
+  cityPlace,
+  HOME,
+  MIN,
+  northOf,
+  pointPlace,
+  result,
+  seen,
+  station,
+  stationPlace,
+} from '../test/stations';
 
 jest.mock('../src/hooks/useLocation', () => ({ useLocation: jest.fn() }));
 jest.mock('../src/hooks/useNow', () => ({ useNow: jest.fn() }));
@@ -102,6 +112,45 @@ test('a selected place resolves while location is denied', () => {
     distanceKm: null,
     offline: false,
   });
+});
+
+test('I5: a refresh with a position keeps the reading instead of flashing loading', () => {
+  const location = located({ coords: HOME, locating: true });
+  expect(deriveNowState(inputs({ location }))).toMatchObject({ kind: 'reading', station: near });
+});
+
+test('M18: a point place resolves through stage 1 from the point', () => {
+  const office = northOf(HOME, 100);
+  const nearOffice = station({ ...northOf(office, 2), last_seen: seen(10, API_NOW) });
+  const place = pointPlace(office);
+  const d = result([near, nearOffice], API_NOW);
+  const location = located({ status: 'denied', coords: null });
+  expect(
+    deriveNowState(
+      inputs({ place, location, query: { status: 'success', data: d }, snapshot: snapshotOf(d) }),
+    ),
+  ).toMatchObject({ kind: 'reading', place, station: nearOffice, offline: false });
+});
+
+test('M18: a city place resolves through stage 1 to its city average', () => {
+  const snapshot = snapshotOf(data);
+  const group = snapshot.groups[0]!;
+  const place = cityPlace('Delhi', group.centroid);
+  expect(deriveNowState(inputs({ place, snapshot }))).toMatchObject({
+    kind: 'city',
+    place,
+    group,
+    offline: false,
+    failedProviders: [],
+  });
+});
+
+test('M10: loading is one shared object, so a re-render while loading returns the same state', () => {
+  const idle = inputs({ location: located({ status: 'idle', coords: null }) });
+  expect(deriveNowState(idle)).toBe(deriveNowState(idle));
+  const pending = inputs({ query: { status: 'pending', data: undefined } });
+  expect(deriveNowState(pending)).toBe(deriveNowState(pending));
+  expect(deriveNowState(pending)).toBe(deriveNowState(idle));
 });
 
 test('no data yet → loading; no data and the query failed → error errors.noData', () => {

@@ -50,7 +50,8 @@ test('age: a station a minutes old at asOf is chosen iff a <= 120, and stale iff
       const s = station({ last_seen: seen(a) });
       const r = resolvePlaceReading(null, snap([s]), HOME, new Date(NOW + later * MIN));
       if (a > STALE_MINUTES) return r.kind !== 'reading';
-      return r.kind === 'reading' && r.stale === a + later > NOW_STALE_MINUTES;
+      const staleAtNow = a + later > NOW_STALE_MINUTES;
+      return r.kind === 'reading' && r.stale === staleAtNow;
     }),
   );
 });
