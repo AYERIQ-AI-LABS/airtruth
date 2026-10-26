@@ -36,6 +36,7 @@ export {
 export type { Located, ParsedFeed, ParsedProxyFeed, Station, StationKind } from './station';
 export {
   CITY_SPLIT_KM,
+  cityKey,
   cityAverage,
   cityGroups,
   findCity,

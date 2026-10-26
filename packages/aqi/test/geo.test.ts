@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   cityAverage,
   cityGroups,
+  cityKey,
   computeAqi,
   concentrationsOf,
   findCity,
@@ -290,4 +291,10 @@ describe('worstStation', () => {
     expect(worstStation(group([quiet, live]))?.id).toBe(burari!.id);
     expect(worstStation(group([quiet]))).toBeNull();
   });
+});
+
+test('cityKey trims and lowercases, the rule cityGroups and findCity group by', () => {
+  expect(cityKey(' Leh ')).toBe('leh');
+  expect(cityKey('New Delhi')).toBe(cityKey('new delhi '));
+  expect(cityKey('New Delhi')).not.toBe(cityKey('Delhi'));
 });

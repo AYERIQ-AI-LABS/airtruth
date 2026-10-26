@@ -80,8 +80,11 @@ export interface CityGroup {
   stations: Located[];
 }
 
-/** Feed city names are not tidy (CPCB sends "Leh "), so compare trimmed and case-blind. */
-const cityKey = (city: string) => city.trim().toLowerCase();
+/**
+ * Feed city names are not tidy (CPCB sends "Leh "), so compare trimmed and case-blind.
+ * Exported so Search files a station under a city by the same rule (Task 15).
+ */
+export const cityKey = (city: string) => city.trim().toLowerCase();
 
 /** Splits same-name stations into groups linked by hops of at most CITY_SPLIT_KM. */
 function splitByDistance(members: readonly Located[]): CityGroup[] {
