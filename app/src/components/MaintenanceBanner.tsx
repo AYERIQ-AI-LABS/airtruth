@@ -20,6 +20,7 @@ export function MaintenanceBanner() {
       accessible
       accessibilityRole="alert"
       accessibilityLabel={t('maintenance.a11y', { message: maintenanceMessage })}
+      // Android only: iOS ignores accessibilityLiveRegion.
       accessibilityLiveRegion="polite"
       style={[styles.banner, { backgroundColor: colors.surface2, borderColor: colors.border }]}
     >

@@ -84,18 +84,30 @@ export interface ParsedFeed {
  * that means the API changed; a malformed station is dropped and counted, so
  * one bad record cannot hide every other station of that provider.
  */
-export function parseFeed(json: unknown): ParsedFeed {
-  const feed = FeedSchema.parse(json);
+/** The records that pass StationSchema and `accept`, and a count of the rest. */
+function collectStations(
+  raw: readonly unknown[],
+  accept: (s: Station) => boolean,
+): { stations: Station[]; rejected: number } {
   const stations: Station[] = [];
   let rejected = 0;
-  for (const raw of feed.stations) {
-    const result = StationSchema.safeParse(raw);
-    if (result.success && result.data.provider === feed.provider) {
+  for (const record of raw) {
+    const result = StationSchema.safeParse(record);
+    if (result.success && accept(result.data)) {
       stations.push(result.data);
     } else {
       rejected += 1;
     }
   }
+  return { stations, rejected };
+}
+
+export function parseFeed(json: unknown): ParsedFeed {
+  const feed = FeedSchema.parse(json);
+  const { stations, rejected } = collectStations(
+    feed.stations,
+    (s) => s.provider === feed.provider,
+  );
   return { provider: feed.provider, generatedAt: feed.generated_at, stations, rejected };
 }
 
@@ -240,15 +252,5 @@ export interface ParsedProxyFeed {
  */
 export function parseProxyFeed(json: unknown): ParsedProxyFeed {
   const feed = ProxyFeedSchema.parse(json);
-  const stations: Station[] = [];
-  let rejected = 0;
-  for (const raw of feed.stations) {
-    const result = StationSchema.safeParse(raw);
-    if (result.success) {
-      stations.push(result.data);
-    } else {
-      rejected += 1;
-    }
-  }
-  return { generatedAt: feed.generatedAt, stations, rejected };
+  return { generatedAt: feed.generatedAt, ...collectStations(feed.stations, () => true) };
 }

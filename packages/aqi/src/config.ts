@@ -40,10 +40,17 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfig = Object.freeze({
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
-function parts(v: string): string[] | null {
+type Parts = readonly [string, string, string];
+
+// Leading zeros stripped, keeping one digit, so parts compare as decimals.
+const trim = (p: string): string => p.replace(/^0+(?=\d)/, '');
+
+function parts(v: string): Parts | null {
   const m = VERSION.exec(v);
-  // Leading zeros stripped, keeping one digit, so parts compare as decimals.
-  return m === null ? null : m.slice(1, 4).map((p) => p.replace(/^0+(?=\d)/, ''));
+  if (m === null) return null;
+  // The regex has exactly three groups, so all three are set on a match.
+  const [, major = '', minor = '', patch = ''] = m;
+  return [trim(major), trim(minor), trim(patch)];
 }
 
 /**
@@ -55,9 +62,11 @@ export function compareVersions(a: string, b: string): -1 | 0 | 1 | null {
   const x = parts(a);
   const y = parts(b);
   if (x === null || y === null) return null;
-  for (let i = 0; i < 3; i++) {
-    const p = x[i] ?? '0';
-    const q = y[i] ?? '0';
+  for (const [p, q] of [
+    [x[0], y[0]],
+    [x[1], y[1]],
+    [x[2], y[2]],
+  ] as const) {
     if (p.length !== q.length) return p.length < q.length ? -1 : 1;
     if (p !== q) return p < q ? -1 : 1;
   }

@@ -71,6 +71,16 @@ export async function fetchAllStations(
  * response"; those keep their stations from `previous`, as on the direct path.
  * A response with no station at all throws, as five failed feeds do.
  */
+function byProvider(stations: readonly Station[]): Map<ProviderId, Station[]> {
+  const groups = new Map<ProviderId, Station[]>();
+  for (const s of stations) {
+    const group = groups.get(s.provider);
+    if (group) group.push(s);
+    else groups.set(s.provider, [s]);
+  }
+  return groups;
+}
+
 export async function fetchProxyStations(
   deps: ApiDeps,
   previous?: StationsResult,
@@ -79,15 +89,18 @@ export async function fetchProxyStations(
   // fetchJson already checked the envelope, so this only sorts the stations.
   const parsed = parseProxyFeed(body);
   // `rejected` is ignored in 1.0, as on the direct path: there is no analytics.
+  // One grouping pass each over the response and the previous stations.
+  const fresh = byProvider(parsed.stations);
+  const old = previous ? byProvider(previous.stations) : new Map<ProviderId, Station[]>();
   const stations: Station[] = [];
   const failed: ProviderId[] = [];
   for (const p of PROVIDERS) {
-    const own = parsed.stations.filter((s) => s.provider === p);
-    if (own.length > 0) {
+    const own = fresh.get(p);
+    if (own) {
       stations.push(...own);
     } else {
       failed.push(p);
-      stations.push(...(previous?.stations.filter((s) => s.provider === p) ?? []));
+      stations.push(...(old.get(p) ?? []));
     }
   }
   if (failed.length === PROVIDERS.length) throw new ApiError(0, 'invalid feed');
