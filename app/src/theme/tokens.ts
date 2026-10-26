@@ -93,3 +93,6 @@ export function dimmedFill(band: Band, surface: string): string {
 
 /** The map's "you are here" dot and its ring, as the mockup (Task 16, D8); same in both themes. */
 export const USER_DOT = Object.freeze({ fill: '#3b82f6', ring: '#ffffff' });
+
+/** The dimmed backdrop behind a sheet, both themes (Task 16, D12). */
+export const SCRIM = 'rgba(0,0,0,0.4)';

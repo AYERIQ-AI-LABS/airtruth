@@ -46,7 +46,7 @@ export function ageText(t: TFunction, minutes: number | null, style: 'short' | '
  * parts of a detail line (" · "), never inside "1 h 42 min ago" or "19 km" (Task 15
  * device check, F5). Screen-reader forms keep plain spaces.
  */
-const unbroken = (text: string) => text.replace(/ /g, ' ');
+export const unbroken = (text: string) => text.replace(/ /g, ' ');
 
 /** "1.8 km" under 10 km (at least 0.1), else whole kilometres: "96 km". */
 export function distanceText(t: TFunction, km: number): string {
