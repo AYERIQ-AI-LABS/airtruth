@@ -727,3 +727,17 @@ test('dispose removes the focus listener too', async () => {
   store.dispose();
   expect(appState.handlers.size).toBe(0);
 });
+
+test('a foreground that sends both active and focus takes one fix, not two', async () => {
+  const { store, platform, appState } = setup();
+  await store.getState().start();
+  expect(platform.currentFix).toHaveBeenCalledTimes(1);
+  appState.go('background');
+  await jest.advanceTimersByTimeAsync(11 * MIN);
+  // Android sends `change` to active and then `focus` on the same return.
+  appState.go('active');
+  appState.focus();
+  await flush();
+  expect(platform.getPermission).toHaveBeenCalledTimes(3);
+  expect(platform.currentFix).toHaveBeenCalledTimes(2);
+});
