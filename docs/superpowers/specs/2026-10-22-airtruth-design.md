@@ -113,15 +113,15 @@ States:
 ### 7.2 Places
 
 - List of saved places. Each row: colour square with the AQI, place name, band, distance to monitor, reading age. The current location is pinned at the top when permission is on.
-- Tap a row to open it in Now. Swipe to delete. Long-press to reorder.
+- Tap a row to open it in Now (the pinned row shows the current location). Swipe left to reveal Delete. Long-press to drag and reorder. Screen-reader users get Move up, Move down and Delete as actions on each row (Task 15, D10).
 - "Add a place" opens Search.
-- Each place has an alerts toggle in its row's detail (see Settings).
+- Each place has an alerts toggle in its row's detail (see Settings). Until alert registration (Task 19) the row shows only a bell for the place's alerts state; it is not yet a control (Task 15, D11).
 
 ### 7.3 Search
 
-- Text field searching city names and station names from the hierarchy endpoints across all providers, matched case-insensitively with simple prefix and contains matching.
+- Text field searching city names and station names across all providers, matched case-insensitively with simple prefix and contains matching: a start match first, then a word start, then any other match, at most 30 stations and 30 cities. The names come from the merged station list, every located station whether reporting or not, not from the hierarchy endpoints: that list holds every city and station that can be saved (Task 15, D1, approved by the owner on 26 October). A station without coordinates is not listed, since it cannot be saved.
 - Results grouped by city, then stations within it. Selecting a city saves the city centroid as the place (computed as the mean of its valid stations); selecting a station saves that station. The feeds carry no state, so same-name stations more than 50 km apart are listed as separate cities (live data has two Aurangabads 1,086 km apart), and a saved city is matched back by name and saved centroid. A city whose monitors are all stale is still listed, marked "No current reading", and its centroid comes from those stale stations so it can be saved (owner decision, 23 October); a city with no located station has no city row.
-- A "Use my current location" row at the top.
+- A "Use my current location" row at the top. It saves the current position as a point place named "Current location" and selects it; tapped again later, it moves that point to the new position instead of adding a second one (Task 15, D8, approved by the owner on 26 October).
 - Also used as the fallback on first run when location is denied.
 
 ### 7.4 Map
@@ -192,7 +192,7 @@ See the OAQ API reference. Summary of what the app uses:
 
 - `brokerData?action=api_session` returns a 24-hour signature. Obtained through the AirTruth worker (section 11), cached on device until 30 minutes before expiry.
 - `meta/providers.json` for attribution strings. On 25 October it lists only cpcb, airnet and aurassure, so the app merges it over a bundled list of all five; the `airview` and `oaq` strings are provisional until OAQ gives the official wording (#50).
-- `provider={p}/meta/hierarchy.json` for each provider, for search and for city centroids. Fetched once per day.
+- `provider={p}/meta/hierarchy.json` for each provider. Not fetched in 1.0: Search and city centroids come from the merged station list (Task 15, D1, approved by the owner on 26 October).
 - `provider={p}/live/global/all_stations_latest.json` for each of the five providers, merged into one station list. This is the main feed. Fetched on app open, on pull to refresh, and at most once per 15 minutes in the foreground.
 - `provider={p}/live/sensors/{id}/last24h.json` for the Trend 24 h view. The file holds the station's last 96 readings, which can be days old; the app keeps only those from the last 24 hours.
 - `provider={p}/history/daily/{id}/{y}/{m}/{d}.json` for 7-day and month views.

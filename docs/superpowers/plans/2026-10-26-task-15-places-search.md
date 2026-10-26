@@ -53,6 +53,20 @@ The coordinator delegated the routine calls on 26 October 2026, as for Tasks 13,
 | D16 | Empty and error states | No places: "No saved places yet. Add a city or a monitor to check it at a glance." above "+ Add a place". Search before data: "Loading monitors…"; with the query failed and no cache: Now's no-data banner with Try again. A query with nothing: "No city or monitor matches “{query}”." D16 — recommended option taken. |
 | D17 | Copy | All new strings in `en.json` under `places` and `search` (Task 16 adds `map` beside them). Band names, glyphs, ages, distances and the "{max} places" limit reuse `bands`, `age`, `format` and Now's keys. The search hint under the results is the mockup's "Pick a city to follow its average, or a station for one exact monitor." D17 — recommended option taken. |
 
+## Implementation notes (26 October)
+
+Built natively and test-first in this worktree, on `main` at `cb8cdb1`. Where the build differed from the text above:
+
+1. **The dependency commit came first** (`ae70978`, pushed before any screen), so the coordinator can make one development build. No `minimumReleaseAgeExclude` was written; `expo install --check` is clean. `pnpm peers check` reports only `react-dom@19.3.1` wanting `react ^19.3.1`, which is already in `main`'s lockfile, not anything added here.
+2. **`cityKey` is exported from `@airtruth/aqi`** (`geo.ts`, with a test), so Search files a station under a city by exactly the rule `cityGroups` and `findCity` use (trimmed, case-blind), not an app copy of it.
+3. **The tabs are the root stack's `anchor`** (`unstable_settings` in `_layout.tsx`). Expo Router warned that a modal which is the first screen of its stack renders as a card, which a deep link to `/search` would hit. `search.test.tsx` checks the native props: the route is an `RNSModalScreen` with `stackPresentation: 'modal'` over the tabs, with the header title "Add a place".
+4. **Search tests run through the real router**, because the screen sets its title with `Stack.Screen`, which needs a navigator. `places.test.tsx` does the same, and stands in for `Sortable.Grid` with a plain list whose last props the test reads, since a drag is a native gesture; the real grid renders under Jest in `nativeGestures.test.tsx`.
+5. **Three tests were corrected before they first passed**, each a wrong test rather than wrong code: a city mean has no per-pollutant sub-indices (`cityAverage`), so `placesText` compares the AQI number; a closed `ReanimatedSwipeable` gives its actions `pointerEvents: 'none'`, so the hidden Delete button ignores a tap under Jest (now asserted: a stray tap deletes nothing), and deletion is tested through the Delete action; and `renderHook` calls run one after another, since concurrent ones did not re-render.
+6. **The pinned row's label** while waiting for a fix is its own key (`places.labelFinding`), not two strings joined in code.
+7. **Task 14's `placeholders.search`** is gone with the placeholder it titled.
+8. **Owner:** D1 (b) and D8 (b) approved as built on 26 October (coordinator, 17:20 IST).
+9. **Not done here:** the device check (coordinator), with the items in Task 8, Step 3. Things to look at: a swipe inside a sortable row (gesture conflict between the swipe's pan and the drag's long press), a tap right after a drop (whether the row's `Pressable` fires), the Delete button reachable after a swipe, the modal's keyboard and back button, the current-location row's prompt, and the largest font (#20) on rows and headings.
+
 ## Global Constraints
 
 - Domain rules come only from `@airtruth/aqi` and Task 13's resolver. Screens re-derive no AQI, band, validity, staleness, distance or city membership.
@@ -138,50 +152,50 @@ export function placeDetail(t: TFunction, r: PlaceReading): string;
 
 **Files:** `app/src/store/places.ts`; test `app/__tests__/store.test.ts`.
 
-- [ ] **Step 1: Stubs** (`addAndSelect` returns `add`'s place without selecting; `relocate` does nothing).
-- [ ] **Step 2: Failing tests:** `addAndSelect` selects the new place; selects the saved place on a re-add; at 10 places throws `PlacesFullError` and leaves the selection; `relocate` moves a point and persists it; ignores a station, a city and an unknown key; throws `PlaceInvalidError` on `NaN` or lat 91 and keeps the old position.
-- [ ] **Step 3: Run** → FAIL on assertions. **Step 4: Implement.** **Step 5: Run** → PASS. Refactor `NowContent`'s `useSaveAndSelect` onto `addAndSelect` (its tests stay green). **Commit** `feat(app): add-and-select and relocate on the places store`.
+- [x] **Step 1: Stubs** (`addAndSelect` returns `add`'s place without selecting; `relocate` does nothing).
+- [x] **Step 2: Failing tests:** `addAndSelect` selects the new place; selects the saved place on a re-add; at 10 places throws `PlacesFullError` and leaves the selection; `relocate` moves a point and persists it; ignores a station, a city and an unknown key; throws `PlaceInvalidError` on `NaN` or lat 91 and keeps the old position.
+- [x] **Step 3: Run** → FAIL on assertions. **Step 4: Implement.** **Step 5: Run** → PASS. Refactor `NowContent`'s `useSaveAndSelect` onto `addAndSelect` (its tests stay green). **Commit** `feat(app): add-and-select and relocate on the places store`.
 
 ### Task 3: Search index (D1, D4–D6, D14)
 
 **Files:** `app/src/search/index.ts`, `app/src/hooks/useSearch.ts`; tests `searchIndex.test.ts`, `searchIndex.property.test.ts`.
 
-- [ ] **Step 1: Stubs** returning empty results.
-- [ ] **Step 2: Failing tests:** "vasant" returns the Delhi stations Vasant Kunj and Vasant Vihar, grouped under Delhi, and no Bengaluru station; the Cities section lists Delhi for "vasant"; "DELHI", " delhi " and "Delhi" give the same results; "delhi" lists Delhi and New Delhi; prefix before word-prefix before contains; 40 matching stations → 30; a stale station and a silent one have `aqi: null`; an unlocated station is not listed; a city with only stale stations is listed with `aqi: null` at the centroid of those stations; a reporting city has `cityAverage`'s AQI and count; two Aurangabads 1,086 km apart are two rows with "near …"; a stale station of a reporting city sits under that city; the empty query lists nothing; the index is built once per snapshot (`cityGroups` and `computeAqi` call counts) and a new query over it calls neither. Property (fast-check, random names, cities and queries): every station result contains the query in its name or city, case-insensitively; at most 30 of each; no duplicates; ranks never decrease down the list; when 30 or fewer stations match, all of them are returned; upper- and lower-case queries give the same results.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search over every city and station`.
+- [x] **Step 1: Stubs** returning empty results.
+- [x] **Step 2: Failing tests:** "vasant" returns the Delhi stations Vasant Kunj and Vasant Vihar, grouped under Delhi, and no Bengaluru station; the Cities section lists Delhi for "vasant"; "DELHI", " delhi " and "Delhi" give the same results; "delhi" lists Delhi and New Delhi; prefix before word-prefix before contains; 40 matching stations → 30; a stale station and a silent one have `aqi: null`; an unlocated station is not listed; a city with only stale stations is listed with `aqi: null` at the centroid of those stations; a reporting city has `cityAverage`'s AQI and count; two Aurangabads 1,086 km apart are two rows with "near …"; a stale station of a reporting city sits under that city; the empty query lists nothing; the index is built once per snapshot (`cityGroups` and `computeAqi` call counts) and a new query over it calls neither. Property (fast-check, random names, cities and queries): every station result contains the query in its name or city, case-insensitively; at most 30 of each; no duplicates; ranks never decrease down the list; when 30 or fewer stations match, all of them are returned; upper- and lower-case queries give the same results.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search over every city and station`.
 
 ### Task 4: Row readings and text (D12, D14)
 
 **Files:** `app/src/hooks/usePlaceReading.ts`, `app/src/places/text.ts`, `app/src/now/NowContent.tsx` (picker through `placeSummary`); tests `usePlaceReading.test.tsx`, `placesText.test.ts`.
 
-- [ ] **Step 1: Stubs.**
-- [ ] **Step 2: Failing tests:** `usePlaceReading` returns `resolvePlaceReading`'s value for a station, point and city place and for the current location; null before data and for the current location without coords; re-rendering with the same snapshot, place, coords and minute calls `selectReading` once; a minute tick calls `readingAt` again but not `selectReading`; a new fix re-selects a station place and the current location but not a point or city place; a new stations result re-selects once. `placeDetail` for each `PlaceReading` kind (D12), with no "Infinity" or "NaN" for a future-dated station.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS; the `now.test.tsx` picker tests stay green. **Commit** `feat(app): per-row place readings over the shared snapshot`.
+- [x] **Step 1: Stubs.**
+- [x] **Step 2: Failing tests:** `usePlaceReading` returns `resolvePlaceReading`'s value for a station, point and city place and for the current location; null before data and for the current location without coords; re-rendering with the same snapshot, place, coords and minute calls `selectReading` once; a minute tick calls `readingAt` again but not `selectReading`; a new fix re-selects a station place and the current location but not a point or city place; a new stations result re-selects once. `placeDetail` for each `PlaceReading` kind (D12), with no "Infinity" or "NaN" for a future-dated station.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS; the `now.test.tsx` picker tests stay green. **Commit** `feat(app): per-row place readings over the shared snapshot`.
 
 ### Task 5: Components and tokens (D3, D10, D11)
 
 **Files:** `app/src/components/{SearchResult,PlaceListRow,PlaceRow}.tsx`, `app/src/theme/tokens.ts`; tests in `components.test.tsx`, `contrast.test.ts`, `theme.test.tsx`.
 
-- [ ] **Step 1: Stubs.**
-- [ ] **Step 2: Failing tests:** a city result shows the city, the subtitle, the band square with the glyph and the band name in its label; a null-AQI result shows "No current reading" and no number; a station result shows the network and kind; each is a 44 pt button. `PlaceListRow` is a button with the label of D10, has Delete, Move up and Move down actions (none of up/down at the ends) that call their handlers, shows the bell state, and its Delete button calls `onDelete`. `dangerText` on `dangerBg` ≥ 4.5 in both themes.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search result and place list rows`.
+- [x] **Step 1: Stubs.**
+- [x] **Step 2: Failing tests:** a city result shows the city, the subtitle, the band square with the glyph and the band name in its label; a null-AQI result shows "No current reading" and no number; a station result shows the network and kind; each is a 44 pt button. `PlaceListRow` is a button with the label of D10, has Delete, Move up and Move down actions (none of up/down at the ends) that call their handlers, shows the bell state, and its Delete button calls `onDelete`. `dangerText` on `dangerBg` ≥ 4.5 in both themes.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search result and place list rows`.
 
 ### Task 6: The Search modal (D7, D8, D15–D17)
 
 **Files:** `app/app/search.tsx`, `app/app/_layout.tsx`, `en.json`; test `app/__tests__/search.test.tsx`.
 
-- [ ] **Step 2: Failing tests:** typing "vasant" shows the Delhi heading with its stations and no Bengaluru one; selecting a station adds a `station` place, selects it and goes back; selecting a city adds a `city` place at the centroid and selects it; picking a saved station again selects it and adds nothing; at 10 places the limit message shows and nothing is selected; "Use my current location" with a fix adds a point "Current location" at it and selects it; tapped again elsewhere it moves that point instead of adding one; denied with no fix calls `request()` and shows the reason; loading, no-data (Try again calls `refetch`) and no-match states; the header title is "Add a place" and the route is a modal.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search modal`.
+- [x] **Step 2: Failing tests:** typing "vasant" shows the Delhi heading with its stations and no Bengaluru one; selecting a station adds a `station` place, selects it and goes back; selecting a city adds a `city` place at the centroid and selects it; picking a saved station again selects it and adds nothing; at 10 places the limit message shows and nothing is selected; "Use my current location" with a fix adds a point "Current location" at it and selects it; tapped again elsewhere it moves that point instead of adding one; denied with no fix calls `request()` and shows the reason; loading, no-data (Try again calls `refetch`) and no-match states; the header title is "Add a place" and the route is a modal.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): search modal`.
 
 ### Task 7: The Places tab (D3, D10, D11, D13, D16)
 
 **Files:** `app/app/(tabs)/places.tsx`, `en.json`; test `app/__tests__/places.test.tsx`; `tabs.test.tsx` if its placeholder assertion covers Places.
 
-- [ ] **Step 2: Failing tests:** rows render the band square colour and glyph, name, band name, distance and age for each place, and the bell state; the pinned current-location row when granted, "Finding your location…" without a fix, none when denied; tapping a row selects it and navigates to Now; tapping the pinned row selects null; the swipe action's Delete removes the place; the Delete accessibility action removes it; Move up / Move down reorder; a drag end reorders through `reorder`; "+ Add a place" pushes `/search`; the empty state; the selected row has `selected`.
-- [ ] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): places list with swipe to delete and drag to reorder`.
+- [x] **Step 2: Failing tests:** rows render the band square colour and glyph, name, band name, distance and age for each place, and the bell state; the pinned current-location row when granted, "Finding your location…" without a fix, none when denied; tapping a row selects it and navigates to Now; tapping the pinned row selects null; the swipe action's Delete removes the place; the Delete accessibility action removes it; Move up / Move down reorder; a drag end reorders through `reorder`; "+ Add a place" pushes `/search`; the empty state; the selected row has `selected`.
+- [x] **Step 3: Run** → FAIL. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): places list with swipe to delete and drag to reorder`.
 
 ### Task 8: Docs and the gate
 
-- [ ] **Step 1:** Master plan Task 15 as built (D1, D2, D6, D8, D9) and the Task 15 part of #67 ticked; spec §7.2 (bell, accessibility actions), §7.3 and §8 (D1).
-- [ ] **Step 2:** `pnpm check` → green. **Commit** `docs(docs): sync plan and spec for Places and Search`. Push.
+- [x] **Step 1:** Master plan Task 15 as built (D1, D2, D6, D8, D9) and the Task 15 part of #67 ticked; spec §7.2 (bell, accessibility actions), §7.3 and §8 (D1).
+- [x] **Step 2:** `pnpm check` → green. **Commit** `docs(docs): sync plan and spec for Places and Search`. Push.
 - [ ] **Step 3 (coordinator):** device check on the development build from this branch: swipe, drag, the modal, the current-location row and the largest font (#20), both themes.
