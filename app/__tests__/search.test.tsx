@@ -3,7 +3,7 @@ import '../src/i18n';
 import { cityAverage, cityGroups, MAX_PLACES, type Station } from '@airtruth/aqi';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
 import { BUNDLED_PROVIDERS } from '../src/api/providers';
 import { useProviders } from '../src/api/queries';
@@ -278,6 +278,24 @@ describe('Use my current location (D8)', () => {
     expect(screen.getByText(message).props.accessibilityLiveRegion).toBe('polite');
     expect(usePlaces.getState().selectedKey).toBe(key);
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  // Review pass 2, N-N2: as on Now, a permission that cannot be asked again offers
+  // the phone's settings; one that can be asked again does not.
+  test('denied for good offers Open settings', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    location({ status: 'denied', coords: null });
+    request.mockResolvedValue(granted({ status: 'denied', coords: null, canAskAgain: false }));
+    await open();
+    await fireEvent.press(useCurrent());
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    request.mockResolvedValue(granted({ status: 'denied', coords: null, canAskAgain: true }));
+    await open();
+    await fireEvent.press(useCurrent());
+    expect(screen.getByText('Location permission is off for AirTruth.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open settings' })).toBeNull();
+    openSettings.mockRestore();
   });
 
   // Review pass 1, M7: the modal closed while the prompt was open.

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { MAX_PLACES, kindOf } from '@airtruth/aqi';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +31,9 @@ export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  // The permission cannot be asked for again: offer the phone's settings, as Now does
+  // (review pass 2, N-N2).
+  const [blocked, setBlocked] = useState(false);
   const results = useSearch(query);
   const { providers } = useProviders();
   const location = useLocation();
@@ -51,6 +54,7 @@ export default function SearchScreen() {
       setMessage(null);
       router.back();
     } catch (e) {
+      setBlocked(false);
       setMessage(
         e instanceof PlacesFullError ? t('search.full', { max: MAX_PLACES }) : t('search.failed'),
       );
@@ -70,6 +74,7 @@ export default function SearchScreen() {
         answer.status === 'granted' || (answer.status === 'unavailable' && answer.servicesEnabled);
       if (!granted) {
         setMessage(whyNot(answer));
+        setBlocked(answer.status === 'denied' && !answer.canAskAgain);
         return;
       }
     }
@@ -154,6 +159,18 @@ export default function SearchScreen() {
           >
             {message}
           </Text>
+        ) : null}
+        {message && blocked ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('now.location.openSettings')}
+            onPress={() => void Linking.openSettings()}
+            style={[styles.settings, { borderColor: colors.border }]}
+          >
+            <Text style={[styles.currentText, { color: colors.text }]}>
+              {t('now.location.openSettings')}
+            </Text>
+          </Pressable>
         ) : null}
         {results.status === 'loading' ? (
           <Text style={[styles.note, { color: colors.muted }]}>{t('search.loading')}</Text>
@@ -282,6 +299,15 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   message: { marginTop: 12, fontSize: 14 },
+  settings: {
+    marginTop: 8,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
   note: { marginTop: 12, fontSize: 14 },
   hint: { marginTop: 20, fontSize: 13, textAlign: 'center' },
 });
