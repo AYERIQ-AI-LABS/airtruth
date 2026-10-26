@@ -128,10 +128,12 @@ States:
 ### 7.4 Map
 
 - Full-screen map with one marker per valid station across all providers, coloured by band. Circle markers for reference stations, square for sensors. Stale stations (over 2 hours) drawn at 40% opacity. Rendered by Google Maps or MapLibre (OpenStreetMap) per the Settings "Map engine" choice; see section 12.
-- Marker clustering below city zoom.
-- Legend overlay. "You are here" dot when permission is on.
-- Tapping a marker opens a bottom sheet: name, type, band and number, reading age, available pollutant values, and "Save as place".
-- Parameter switch (PM2.5 default, PM10, NO2, O3 where available) that recolours markers by that pollutant's sub-index.
+- Marker clustering below city zoom. Cluster bubbles are neutral, with the count; tapping one zooms in to where it splits.
+- Each marker carries its band's letter (G, S, M, P, V, X), and the legend below the map names every band next to its colour, so colour never carries the meaning alone. A station with no value for the chosen parameter is drawn grey.
+- "You are here" dot when permission is on, drawn from the same one-time location fix Now uses; the map never starts a continuous location feed (#64).
+- Tapping a marker opens a bottom sheet: name, network and type, band and number (the full AQI), reading age, available pollutant values, and "Save as place", which saves and selects the station and switches to Now.
+- Parameter switch (PM2.5 default, PM10, NO2, O3 where available) that recolours markers by that pollutant's sub-index. The subtitle counts the monitors and how many report the chosen parameter; screen readers reach monitors by name through Search and Places.
+- When a refresh fails the map keeps the last data and says "Could not refresh", as Now does.
 
 ### 7.5 Trend
 
