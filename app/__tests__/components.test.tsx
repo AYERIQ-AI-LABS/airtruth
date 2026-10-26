@@ -262,6 +262,19 @@ describe('Banner', () => {
     expect(onPress).toHaveBeenCalled();
   });
 
+  test('a separate screen-reader label replaces the message in the alert only', async () => {
+    await render(
+      <Banner
+        tone="warn"
+        icon="warning-outline"
+        message="Seen 3 min ago."
+        label="Seen a while ago."
+      />,
+    );
+    expect(screen.getByRole('alert', { name: 'Seen a while ago.' })).toBeOnTheScreen();
+    expect(screen.getByText('Seen 3 min ago.')).toBeOnTheScreen();
+  });
+
   test.each(['dark', 'light'] as const)('a warning uses the %s warn tokens', async (scheme) => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
     await render(<Banner tone="warn" icon="warning-outline" message="Stale." />);

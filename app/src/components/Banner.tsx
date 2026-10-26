@@ -9,11 +9,16 @@ export interface BannerProps {
   tone: 'warn' | 'info';
   icon: ComponentProps<typeof Ionicons>['name'];
   message: string;
+  /**
+   * What a screen reader hears, when the message changes on its own (a reading's age):
+   * the alert is a polite live region, so a changing label is re-announced (review pass 1, #3).
+   */
+  label?: string;
   action?: { label: string; onPress(): void };
 }
 
 /** A one-line notice above the content; neutral or amber, never a band colour. */
-export function Banner({ tone, icon, message, action }: BannerProps) {
+export function Banner({ tone, icon, message, label, action }: BannerProps) {
   const { colors } = useTheme();
   const box =
     tone === 'warn'
@@ -26,7 +31,7 @@ export function Banner({ tone, icon, message, action }: BannerProps) {
       <View
         accessible
         accessibilityRole="alert"
-        accessibilityLabel={message}
+        accessibilityLabel={label ?? message}
         // Android only: iOS ignores accessibilityLiveRegion.
         accessibilityLiveRegion="polite"
         style={styles.row}

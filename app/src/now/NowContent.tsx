@@ -6,6 +6,7 @@ import {
   kindOf,
   pointsFromRows,
   trendArrow,
+  NOW_STALE_MINUTES,
   type AqiResult,
   type Group,
   type Nearest,
@@ -329,6 +330,13 @@ function PlaceView({ state, alternative }: { state: DataState; alternative: Near
           message={[
             Number.isFinite(state.ageMinutes)
               ? t('now.stale.banner', { age: ageText(t, state.ageMinutes, 'short') })
+              : t('now.stale.future'),
+            ...(alternative ? [t('now.stale.withAlternative')] : []),
+          ].join(' ')}
+          // The age changes every minute; the live region's label must not (review pass 1, #3).
+          label={[
+            Number.isFinite(state.ageMinutes)
+              ? t('now.stale.bannerLabel', { minutes: NOW_STALE_MINUTES })
               : t('now.stale.future'),
             ...(alternative ? [t('now.stale.withAlternative')] : []),
           ].join(' ')}

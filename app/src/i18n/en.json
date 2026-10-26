@@ -169,7 +169,8 @@
       "away": "{{distance}} away",
       "from": "{{distance}} from {{name}}",
       "full": "You have 10 saved places. Remove one in Places to use this monitor.",
-      "failed": "Could not save this monitor as a place."
+      "failed": "Could not save this monitor as a place.",
+      "bannerLabel": "The last reading is more than {{minutes}} minutes old. The monitor may be down."
     },
     "offline": {
       "banner": "Could not refresh. Showing data loaded at {{time}}. Pull down to retry."

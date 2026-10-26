@@ -338,8 +338,14 @@ test('stale state shows amber banner and alternative monitor', async () => {
   await show(state);
   expect(mocked.alternative).toHaveBeenCalledWith(s, { lat: s.lat, lon: s.lon });
   expect(
+    screen.getByText(
+      'Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest reporting monitor below.',
+    ),
+  ).toBeOnTheScreen();
+  // The alert's label leaves out the age, so TalkBack does not re-announce it each minute.
+  expect(
     screen.getByRole('alert', {
-      name: 'Last reading 2 h 40 min ago. The monitor may be down. Showing the nearest reporting monitor below.',
+      name: 'The last reading is more than 90 minutes old. The monitor may be down. Showing the nearest reporting monitor below.',
     }),
   ).toBeOnTheScreen();
   // The number stays, with the reading time instead of "tap for scale".
@@ -359,9 +365,34 @@ test('stale without an alternative: the banner alone, no card', async () => {
   const s = crri({ last_seen: seen(100) });
   await show(stateFor([s], stationPlace(s)));
   expect(
-    screen.getByRole('alert', { name: 'Last reading 1 h 40 min ago. The monitor may be down.' }),
+    screen.getByText('Last reading 1 h 40 min ago. The monitor may be down.'),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('alert', {
+      name: 'The last reading is more than 90 minutes old. The monitor may be down.',
+    }),
   ).toBeOnTheScreen();
   expect(screen.queryByTestId('alternative')).toBeNull();
+});
+
+// Review pass 1, #3: the banner is a polite live region, so a label that changed every
+// minute would be announced every minute.
+test('the stale banner label stays the same across a minute tick', async () => {
+  const s = crri({ last_seen: seen(160) });
+  const place = stationPlace(s);
+  await show(stateFor([s], place));
+  const before = screen.getByRole('alert').props.accessibilityLabel;
+  const later = new Date(NOW + MIN);
+  mocked.now.mockReturnValue(later);
+  mocked.reading.mockReturnValue({
+    ...resolvePlaceReading(place, snapshotOf(result([s])), HOME, later),
+    ...COMMON,
+  });
+  await screen.rerender(<NowScreen />);
+  expect(
+    screen.getByText('Last reading 2 h 41 min ago. The monitor may be down.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('alert').props.accessibilityLabel).toBe(before);
 });
 
 test('"Use this monitor" saves and selects the alternative', async () => {
