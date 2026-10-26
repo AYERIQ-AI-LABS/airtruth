@@ -4,7 +4,7 @@ import { DEFAULT_REMOTE_CONFIG } from '@airtruth/aqi';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking, Platform } from 'react-native';
 
-import appJson from '../app.json';
+import appConfig from '../app.config';
 import {
   PLAY_MARKET_URL,
   PLAY_STORE_URL,
@@ -31,8 +31,8 @@ const flush = () =>
     await new Promise((r) => setTimeout(r, 0));
   });
 
-test('the store links name the app id from app.json: market:// first, then https', () => {
-  const id = appJson.expo.android.package;
+test('the store links name the app id from app.config.ts: market:// first, then https', () => {
+  const id = appConfig.android?.package;
   expect(id).toBe('in.ayeriq.airtruth');
   expect(PLAY_MARKET_URL).toBe(`market://details?id=${id}`);
   expect(PLAY_STORE_URL).toBe(`https://play.google.com/store/apps/details?id=${id}`);

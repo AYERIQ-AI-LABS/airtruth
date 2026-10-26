@@ -23,7 +23,7 @@ export const CONFIG_REFRESH_MS = 3_600_000;
 /** While blocked, or after a network failure, it is due 5 minutes later (D8, R7). */
 export const SHORT_REFRESH_MS = 300_000;
 
-/** `extra.configPublicKey` from app.json: raw 32 bytes in base64url (Task 9b D6). */
+/** `extra.configPublicKey` from app.config.ts: raw 32 bytes in base64url (Task 9b D6). */
 export const CONFIG_PUBLIC_KEY: string | null =
   typeof extra.configPublicKey === 'string' ? extra.configPublicKey : null;
 

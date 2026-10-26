@@ -91,7 +91,7 @@ The signed remote config (A3).
   - `flags`: a map from an identifier to a boolean, at most 32 entries (`MAX_FLAGS`).
 - **Size:** at most `CONFIG_MAX_BYTES` (8,192) bytes of UTF-8. A longer stored body is refused with 503 (logged `config_invalid`, reason `size`), because the app would reject it (Task 11b D4).
 - **Version:** `/v1/config` serves `version: 1` for the life of `/v1`. An app accepts only the version it knows, so a `version: 2` body would leave every installed app on its last good config, and `minAppVersion` could never reach them again. A new shape goes to `/v2/config` (Task 11b, Fable review R9).
-- **Signature:** `X-Config-Signature` is the base64url Ed25519 signature of the exact response bytes. The private key is the worker secret `CONFIG_SIGNING_KEY`, and the app checks the signature with the public key in `app/app.json` `expo.extra.configPublicKey`.
+- **Signature:** `X-Config-Signature` is the base64url Ed25519 signature of the exact response bytes. The private key is the worker secret `CONFIG_SIGNING_KEY`, and the app checks the signature with the public key in `app/app.config.ts` `extra.configPublicKey`.
 
 | Status | Body                                                                                                                                                                                                                                 | Cache                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |

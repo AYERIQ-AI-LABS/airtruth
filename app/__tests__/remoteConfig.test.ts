@@ -6,7 +6,7 @@ import {
 } from '@airtruth/aqi';
 import fc from 'fast-check';
 
-import appJson from '../app.json';
+import appConfig from '../app.config';
 import {
   CONFIG_PUBLIC_KEY,
   CONFIG_REFRESH_MS,
@@ -72,8 +72,8 @@ const blob = (b: string | null, checkedAt: number, failure: ConfigFailure | null
 const stored = (store: KeyValueStore) => JSON.parse(store.getString(REMOTE_CONFIG_KEY) ?? 'null');
 
 describe('the bundled public key', () => {
-  test('CONFIG_PUBLIC_KEY is app.json extra.configPublicKey', () => {
-    expect(CONFIG_PUBLIC_KEY).toBe(appJson.expo.extra.configPublicKey);
+  test('CONFIG_PUBLIC_KEY is app.config.ts extra.configPublicKey', () => {
+    expect(CONFIG_PUBLIC_KEY).toBe(appConfig.extra?.configPublicKey);
   });
 });
 

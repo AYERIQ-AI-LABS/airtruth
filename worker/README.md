@@ -90,8 +90,8 @@ records `0001` as applied and would skip your change.
    to ask OAQ for a key).
 4. `pnpm exec wrangler secret put CONFIG_SIGNING_KEY`, pasting the private
    key that `node worker/scripts/gen-config-key.mjs` printed on the owner's
-   machine. The public key goes into `app/app.json`
-   `expo.extra.configPublicKey`. Keep the private key only in the secret store
+   machine. The public key goes into `app/app.config.ts`
+   `extra.configPublicKey`. Keep the private key only in the secret store
    and a password manager; rotation is in Task 24's `secret-rotation.md`.
 5. `pnpm exec wrangler deploy`
 
