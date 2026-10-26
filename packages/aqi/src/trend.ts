@@ -84,10 +84,12 @@ export function splitRuns<P extends Point>(points: readonly P[]): P[][] {
  * timestamp). The core is the lowest-mean window of at least `minPoints` consecutive readings
  * (8 readings 15 minutes apart = 2 hours) that does not span an outage; ties go to the longest,
  * then the earliest, so a refresh with the same data never moves it. The core then grows
- * outward while neighbouring readings are in its band or a better one, so a dip reads as one
- * span ("1 pm to 4 pm, when it dipped to Moderate") and never stops just before cleaner air.
- * Growing keeps the core's band: the core has the lowest mean, and no added reading is above
- * the band's top. Null when no run of readings reaches `minPoints`. The app calls `trendDay`.
+ * outward while each neighbouring reading is no worse (AQI at most) than the core's own worst
+ * reading, so a dip reads as one span ("1 pm to 4 pm, when it dipped to Moderate") without
+ * swallowing the rest of a day that stays in the same band. Owner decision, 26 October (Task 5
+ * D9 revised): growing through the whole band turned a Greater Noida day that was Moderate from
+ * 7:45 pm to 2 pm into an 18-hour "best window". `band` is the band of the grown window's mean.
+ * Null when no run of readings reaches `minPoints`. The app calls `trendDay`.
  */
 export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow | null {
   if (!Number.isInteger(minPoints) || minPoints < 1) {
@@ -125,9 +127,9 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
 
   const { run } = best;
   let { i, j, sum, first, last } = best;
-  const limit = bandIndex(bandFor(Math.round(sum / (j - i + 1))));
-  const fits = (p: Point | undefined): p is Point =>
-    p !== undefined && bandIndex(bandFor(p.aqi)) <= limit;
+  let limit = 0;
+  for (let k = i; k <= j; k++) limit = Math.max(limit, run[k]?.aqi ?? 0);
+  const fits = (p: Point | undefined): p is Point => p !== undefined && p.aqi <= limit;
   for (let p = run[i - 1]; fits(p); p = run[i - 1]) {
     sum += p.aqi;
     i -= 1;

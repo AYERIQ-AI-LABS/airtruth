@@ -145,43 +145,44 @@ describe('bestWindow', () => {
     expect(() => bestWindow(day(100), 2.5)).toThrow(RangeError);
   });
 
-  test('grows the core window while neighbours stay in its band (D9)', () => {
-    // core: 13:00-14:45 at 150; 12:45 = 190 and 15:00-16:00 = 180 are moderate too; 300 is poor
+  test('does not grow through same-band neighbours worse than the core’s worst (D9, revised 26 Oct)', () => {
+    // core: 13:00-14:45 at 150; 12:45 = 190 and 15:00-16:00 = 180 are moderate too, but worse
+    // than 150, the core's worst reading, so the window stays the core (owner decision)
     const pts = day(300, {
       '12:45': 190,
       ...dip(150, '13:00', '14:45'),
       ...dip(180, '15:00', '16:00'),
     });
-    // 190 + 8 × 150 + 5 × 180 = 2290 over 14 points = 163.6
     expect(bestWindow(pts)).toEqual({
-      start: at('12:45'),
-      end: at('16:00'),
-      meanAqi: 164,
+      start: at('13:00'),
+      end: at('14:45'),
+      meanAqi: 150,
       band: 'moderate',
     });
   });
 
-  test('grows through a neighbour in a better band, so it never stops just before cleaner air', () => {
-    // 300 ×4, 150 ×8 (the core), 200 ×5, then one 90 at 04:15 (satisfactory), then 300
+  test('stops at a neighbour worse than the core’s worst, even with cleaner air beyond it (D9, revised 26 Oct)', () => {
+    // 300 ×4, 150 ×8 (the core), 200 ×5, then one 90 at 04:15 (satisfactory), then 300.
+    // 200 is worse than the core's worst (150), so growth stops at 02:45 (owner decision).
     const pts = day(300, {
       ...dip(150, '01:00', '02:45'),
       ...dip(200, '03:00', '04:00'),
       '04:15': 90,
     });
-    // 8 × 150 + 5 × 200 + 90 = 2290 over 14 points = 163.6
     expect(bestWindow(pts)).toEqual({
       start: at('01:00'),
-      end: at('04:15'),
-      meanAqi: 164,
+      end: at('02:45'),
+      meanAqi: 150,
       band: 'moderate',
     });
+    // the climb is still the first reading out of the window's band
     expect(climbAfter(pts, bestWindow(pts)!)).toEqual(at('04:30'));
   });
 });
 
 describe('climbAfter', () => {
   test('returns the first later point above the window band', () => {
-    // 190 is moderate, so the window grows to 16:15; 210 is poor
+    // the window ends at 16:00 (190 is worse than its 150s); 190 is still moderate, 210 is poor
     const pts = day(300, { ...dip(150, '13:00', '16:00'), '16:15': 190, '16:30': 210 });
     expect(climbAfter(pts, bestWindow(pts)!)).toEqual(at('16:30'));
   });
@@ -234,7 +235,8 @@ describe('trendDay', () => {
       climb: climbAfter(recent, window!),
       summary: summarize(recent),
     });
-    expect(window).toMatchObject({ start: at('13:00'), end: at('16:15') });
+    // 16:15 (190) is worse than the core's worst (150), so the window ends at 16:00 (D9 revised)
+    expect(window).toMatchObject({ start: at('13:00'), end: at('16:00') });
   });
 
   test('drops invalid points before summarising', () => {
