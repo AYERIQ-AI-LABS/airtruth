@@ -94,7 +94,12 @@ function TrendSegments({ colors }: { colors: Tokens }) {
           <Text style={[styles.segmentText, { color: colors.muted }]}>{label}</Text>
         </View>
       ))}
-      <Text style={[styles.soon, { color: colors.muted }]} importantForAccessibility="no">
+      {/* Screen readers hear this as the disabled segments' hint (review item 5). */}
+      <Text
+        style={[styles.soon, { color: colors.muted }]}
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+      >
         {soon}
       </Text>
     </View>
@@ -125,7 +130,15 @@ function TrendBody({ trend, colors }: { trend: TrendState; colors: Tokens }) {
       return <Text style={[styles.state, { color: colors.muted }]}>{copy}</Text>;
     }
     case 'ready':
-      return <TrendChart points={trend.points} window={trend.window} now={trend.now} />;
+      return (
+        <TrendChart
+          // A new station is a new chart: no selection carries over (review item 2).
+          key={trend.subject ? `${trend.subject.station.provider}:${trend.subject.station.id}` : ''}
+          points={trend.points}
+          window={trend.window}
+          now={trend.now}
+        />
+      );
   }
 }
 
@@ -135,6 +148,11 @@ function TrendDetails({ trend, colors }: { trend: TrendState; colors: Tokens }) 
   const { window, climb, summary, points, now } = trend;
   const copy = window ? windowCopy(window, climb, now, t) : null;
   const partial = points.some((p) => !p.complete);
+  const peak = summary ? aqiText(summary.peak, t) : '';
+  const peakTime = summary ? formatTime(summary.peak.t, t) : '';
+  const low = summary ? aqiText(summary.low, t) : '';
+  const lowTime = summary ? formatTime(summary.low.t, t) : '';
+  const average = summary ? averageText(points, summary.mean, t) : '';
   return (
     <>
       {copy ? (
@@ -156,25 +174,22 @@ function TrendDetails({ trend, colors }: { trend: TrendState; colors: Tokens }) 
           <TrendTile
             id="peak"
             label={t('trend.tiles.peak')}
-            value={t('trend.tiles.value', {
-              aqi: aqiText(summary.peak, t),
-              time: formatTime(summary.peak.t, t),
-            })}
+            value={t('trend.tiles.value', { aqi: peak, time: peakTime })}
+            a11y={t('trend.tiles.peakA11y', { aqi: peak, time: peakTime })}
             colors={colors}
           />
           <TrendTile
             id="low"
             label={t('trend.tiles.low')}
-            value={t('trend.tiles.value', {
-              aqi: aqiText(summary.low, t),
-              time: formatTime(summary.low.t, t),
-            })}
+            value={t('trend.tiles.value', { aqi: low, time: lowTime })}
+            a11y={t('trend.tiles.lowA11y', { aqi: low, time: lowTime })}
             colors={colors}
           />
           <TrendTile
             id="average"
             label={t('trend.tiles.average')}
-            value={averageText(points, summary.mean, t)}
+            value={average}
+            a11y={t('trend.tiles.averageA11y', { aqi: average })}
             colors={colors}
           />
         </View>
@@ -191,15 +206,23 @@ function TrendTile({
   id,
   label,
   value,
+  a11y,
   colors,
 }: {
   id: string;
   label: string;
   value: string;
+  /** Read as one element: "Peak AQI 412 at 7 am" (review item 4). */
+  a11y: string;
   colors: Tokens;
 }) {
   return (
-    <View testID={`trend-tile-${id}`} style={[styles.card, styles.tile, cardColors(colors)]}>
+    <View
+      testID={`trend-tile-${id}`}
+      accessible
+      accessibilityLabel={a11y}
+      style={[styles.card, styles.tile, cardColors(colors)]}
+    >
       <Text style={[styles.tileLabel, { color: colors.muted }]}>{label}</Text>
       <Text style={[styles.tileValue, { color: colors.text }]}>{value}</Text>
     </View>

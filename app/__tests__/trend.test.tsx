@@ -1,7 +1,7 @@
 import '../src/i18n';
 
 import { pointsFromRows } from '@airtruth/aqi';
-import { render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import TrendScreen from '../app/(tabs)/trend';
 import type { Last24h } from '../src/api/schemas';
@@ -54,7 +54,11 @@ describe('Trend tab', () => {
       const segment = screen.getByRole('button', { name, disabled: true });
       expect(segment.props.accessibilityHint).toBe('Coming in 1.1');
     }
-    expect(screen.getByText('Coming in 1.1')).toBeOnTheScreen();
+    // Visible text; screen readers already hear it as each segment's hint (review item 5).
+    const soon = screen.getByText('Coming in 1.1', { includeHiddenElements: true });
+    expect(soon).toBeOnTheScreen();
+    expect(soon.props.accessibilityElementsHidden).toBe(true);
+    expect(screen.queryByText('Coming in 1.1')).toBeNull();
   });
 
   test('the subtitle names the place and the station', async () => {
@@ -116,6 +120,38 @@ describe('Trend tab', () => {
       ),
     ).toBeOnTheScreen();
     expect(within(card).queryByText(/Plan outdoor time/)).toBeNull();
+  });
+
+  test('each tile is one accessible element with a full label (review item 4)', async () => {
+    show(of(home), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByLabelText('Peak AQI 350 at 12 am')).toBe(
+      screen.getByTestId('trend-tile-peak'),
+    );
+    expect(screen.getByLabelText('Lowest AQI 149 at 1 pm')).toBe(
+      screen.getByTestId('trend-tile-low'),
+    );
+    expect(screen.getByLabelText('Average AQI 323')).toBe(screen.getByTestId('trend-tile-average'));
+    expect(screen.getByTestId('trend-tile-peak').props.accessible).toBe(true);
+  });
+
+  test('a new station starts the chart with no selection (review item 2)', async () => {
+    show(of(home), dipDay());
+    const view = await render(<TrendScreen />);
+    const chart = screen.getByTestId('trend-chart');
+    await act(async () => {
+      fireEvent(chart, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 240, height: 0 } },
+      });
+    });
+    await act(async () => {
+      fireEvent(chart, 'responderGrant', { nativeEvent: { locationX: 120 } });
+    });
+    expect(screen.getByTestId('trend-marker')).toBeTruthy();
+    const other = station({ id: '104', name: 'Burari' });
+    show(of({ ...home, station: other }), dipDay());
+    await view.rerender(<TrendScreen />);
+    expect(screen.queryByTestId('trend-marker')).toBeNull();
   });
 
   test('no window: the card is hidden, the chart and tiles stay', async () => {

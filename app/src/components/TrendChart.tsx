@@ -10,16 +10,7 @@ import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Line,
-  LinearGradient,
-  Path,
-  Rect,
-  Stop,
-  Text as SvgText,
-} from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import type { ThemeName } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -35,8 +26,9 @@ import {
 } from '../trend/geometry';
 
 /**
- * The chart's colours (master plan § Task 17, approved mockup). One line colour: colour
- * carries no meaning here, since thresholds are labelled and the scrub names the band (D11).
+ * The chart's own colours, the ones the master plan § Task 17 and the approved mockup fix.
+ * One line colour: colour carries no meaning here, since thresholds are labelled and the
+ * scrub names the band (D11). The marker and the thresholds use the theme's tokens.
  */
 export const TREND_PALETTE: Readonly<
   Record<
@@ -47,8 +39,6 @@ export const TREND_PALETTE: Readonly<
       fillOpacity: number;
       window: string;
       windowOpacity: number;
-      marker: string;
-      threshold: string;
     }
   >
 > = {
@@ -58,8 +48,6 @@ export const TREND_PALETTE: Readonly<
     fillOpacity: 0.45,
     window: '#7cc24a',
     windowOpacity: 0.1,
-    marker: '#ffffff',
-    threshold: '#9aa0ad',
   },
   light: {
     line: '#d61f1f',
@@ -67,12 +55,13 @@ export const TREND_PALETTE: Readonly<
     fillOpacity: 0.35,
     window: '#7cc24a',
     windowOpacity: 0.13,
-    marker: '#111318',
-    threshold: '#5f6673',
   },
 };
 
-/** The plot's height. Text sits outside the SVG, so it still scales with the OS font. */
+/**
+ * The plot's height. Every label is React Native Text over or under the SVG, never SvgText,
+ * so it scales with the OS font (review item 8).
+ */
 const CHART_HEIGHT = 140;
 const GRADIENT_ID = 'trendFill';
 
@@ -93,6 +82,8 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
   const { t } = useTranslation();
   const palette = TREND_PALETTE[name];
   const [width, setWidth] = useState(0);
+  // The selected reading's time, not its index: the points are re-cut every minute and on
+  // refresh, which shifts indices (review item 2). The screen keys the chart by station.
   const [selected, setSelected] = useState<number | null>(null);
 
   const frame = useMemo(() => chartFrame(points, now, width, CHART_HEIGHT), [points, now, width]);
@@ -100,13 +91,17 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
   const lines = useMemo(() => thresholds(frame), [frame]);
   const tickTimes = useMemo(() => ticks(now), [now]);
 
-  // A new data set can be shorter than the old selection.
-  const index = selected !== null && selected < points.length ? selected : null;
+  // The selection clears itself when its reading is no longer in the day.
+  const found = selected === null ? -1 : points.findIndex((p) => p.t.getTime() === selected);
+  const index = found >= 0 ? found : null;
   const point = index !== null ? points[index] : undefined;
+  const select = (i: number) => {
+    const p = points[i];
+    if (p) setSelected(p.t.getTime());
+  };
 
   const pick = (e: GestureResponderEvent) => {
-    const i = nearestIndex(frame, points, e.nativeEvent.locationX);
-    if (i >= 0) setSelected(i);
+    select(nearestIndex(frame, points, e.nativeEvent.locationX));
   };
 
   const onAccessibilityAction = (e: AccessibilityActionEvent) => {
@@ -114,7 +109,7 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
     const last = points.length - 1;
     const step = e.nativeEvent.actionName === 'increment' ? 1 : -1;
     // From no selection, either action starts at the latest reading.
-    setSelected(index === null ? last : Math.min(Math.max(index + step, 0), last));
+    select(index === null ? last : Math.min(Math.max(index + step, 0), last));
   };
 
   const reading = (p: SeriesPoint) =>
@@ -156,7 +151,9 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
         style={styles.plot}
       >
         {width > 0 ? (
-          <Svg width={width} height={CHART_HEIGHT}>
+          // pointerEvents none: the plot View is always the touch target, so the scrub
+          // cannot jump when the finger crosses a path.
+          <Svg testID="trend-svg" width={width} height={CHART_HEIGHT} pointerEvents="none">
             <Defs>
               <LinearGradient id={GRADIENT_ID} x1="0" x2="0" y1="0" y2="1">
                 <Stop offset="0" stopColor={palette.fill} stopOpacity={palette.fillOpacity} />
@@ -171,21 +168,10 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
                 x2={width}
                 y1={line.y}
                 y2={line.y}
-                stroke={palette.threshold}
-                strokeOpacity={0.35}
+                stroke={colors.muted}
+                strokeOpacity={0.5}
                 strokeDasharray="3 3"
               />
-            ))}
-            {lines.map((line) => (
-              <SvgText
-                key={`label-${line.aqi}`}
-                x={2}
-                y={line.y - 3}
-                fontSize={10}
-                fill={palette.threshold}
-              >
-                {shortBandName(line.band, t)}
-              </SvgText>
             ))}
             {window ? (
               <Rect
@@ -227,9 +213,32 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
               ),
             )}
             {point ? (
-              <Circle testID="trend-marker" cx={markerX} cy={markerY} r={4} fill={palette.marker} />
+              <Circle testID="trend-marker" cx={markerX} cy={markerY} r={4} fill={colors.text} />
             ) : null}
           </Svg>
+        ) : null}
+        {width > 0 ? (
+          // Each label sits just above its line, anchored by `bottom` so a larger font grows
+          // upward. Hidden from screen readers: the chart's value names the band.
+          <View
+            testID="trend-threshold-labels"
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+          >
+            {lines.map((line) => (
+              <Text
+                key={line.aqi}
+                style={[
+                  styles.threshold,
+                  { bottom: CHART_HEIGHT - line.y + 1, color: colors.muted },
+                ]}
+              >
+                {shortBandName(line.band, t)}
+              </Text>
+            ))}
+          </View>
         ) : null}
         {point ? (
           <View pointerEvents="none" style={[styles.readout, readoutSide]}>
@@ -237,7 +246,13 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
           </View>
         ) : null}
       </View>
-      <View style={styles.axis} importantForAccessibility="no-hide-descendants">
+      {/* Hidden from TalkBack and VoiceOver: the chart's value reads each reading's time. */}
+      <View
+        testID="trend-axis"
+        style={styles.axis}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
         {width > 0
           ? tickTimes.map((tick) => (
               <Text
@@ -258,6 +273,7 @@ const styles = StyleSheet.create({
   plot: { height: CHART_HEIGHT },
   readout: { position: 'absolute', top: 0 },
   readoutText: { fontSize: 12, fontWeight: '600' },
+  threshold: { position: 'absolute', left: 2, fontSize: 10 },
   // The axis grows with the font; labels are centred under their tick.
   axis: { minHeight: 18, marginTop: 2 },
   tick: { position: 'absolute', width: 60, textAlign: 'center', fontSize: 11 },

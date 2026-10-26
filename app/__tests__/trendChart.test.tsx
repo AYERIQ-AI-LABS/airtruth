@@ -3,9 +3,10 @@ import '../src/i18n';
 import { pointsFromRows, trendDay, type SeriesPoint } from '@airtruth/aqi';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
-import { processColor } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
 import { TREND_PALETTE, TrendChart } from '../src/components/TrendChart';
+import { TOKENS } from '../src/theme/tokens';
 import { chartFrame, xOf } from '../src/trend/geometry';
 import { DIP_NOW, dipDay, ist } from '../test/trendFixtures';
 
@@ -154,5 +155,86 @@ describe('TrendChart', () => {
     expect(screen.getByTestId('trend-threshold-200')).toBeTruthy();
     expect(screen.getByTestId('trend-threshold-300')).toBeTruthy();
     expect(screen.queryByTestId('trend-threshold-400')).toBeNull();
+  });
+});
+
+describe('TrendChart review fixes', () => {
+  async function mount(points: readonly SeriesPoint[]) {
+    const view = await render(<TrendChart points={points} window={null} now={DIP_NOW} />);
+    await act(async () => {
+      fireEvent(screen.getByTestId('trend-chart'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: 0 } },
+      });
+    });
+    return view;
+  }
+  const scrubTo = async (points: readonly SeriesPoint[], at: Date) => {
+    const frame = chartFrame(points, DIP_NOW, WIDTH, HEIGHT);
+    await act(async () => {
+      fireEvent(screen.getByTestId('trend-chart'), 'responderGrant', {
+        nativeEvent: { locationX: xOf(frame, at) },
+      });
+    });
+  };
+
+  test('item 2: the selection follows the reading, not its index, when the points are re-cut', async () => {
+    const points = fixture().points;
+    const view = await mount(points);
+    await scrubTo(points, ist('14:00'));
+    expect(screen.getByText('2 pm · 149')).toBeOnTheScreen();
+    // A minute tick drops the oldest reading: every index shifts by one.
+    await view.rerender(<TrendChart points={points.slice(1)} window={null} now={DIP_NOW} />);
+    expect(screen.getByText('2 pm · 149')).toBeOnTheScreen();
+  });
+
+  test('item 2: the selection clears when its reading is gone', async () => {
+    const points = fixture().points;
+    const view = await mount(points);
+    await scrubTo(points, ist('00:00'));
+    expect(screen.getByText('12 am · 350')).toBeOnTheScreen();
+    await view.rerender(<TrendChart points={points.slice(1)} window={null} now={DIP_NOW} />);
+    expect(screen.queryByText('12 am · 350')).toBeNull();
+    expect(screen.queryByTestId('trend-marker')).toBeNull();
+  });
+
+  test.each(['dark', 'light'] as const)(
+    'item 9: %s marker and thresholds use the theme tokens; the palette keeps only plan colours',
+    async (scheme) => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+      expect(Object.keys(TREND_PALETTE[scheme]).sort()).toEqual(
+        ['fill', 'fillOpacity', 'line', 'window', 'windowOpacity'].sort(),
+      );
+      const points = fixture().points;
+      await mount(points);
+      await scrubTo(points, ist('14:00'));
+      const marker = screen.getByTestId('trend-marker');
+      expect(marker.props.fill?.payload).toBe(processColor(TOKENS[scheme].text));
+      expect(colorOf(screen.getByTestId('trend-threshold-200'))).toBe(
+        processColor(TOKENS[scheme].muted),
+      );
+    },
+  );
+
+  test('item 8: threshold labels are RN Text, so they scale with the OS font', async () => {
+    await mount(fixture().points);
+    for (const label of ['Poor', 'V. Poor']) {
+      const el = screen.getByText(label, { includeHiddenElements: true });
+      expect(el.props.allowFontScaling).not.toBe(false);
+      expect(StyleSheet.flatten(el.props.style).position).toBe('absolute');
+    }
+  });
+
+  test('item 5: axis and threshold labels are hidden from TalkBack and VoiceOver', async () => {
+    await mount(fixture().points);
+    for (const id of ['trend-axis', 'trend-threshold-labels']) {
+      const el = screen.getByTestId(id, { includeHiddenElements: true });
+      expect(el.props.importantForAccessibility).toBe('no-hide-descendants');
+      expect(el.props.accessibilityElementsHidden).toBe(true);
+    }
+  });
+
+  test('the SVG never takes the touch, so the plot View always does', async () => {
+    await mount(fixture().points);
+    expect(screen.getByTestId('trend-svg').props.pointerEvents).toBe('none');
   });
 });
