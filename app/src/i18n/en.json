@@ -367,7 +367,6 @@
     "hint": "Search or Places list them by name",
     "params": "Colour the map by",
     "legend": {
-      "label": "Map key",
       "noReading": "No reading",
       "reference": "● reference station",
       "sensor": "■ community sensor"

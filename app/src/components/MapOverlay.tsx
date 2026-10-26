@@ -1,11 +1,14 @@
 import { BANDS } from '@airtruth/aqi';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { MAP_PARAMS, NO_READING_COLOR, type MapParam } from '../map/features';
 import { BAND_COLORS, BAND_TEXT } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+
+/** From this font scale up the map's minimum height drops (Android's largest is 1.3 to 2). */
+const LARGE_FONT = 1.3;
 
 export interface MapOverlayProps {
   param: MapParam;
@@ -25,9 +28,18 @@ export interface MapOverlayProps {
 export function MapOverlay({ param, onParam, mapLabel, banner, children }: MapOverlayProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  // The screen does not scroll: at the largest fonts the map gives up height so the
+  // chips and legend are never clipped (review pass 1, M3; #20).
+  const { fontScale } = useWindowDimensions();
+  const mapHeight = { minHeight: fontScale >= LARGE_FONT ? 140 : 240 };
   return (
     <View style={styles.root}>
-      <View accessibilityLabel={t('map.params')} style={styles.chips}>
+      <View
+        testID="map-params"
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('map.params')}
+        style={styles.chips}
+      >
         {MAP_PARAMS.map((p) => {
           const selected = p === param;
           const name = t(`pollutants.${p}.name`);
@@ -58,13 +70,20 @@ export function MapOverlay({ param, onParam, mapLabel, banner, children }: MapOv
         accessible
         accessibilityLabel={mapLabel}
         accessibilityHint={t('map.hint')}
-        style={[styles.map, { borderColor: colors.border }]}
+        style={[styles.map, mapHeight, { borderColor: colors.border }]}
       >
         {children}
       </View>
-      <View testID="map-legend" accessibilityLabel={t('map.legend.label')} style={styles.legend}>
+      <View testID="map-legend" style={styles.legend}>
+        {/* One element per entry, named by its band: the swatch letter is for sight (N6). */}
         {BANDS.map(({ band }) => (
-          <View key={band} testID={`legend-${band}`} style={styles.item}>
+          <View
+            key={band}
+            testID={`legend-${band}`}
+            accessible
+            accessibilityLabel={t(`bands.${band}.name`)}
+            style={styles.item}
+          >
             <View
               testID="legend-swatch"
               style={[styles.swatch, { backgroundColor: BAND_COLORS[band] }]}
@@ -80,7 +99,7 @@ export function MapOverlay({ param, onParam, mapLabel, banner, children }: MapOv
             <Text style={[styles.label, { color: colors.text }]}>{t(`bands.${band}.name`)}</Text>
           </View>
         ))}
-        <View style={styles.item}>
+        <View accessible accessibilityLabel={t('map.legend.noReading')} style={styles.item}>
           <View style={[styles.swatch, { backgroundColor: NO_READING_COLOR }]} />
           <Text style={[styles.label, { color: colors.text }]}>{t('map.legend.noReading')}</Text>
         </View>
@@ -104,7 +123,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: { fontSize: 14, fontWeight: '600' },
-  map: { flex: 1, minHeight: 240, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  map: { flex: 1, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
