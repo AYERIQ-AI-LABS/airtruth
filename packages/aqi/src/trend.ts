@@ -1,6 +1,6 @@
-import { bandFor, bandIndex } from './aqi';
-import type { Band } from './breakpoints';
-import { CLOCK_SKEW_MINUTES, STALE_MINUTES } from './station';
+import { bandFor, bandIndex, computeAqi } from './aqi';
+import { POLLUTANTS, type Band, type Pollutant } from './breakpoints';
+import { CLOCK_SKEW_MINUTES, parseTimestamp, screen, STALE_MINUTES } from './station';
 
 /** One reading of a monitor's AQI at time `t`. Readings arrive on a 15-minute grid. */
 export interface Point {
@@ -15,7 +15,7 @@ const MINUTE_MS = 60_000;
  * date or a non-finite or negative AQI is dropped. Two points with the same time merge
  * into the higher AQI, so the result never depends on input order (and errs toward warning).
  */
-function normalize(points: readonly Point[]): Point[] {
+function normalize<P extends Point>(points: readonly P[]): P[] {
   const valid = points.filter(
     (p) => Number.isFinite(p.t.getTime()) && Number.isFinite(p.aqi) && p.aqi >= 0,
   );
@@ -40,7 +40,7 @@ function checkHours(hours: number): void {
  * station's last 96 readings, which can be days or months old, so `trendDay` cuts with this
  * before anything else. A point up to `CLOCK_SKEW_MINUTES` ahead of `now` still counts.
  */
-export function recentPoints(points: readonly Point[], now: Date, hours = 24): Point[] {
+export function recentPoints<P extends Point>(points: readonly P[], now: Date, hours = 24): P[] {
   checkHours(hours);
   const from = now.getTime() - hours * 60 * MINUTE_MS;
   const to = latestAllowed(now);
@@ -160,9 +160,9 @@ export function climbAfter(
   return null;
 }
 
-export interface TrendSummary {
-  peak: Point;
-  low: Point;
+export interface TrendSummary<P extends Point = Point> {
+  peak: P;
+  low: P;
   /** The mean AQI, rounded. */
   mean: number;
 }
@@ -171,7 +171,7 @@ export interface TrendSummary {
  * Peak, low and rounded mean of `recentPoints` output. On equal values the earliest reading
  * is the peak or the low. Null when there are no points.
  */
-export function summarize(points: readonly Point[]): TrendSummary | null {
+export function summarize<P extends Point>(points: readonly P[]): TrendSummary<P> | null {
   const first = points[0];
   if (!first) return null;
   let peak = first;
@@ -186,21 +186,22 @@ export function summarize(points: readonly Point[]): TrendSummary | null {
 }
 
 /** Everything the Trend tab shows for one station's day. */
-export interface TrendDay {
-  /** `recentPoints(points, now)`: the last 24 hours, normalised. */
-  points: Point[];
+export interface TrendDay<P extends Point = Point> {
+  /** `recentPoints(points, now)`: the last 24 hours, normalised. Each is one of the input objects. */
+  points: P[];
   window: BestWindow | null;
   /** When the air climbs after the window; null when there is no window or nothing climbs. */
   climb: Date | null;
-  summary: TrendSummary | null;
+  summary: TrendSummary<P> | null;
 }
 
 /**
  * The Trend tab's data from a station's raw `last24h.json` points. It cuts them to the last
  * 24 hours once and feeds every helper from that, so readings days or months old are never
- * shown as today's, and the points are sorted only once.
+ * shown as today's, and the points are sorted only once. Generic so that a `SeriesPoint`'s
+ * `capped` and `complete` flags reach the screen: the result holds the input objects.
  */
-export function trendDay(points: readonly Point[], now: Date): TrendDay {
+export function trendDay<P extends Point>(points: readonly P[], now: Date): TrendDay<P> {
   const recent = recentPoints(points, now);
   const window = bestWindow(recent);
   return {
@@ -242,4 +243,82 @@ export function trendArrow(
   if (latest.aqi * 10 >= base.aqi * 11) return 'worse';
   if (latest.aqi * 10 <= base.aqi * 9) return 'better';
   return 'steady';
+}
+
+/** A point computed from one row of a station's series, with how far to trust its AQI. */
+export interface SeriesPoint extends Point {
+  /** A pollutant is beyond the scale: the AQI is 500 and reads "500+". */
+  capped: boolean;
+  /** `computeAqi`'s `complete`: false means the reading is partial and is labelled so. */
+  complete: boolean;
+}
+
+const POLLUTANT_SET: ReadonlySet<string> = new Set(POLLUTANTS);
+const isPollutant = (column: string): column is Pollutant => POLLUTANT_SET.has(column);
+
+/**
+ * AQI points from a station's series file (`last24h.json`): `columns[0]` names the time
+ * (`timestamp_ist`) and the rest name each row's values. Pollutant columns are screened as a
+ * station's are (null and negative missing, implausible dropped) and go through `computeAqi`;
+ * other columns (`temp`, `rf`, `nox`, ...) are ignored. A row with an unreadable time or no
+ * usable value is dropped, so a chart shows a gap there, never a 0. Pass the result to
+ * `trendDay` or `trendArrow`, which keep only the recent points.
+ */
+export function pointsFromRows(
+  columns: readonly string[],
+  rows: readonly (readonly [string, ...(number | null)[]])[],
+): SeriesPoint[] {
+  const used = columns.flatMap((name, index) =>
+    index > 0 && isPollutant(name) ? [{ name, index }] : [],
+  );
+  const out: SeriesPoint[] = [];
+  for (const row of rows) {
+    const ms = parseTimestamp(row[0]);
+    if (ms === null) continue;
+    const values: Partial<Record<Pollutant, number | null>> = {};
+    for (const { name, index } of used) {
+      const value = row[index];
+      values[name] = typeof value === 'number' ? value : null;
+    }
+    const result = computeAqi(screen(values).usable);
+    if (result === null) continue;
+    out.push({
+      t: new Date(ms),
+      aqi: result.aqi,
+      capped: result.capped,
+      complete: result.complete,
+    });
+  }
+  return out;
+}
+
+/** India Standard Time, UTC+05:30, with no daylight saving. Every OAQ station is in India. */
+export const IST_OFFSET_MINUTES = 330;
+
+/**
+ * The IST wall clock at `t`. `day` numbers IST calendar days (days since 1 January 1970 IST),
+ * so two instants are on the same Indian day exactly when their `day`s are equal. The Trend tab
+ * shows station-local times whatever zone the phone is in (Task 17, D4).
+ */
+export function istClock(t: Date): { day: number; hour: number; minute: number } {
+  const minutes = Math.floor(t.getTime() / MINUTE_MS) + IST_OFFSET_MINUTES;
+  const day = Math.floor(minutes / 1440);
+  const inDay = minutes - day * 1440;
+  return { day, hour: Math.floor(inDay / 60), minute: inDay % 60 };
+}
+
+export type DayPeriod = 'morning' | 'early_afternoon' | 'afternoon' | 'evening' | 'night';
+
+/**
+ * The part of the day an instant falls in, by its IST hour: 05-11 morning, 12-13 early
+ * afternoon, 14-16 afternoon, 17-20 evening, 21-04 night (Task 17, D5). The best-window
+ * sentence names the period of the window's start ("Plan outdoor time for early afternoon").
+ */
+export function dayPeriod(t: Date): DayPeriod {
+  const { hour } = istClock(t);
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 14) return 'early_afternoon';
+  if (hour >= 14 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 21) return 'evening';
+  return 'night';
 }

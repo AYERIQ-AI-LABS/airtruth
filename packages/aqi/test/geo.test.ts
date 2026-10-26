@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   cityAverage,
   cityGroups,
   computeAqi,
+  concentrationsOf,
   findCity,
   haversineKm,
   isStale,
@@ -10,6 +11,7 @@ import {
   nearestStation,
   parseFeed,
   sameCity,
+  worstStation,
   type CityGroup,
   type Located,
   type Station,
@@ -257,4 +259,35 @@ test('nearestCity returns null for no groups or a non-finite position', () => {
   const g = groupAt('Delhi', atCrri.lat, atCrri.lon);
   expect(nearestCity([g], { lat: NaN, lon: atCrri.lon })).toBeNull();
   expect(nearestCity([g], { lat: atCrri.lat, lon: Infinity })).toBeNull();
+});
+
+// Task 17, D3: a city place's Trend follows its worst station.
+describe('worstStation', () => {
+  const group = (stations: Located[]): CityGroup => ({
+    city: 'Delhi',
+    centroid: atCrri,
+    stations,
+  });
+  const located = (s: Station) => s as Located;
+
+  test('picks the station with the highest AQI', () => {
+    const g = group(cpcb.map(located));
+    const aqis = cpcb.map((s) => computeAqi(concentrationsOf(s))!.aqi);
+    const worst = worstStation(g);
+    expect(computeAqi(concentrationsOf(worst!))!.aqi).toBe(Math.max(...aqis));
+  });
+
+  test('the earlier station wins a tie', () => {
+    const a = located({ ...crri!, id: 'a' });
+    const b = located({ ...crri!, id: 'b' });
+    expect(worstStation(group([a, b]))?.id).toBe('a');
+    expect(worstStation(group([b, a]))?.id).toBe('b');
+  });
+
+  test('skips stations with no value, and is null when none has one', () => {
+    const quiet = located(empty(crri!));
+    const live = located({ ...burari!, pm25: 10 });
+    expect(worstStation(group([quiet, live]))?.id).toBe(burari!.id);
+    expect(worstStation(group([quiet]))).toBeNull();
+  });
 });

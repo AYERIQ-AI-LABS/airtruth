@@ -44,6 +44,7 @@ export {
   nearestCity,
   nearestStation,
   sameCity,
+  worstStation,
 } from './geo';
 export type {
   CityAverage,
@@ -87,5 +88,15 @@ export {
 export type { Place, Registration } from './registration';
 // bestWindow, climbAfter and summarize stay internal: they skip the 24-hour cut, so the app
 // reaches them only through trendDay (D10).
-export { recentPoints, RUN_GAP_MINUTES, TREND_MATCH_MINUTES, trendArrow, trendDay } from './trend';
-export type { BestWindow, Point, TrendDay, TrendSummary } from './trend';
+export {
+  dayPeriod,
+  IST_OFFSET_MINUTES,
+  istClock,
+  pointsFromRows,
+  recentPoints,
+  RUN_GAP_MINUTES,
+  TREND_MATCH_MINUTES,
+  trendArrow,
+  trendDay,
+} from './trend';
+export type { BestWindow, DayPeriod, Point, SeriesPoint, TrendDay, TrendSummary } from './trend';
