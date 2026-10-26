@@ -404,7 +404,7 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
 - [x] **Step 3: Docs sync.**
   - Master plan § Task 11b: the Files list (no `defaults.ts`, no `update-required.tsx` route; `useRemoteConfig.tsx`, `verify.ts`, `UpdateRequired.tsx`); the Interfaces `loadRemoteConfig(deps)`, D2 (noble only), D5–D9, `isUpdateRequired` and `compareVersions` in `@airtruth/aqi` (D10), D12, D13, D15 (no fallback to direct), D16 (`parseProxyFeed`); the "Consumes `fetchJson`" line limited to the proxy feed (P6); Step 4's manual staging check moved to Task 22 (D18).
   - Master plan § Task 11b: also the D15 scope (only `useAllStations`; Trend and attribution stay direct, #74).
-  - Master plan § Task 13: on the proxy path, `failed` means "absent from the response", so `partial` reads "no data from X" (D16, R17).
+  - Master plan § Task 13: on the proxy path, `failed` means "absent from the response", so `failedProviders` (Task 13's name for `partial`) reads "no data from X" (D16, R17).
   - Master plan § Task 17: `useLast24h` stays direct on the proxy path until #74.
   - Master plan § Task 16: `resolveEngine(settings.mapEngine ?? config.defaultMapEngine)` (D20), and `app.config.ts` keeps `extra.configPublicKey`.
   - Master plan § Task 22 step 0: add "with the staging URL in `extra.workerUrl` of the `preview` profile, set `minAppVersion` to `9.0.0`, confirm the block screen within 5 minutes of a foreground, set it back, and confirm the tabs return (Task 11b D18); and run the Task 11b D18 device probe if it is still pending".
