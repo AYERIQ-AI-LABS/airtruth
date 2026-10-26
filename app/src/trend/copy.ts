@@ -21,13 +21,13 @@ const SHORT_BAND_NAMES = {
   severe: 'trend.bandsShort.severe',
 } as const satisfies Record<Band, string>;
 
+// Night has no phrase: the owner chose not to suggest outdoor time at night (D5).
 const PERIODS = {
   morning: 'trend.periods.morning',
   early_afternoon: 'trend.periods.early_afternoon',
   afternoon: 'trend.periods.afternoon',
   evening: 'trend.periods.evening',
-  night: 'trend.periods.night',
-} as const satisfies Record<DayPeriod, string>;
+} as const satisfies Record<Exclude<DayPeriod, 'night'>, string>;
 
 /** The band's name, as the sentence and the scrub's accessibility value say it. */
 export const bandName = (band: Band, t: TFunction): string => t(BAND_NAMES[band]);
@@ -60,19 +60,27 @@ export function averageText(
   return points.length > 0 && points.every((p) => p.capped) ? t('trend.capped') : String(mean);
 }
 
+/** The four whole-sentence keys, so word order lives in the string (review item 10). */
+export type WindowSentenceKey =
+  | 'trend.window.sentence'
+  | 'trend.window.sentenceNoClimb'
+  | 'trend.window.sentenceNight'
+  | 'trend.window.sentenceNightNoClimb';
+
 export interface WindowCopy {
   /** "Best window today" or "Best window yesterday" (D6). */
   title: string;
-  /** "1 pm to 4 pm", shown bold. */
-  span: string;
-  /** The rest of the sentence, starting with ", when it dipped to …". */
-  rest: string;
+  /** The sentence; its `<b>` component is the "1 pm to 4 pm" span, shown bold. */
+  key: WindowSentenceKey;
+  values: { start: string; end: string; band: string; climb?: string; period?: string };
 }
 
 /**
  * The best-window card: "{start} to {end}, when it dipped to {band}. It climbs sharply after
  * {climb}. Plan outdoor time for {period}." The climb sentence is left out when nothing
- * climbs. The title names the IST day of the start: the data is a rolling 24 hours (D6).
+ * climbs, and the period sentence when the window starts at night (owner, D5). The title
+ * names the IST day of the start: the data is a rolling 24 hours (D6). Render it with
+ * `<Trans i18nKey={key} values={values} components={{ b: <Text style={bold} /> }} />`.
  */
 export function windowCopy(
   window: BestWindow,
@@ -82,15 +90,25 @@ export function windowCopy(
 ): WindowCopy {
   // A start ahead of now (clock skew) counts as today.
   const today = istClock(window.start).day >= istClock(now).day;
-  const parts = [t('trend.window.dipped', { band: bandName(window.band, t) })];
-  if (climb !== null) parts.push(t('trend.window.climb', { time: formatTime(climb, t) }));
-  parts.push(t('trend.window.plan', { period: t(PERIODS[dayPeriod(window.start)]) }));
+  const period = dayPeriod(window.start);
+  const values: WindowCopy['values'] = {
+    start: formatTime(window.start, t),
+    end: formatTime(window.end, t),
+    band: bandName(window.band, t),
+  };
+  if (climb !== null) values.climb = formatTime(climb, t);
+  if (period !== 'night') values.period = t(PERIODS[period]);
+  const key: WindowSentenceKey =
+    period === 'night'
+      ? climb === null
+        ? 'trend.window.sentenceNightNoClimb'
+        : 'trend.window.sentenceNight'
+      : climb === null
+        ? 'trend.window.sentenceNoClimb'
+        : 'trend.window.sentence';
   return {
     title: today ? t('trend.window.titleToday') : t('trend.window.titleYesterday'),
-    span: t('trend.window.span', {
-      start: formatTime(window.start, t),
-      end: formatTime(window.end, t),
-    }),
-    rest: parts.join(' '),
+    key,
+    values,
   };
 }

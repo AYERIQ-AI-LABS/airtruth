@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -143,8 +143,11 @@ function TrendDetails({ trend, colors }: { trend: TrendState; colors: Tokens }) 
             {copy.title}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>
-            <Text style={styles.bold}>{copy.span}</Text>
-            {copy.rest}
+            <Trans
+              i18nKey={copy.key}
+              values={copy.values}
+              components={{ b: <Text style={styles.bold} /> }}
+            />
           </Text>
         </View>
       ) : null}

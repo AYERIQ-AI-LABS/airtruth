@@ -40,17 +40,16 @@
     "window": {
       "titleToday": "Best window today",
       "titleYesterday": "Best window yesterday",
-      "span": "{{start}} to {{end}}",
-      "dipped": ", when it dipped to {{band}}.",
-      "climb": "It climbs sharply after {{time}}.",
-      "plan": "Plan outdoor time for {{period}}."
+      "sentence": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. It climbs sharply after {{climb}}. Plan outdoor time for {{period}}.",
+      "sentenceNoClimb": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. Plan outdoor time for {{period}}.",
+      "sentenceNight": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. It climbs sharply after {{climb}}.",
+      "sentenceNightNoClimb": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}."
     },
     "periods": {
       "morning": "the morning",
       "early_afternoon": "early afternoon",
       "afternoon": "the afternoon",
-      "evening": "the evening",
-      "night": "the night"
+      "evening": "the evening"
     },
     "tiles": {
       "peak": "Peak",

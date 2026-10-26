@@ -90,6 +90,34 @@ describe('Trend tab', () => {
     expect(within(screen.getByTestId('trend-tile-average')).getByText('323')).toBeOnTheScreen();
   });
 
+  test('a night window leaves out "Plan outdoor time" (owner, D5)', async () => {
+    // Very Poor all day except a Moderate dip from 22:00 to 01:00 IST.
+    const start = ist('09:00', '2026-10-23').getTime();
+    const rows = Array.from({ length: 96 }, (_, i) => {
+      const t = new Date(start + i * 15 * 60_000);
+      const minutes = i * 15;
+      const dip = minutes >= 13 * 60 && minutes <= 16 * 60;
+      return [t, dip ? 75 : 185] as const;
+    });
+    mockedTrend.mockReturnValue({
+      ...deriveTrend(
+        of(home),
+        { status: 'success', data: last24h(rows) },
+        ist('08:50', '2026-10-24'),
+      ),
+      refreshing: false,
+      refresh: jest.fn(),
+    });
+    await render(<TrendScreen />);
+    const card = screen.getByTestId('trend-window-card');
+    expect(
+      within(card).getByText(
+        '10 pm to 1 am, when it dipped to Moderate. It climbs sharply after 1:15 am.',
+      ),
+    ).toBeOnTheScreen();
+    expect(within(card).queryByText(/Plan outdoor time/)).toBeNull();
+  });
+
   test('no window: the card is hidden, the chart and tiles stay', async () => {
     const short = last24h([
       [ist('22:00'), 75],

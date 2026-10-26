@@ -63,44 +63,54 @@ describe('aqiText and averageText (D14)', () => {
   });
 });
 
-describe('windowCopy (D6, D15)', () => {
+/** The card's sentence as plain text: the translated key with the bold tags removed. */
+const sentence = (copy: ReturnType<typeof windowCopy>) =>
+  t(copy.key, copy.values).replace(/<\/?b>/g, '');
+const boldPart = (copy: ReturnType<typeof windowCopy>) =>
+  /<b>(.*?)<\/b>/.exec(t(copy.key, copy.values))?.[1];
+
+describe('windowCopy (D5, D6, D15; review item 10)', () => {
   const now = ist('23:50');
 
-  test('the fixture day reads as the master plan’s sentence', () => {
+  test('the fixture day reads as the master plan’s sentence, with the span in bold', () => {
     const copy = windowCopy(window(ist('13:00'), ist('16:00')), ist('16:15'), now, t);
-    expect(copy).toEqual({
-      title: 'Best window today',
-      span: '1 pm to 4 pm',
-      rest: ', when it dipped to Moderate. It climbs sharply after 4:15 pm. Plan outdoor time for early afternoon.',
-    });
-    expect(copy.span + copy.rest).toBe(
+    expect(copy.title).toBe('Best window today');
+    expect(copy.key).toBe('trend.window.sentence');
+    expect(sentence(copy)).toBe(
       '1 pm to 4 pm, when it dipped to Moderate. It climbs sharply after 4:15 pm. Plan outdoor time for early afternoon.',
     );
+    expect(boldPart(copy)).toBe('1 pm to 4 pm');
   });
 
   test('no climb sentence when nothing climbs', () => {
     const copy = windowCopy(window(ist('13:00'), ist('16:00')), null, now, t);
-    expect(copy.rest).toBe(', when it dipped to Moderate. Plan outdoor time for early afternoon.');
+    expect(sentence(copy)).toBe(
+      '1 pm to 4 pm, when it dipped to Moderate. Plan outdoor time for early afternoon.',
+    );
   });
 
-  test('a start on the IST day before now is "Best window yesterday"', () => {
-    const start = ist('21:00', '2026-10-22');
-    const copy = windowCopy(window(start, ist('01:00')), null, ist('09:00'), t);
+  test('a night window keeps the climb but leaves out "Plan outdoor time" (owner, D5)', () => {
+    const start = ist('22:00', '2026-10-22');
+    const copy = windowCopy(window(start, ist('01:00')), ist('01:15'), ist('09:00'), t);
     expect(copy.title).toBe('Best window yesterday');
-    expect(copy.rest).toContain('Plan outdoor time for the night.');
+    expect(sentence(copy)).toBe(
+      '10 pm to 1 am, when it dipped to Moderate. It climbs sharply after 1:15 am.',
+    );
+    const quiet = windowCopy(window(start, ist('01:00')), null, ist('09:00'), t);
+    expect(sentence(quiet)).toBe('10 pm to 1 am, when it dipped to Moderate.');
   });
 
   test('names the band in words', () => {
     const copy = windowCopy(window(ist('06:00'), ist('09:00'), 'very_poor'), null, now, t);
-    expect(copy.rest).toContain('dipped to Very Poor.');
+    expect(sentence(copy)).toContain('dipped to Very Poor.');
   });
 
-  const PHRASES: Record<DayPeriod, string> = {
+  const PHRASES: Record<DayPeriod, string | null> = {
     morning: 'the morning',
     early_afternoon: 'early afternoon',
     afternoon: 'the afternoon',
     evening: 'the evening',
-    night: 'the night',
+    night: null,
   };
 
   test('for any window in the last 24 hours: the span, the period and the day are right', () => {
@@ -115,15 +125,19 @@ describe('windowCopy (D6, D15)', () => {
           const end = new Date(start.getTime() + length * MIN);
           const climb = climbAfter === null ? null : new Date(end.getTime() + climbAfter * MIN);
           const copy = windowCopy(window(start, end, band), climb, now, t);
-          expect(copy.span).toBe(`${formatTime(start, t)} to ${formatTime(end, t)}`);
-          expect(copy.rest.endsWith(`Plan outdoor time for ${PHRASES[dayPeriod(start)]}.`)).toBe(
+          const text = sentence(copy);
+          expect(boldPart(copy)).toBe(`${formatTime(start, t)} to ${formatTime(end, t)}`);
+          expect(text.startsWith(`${formatTime(start, t)} to ${formatTime(end, t)}, when`)).toBe(
             true,
           );
-          expect(copy.rest.includes('It climbs sharply after')).toBe(climb !== null);
-          if (climb) expect(copy.rest).toContain(`after ${formatTime(climb, t)}.`);
+          const phrase = PHRASES[dayPeriod(start)];
+          if (phrase === null) expect(text).not.toContain('Plan outdoor time');
+          else expect(text.endsWith(`Plan outdoor time for ${phrase}.`)).toBe(true);
+          expect(text.includes('It climbs sharply after')).toBe(climb !== null);
+          if (climb) expect(text).toContain(`after ${formatTime(climb, t)}.`);
           const sameDay = istClock(start).day === istClock(now).day;
           expect(copy.title).toBe(sameDay ? 'Best window today' : 'Best window yesterday');
-          expect(copy.rest).not.toMatch(/\{\{|undefined|NaN/);
+          expect(text).not.toMatch(/\{\{|undefined|NaN/);
         },
       ),
     );
