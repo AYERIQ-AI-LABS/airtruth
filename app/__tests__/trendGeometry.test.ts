@@ -3,6 +3,7 @@ import fc from 'fast-check';
 
 import {
   chartFrame,
+  labelledThresholds,
   linePaths,
   nearestIndex,
   thresholds,
@@ -200,6 +201,59 @@ describe('shared domain rules (review item 6)', () => {
         const f = chartFrame(s, now, 320, 140);
         expect(linePaths(f, s)).toHaveLength(splitRuns(s).length);
       }),
+    );
+  });
+});
+
+describe('label gutter and label spacing (review 2, items 2 and 4)', () => {
+  test('with a left gutter, every reading maps right of it and the line spans the rest', () => {
+    fc.assert(
+      fc.property(
+        fc.array(recentPoint, { minLength: 1, maxLength: 96 }),
+        fc.integer({ min: 0, max: 120 }),
+        (pts, left) => {
+          const f = chartFrame(pts, now, 320, 140, left);
+          for (const p of pts) {
+            expect(xOf(f, p.t)).toBeGreaterThanOrEqual(left);
+            expect(xOf(f, p.t)).toBeLessThanOrEqual(320);
+          }
+          expect(xOf(f, new Date(now.getTime() - 24 * 60 * MIN))).toBe(left);
+          expect(xOf(f, now)).toBe(320);
+        },
+      ),
+    );
+  });
+
+  test('a label whose box would overlap the one above it is skipped; the lines stay', () => {
+    // 20..450 on a 140-high plot: 0..500 range, 50 and 100 only ~13 apart
+    const pts = [
+      { t: ist('10:00'), aqi: 20 },
+      { t: ist('11:00'), aqi: 450 },
+    ];
+    const f = chartFrame(pts, now, 240, 140);
+    const lines = thresholds(f);
+    expect(lines.map((l) => l.aqi)).toEqual([50, 100, 200, 300, 400]);
+    const shown = labelledThresholds(lines, 15).map((l) => l.aqi);
+    expect(shown).toEqual([100, 200, 300, 400]);
+    // a small font fits them all
+    expect(labelledThresholds(lines, 10).map((l) => l.aqi)).toEqual([50, 100, 200, 300, 400]);
+  });
+
+  test('property: kept labels never overlap, and the top one is always kept', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.double({ min: 0, max: 400, noNaN: true }), { maxLength: 8 }),
+        fc.double({ min: 1, max: 60, noNaN: true }),
+        (ys, h) => {
+          const lines = ys.map((y, i) => ({ aqi: i, y, band: 'poor' as const }));
+          const kept = labelledThresholds(lines, h);
+          const sortedY = kept.map((l) => l.y).sort((a, b) => a - b);
+          for (let i = 1; i < sortedY.length; i += 1) {
+            expect(sortedY[i]! - sortedY[i - 1]!).toBeGreaterThanOrEqual(h);
+          }
+          if (ys.length > 0) expect(sortedY[0]).toBe(Math.min(...ys));
+        },
+      ),
     );
   });
 });

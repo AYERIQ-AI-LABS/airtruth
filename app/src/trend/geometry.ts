@@ -23,6 +23,8 @@ const BOUNDARIES: readonly number[] = [0, ...BANDS.map((b) => b.max)];
 export interface Frame {
   width: number;
   height: number;
+  /** x of `now - 24 h`: the plot starts after the label gutter (review 2, item 2). */
+  left: number;
   /** The y of `hi`; the y of `lo` is `bottom`. */
   top: number;
   bottom: number;
@@ -63,21 +65,32 @@ export function chartFrame(
   now: Date,
   width: number,
   height: number,
+  left = 0,
 ): Frame {
   const { lo, hi } = yDomain(points);
   const to = now.getTime();
-  return { width, height, top: PAD_Y, bottom: height - PAD_Y, from: to - DAY_MS, to, lo, hi };
+  return {
+    width,
+    height,
+    left: Math.min(left, width),
+    top: PAD_Y,
+    bottom: height - PAD_Y,
+    from: to - DAY_MS,
+    to,
+    lo,
+    hi,
+  };
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
-/** x of an instant; a reading up to the clock-skew allowance ahead of now sits on the edge. */
+/**
+ * x of an instant, from `left` (now - 24 h) to `width` (now); a reading up to the clock-skew
+ * allowance ahead of now sits on the edge.
+ */
 export function xOf(frame: Frame, t: Date): number {
-  return clamp(
-    ((t.getTime() - frame.from) / (frame.to - frame.from)) * frame.width,
-    0,
-    frame.width,
-  );
+  const share = (t.getTime() - frame.from) / (frame.to - frame.from);
+  return clamp(frame.left + share * (frame.width - frame.left), frame.left, frame.width);
 }
 
 /** y of an AQI: `hi` at the top, `lo` at the bottom. */
@@ -143,4 +156,26 @@ export function nearestIndex(frame: Frame, points: readonly Point[], x: number):
     }
   });
   return best;
+}
+
+/**
+ * The threshold lines whose labels fit: a label sits just above its line and is `labelHeight`
+ * tall, so going down from the top, a label is kept only when its line is at least
+ * `labelHeight` below the last kept one. The skipped lines are still drawn; only their label
+ * goes (review 2, item 4: at large fonts the 50 and 100 labels overlapped).
+ */
+export function labelledThresholds<L extends { y: number }>(
+  lines: readonly L[],
+  labelHeight: number,
+): L[] {
+  const kept = new Set<L>();
+  let lastY = -Infinity;
+  for (const line of [...lines].sort((a, b) => a.y - b.y)) {
+    if (line.y - lastY >= labelHeight) {
+      kept.add(line);
+      lastY = line.y;
+    }
+  }
+  // In the order given, so the caller's order (by AQI) holds.
+  return lines.filter((line) => kept.has(line));
 }

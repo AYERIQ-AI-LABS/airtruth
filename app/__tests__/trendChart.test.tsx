@@ -1,16 +1,18 @@
 import '../src/i18n';
 
 import { pointsFromRows, trendDay, type SeriesPoint } from '@airtruth/aqi';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
-import { processColor, StyleSheet } from 'react-native';
+import { Dimensions, processColor, StyleSheet } from 'react-native';
 
-import { TREND_PALETTE, TrendChart } from '../src/components/TrendChart';
+import { labelGutter, TREND_PALETTE, TrendChart } from '../src/components/TrendChart';
 import { TOKENS } from '../src/theme/tokens';
 import { chartFrame, xOf } from '../src/trend/geometry';
 import { DIP_NOW, dipDay, ist } from '../test/trendFixtures';
 
 const WIDTH = 240;
+/** Jest's React Native mock reports a font scale (2); the chart's gutter follows it. */
+const FONT_SCALE = Dimensions.get('window').fontScale;
 const HEIGHT = 140;
 
 afterEach(() => {
@@ -55,7 +57,7 @@ describe('TrendChart', () => {
 
   test('the best window is shaded from its start to its end', async () => {
     await renderChart();
-    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT);
+    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT, labelGutter(FONT_SCALE));
     const rect = screen.getByTestId('trend-window');
     const x0 = xOf(frame, ist('13:00'));
     const x1 = xOf(frame, ist('16:00'));
@@ -90,7 +92,7 @@ describe('TrendChart', () => {
 
   test('touching picks the nearest reading and shows its time and AQI; it stays after release', async () => {
     const chart = await renderChart();
-    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT);
+    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT, labelGutter(FONT_SCALE));
     expect(screen.queryByTestId('trend-marker')).toBeNull();
     await act(async () => {
       fireEvent(chart, 'responderGrant', {
@@ -120,7 +122,7 @@ describe('TrendChart', () => {
       ],
     );
     const chart = await renderChart(pts, null);
-    const frame = chartFrame(pts, DIP_NOW, WIDTH, HEIGHT);
+    const frame = chartFrame(pts, DIP_NOW, WIDTH, HEIGHT, labelGutter(FONT_SCALE));
     await act(async () => {
       fireEvent(chart, 'responderGrant', { nativeEvent: { locationX: xOf(frame, ist('12:00')) } });
     });
@@ -169,7 +171,7 @@ describe('TrendChart review fixes', () => {
     return view;
   }
   const scrubTo = async (points: readonly SeriesPoint[], at: Date) => {
-    const frame = chartFrame(points, DIP_NOW, WIDTH, HEIGHT);
+    const frame = chartFrame(points, DIP_NOW, WIDTH, HEIGHT, labelGutter(FONT_SCALE));
     await act(async () => {
       fireEvent(screen.getByTestId('trend-chart'), 'responderGrant', {
         nativeEvent: { locationX: xOf(frame, at) },
@@ -215,14 +217,50 @@ describe('TrendChart review fixes', () => {
     },
   );
 
-  test('threshold labels sit on a pill in the card colour, so the line never runs through them', async () => {
-    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
-    await mount(fixture().points);
-    const label = screen.getByText('Poor', { includeHiddenElements: true });
-    const style = StyleSheet.flatten(label.props.style);
-    expect(style.backgroundColor).toBe(TOKENS.dark.surface);
-    expect(style.borderRadius).toBeGreaterThan(0);
-    expect(screen.queryByText('Poor')).toBeNull(); // still hidden from screen readers
+  test('labels sit in a left gutter, so they never cover the line or the marker (review 2, item 2)', async () => {
+    const points = fixture().points;
+    await mount(points);
+    const gutter = labelGutter(FONT_SCALE);
+    for (const label of ['Poor', 'V. Poor']) {
+      const style = StyleSheet.flatten(
+        screen.getByText(label, { includeHiddenElements: true }).props.style,
+      );
+      expect(style.left + style.width).toBeLessThanOrEqual(gutter);
+    }
+    const xs = (screen.getByTestId('trend-line-0').props.d as string)
+      .match(/[ML](-?[\d.]+),/g)!
+      .map((m) => Number(m.slice(1, -1)));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(gutter);
+    await scrubTo(points, ist('00:00'));
+    expect(screen.getByTestId('trend-marker').props.cx).toBeGreaterThanOrEqual(gutter);
+  });
+
+  test('overlapping low labels are skipped, their dashed lines kept (review 2, item 4)', async () => {
+    const pts = pointsFromRows(
+      ['timestamp_ist', 'pm25'],
+      [
+        ['2026-10-23T10:00:00+05:30', 10],
+        ['2026-10-23T10:15:00+05:30', 400],
+      ],
+    );
+    await mount(pts);
+    // 0..500 on a 140-high plot: the five lines are ~13-26 apart
+    for (const aqi of [50, 100, 200, 300, 400]) {
+      expect(screen.getByTestId(`trend-threshold-${aqi}`)).toBeTruthy();
+    }
+    const labels = within(
+      screen.getByTestId('trend-threshold-labels', { includeHiddenElements: true }),
+    ).queryAllByText(/.+/, { includeHiddenElements: true });
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.length).toBeLessThan(5);
+    // the kept labels are at least a label's height apart at Jest's font scale
+    const bottoms = labels
+      .map((l) => StyleSheet.flatten(l.props.style) as { bottom: number })
+      .map((st) => st.bottom)
+      .sort((a, b) => a - b);
+    for (let k = 1; k < bottoms.length; k += 1) {
+      expect(bottoms[k]! - bottoms[k - 1]!).toBeGreaterThanOrEqual(Math.ceil(13 * FONT_SCALE) + 2);
+    }
   });
 
   test('item 8: threshold labels are RN Text, so they scale with the OS font', async () => {

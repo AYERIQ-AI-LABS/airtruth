@@ -9,6 +9,7 @@ import {
   type AccessibilityActionEvent,
   type GestureResponderEvent,
   type LayoutChangeEvent,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
@@ -17,6 +18,7 @@ import { useTheme } from '../theme/useTheme';
 import { aqiText, bandName, formatTime, shortBandName } from '../trend/copy';
 import {
   chartFrame,
+  labelledThresholds,
   linePaths,
   nearestIndex,
   thresholds,
@@ -64,6 +66,22 @@ export const TREND_PALETTE: Readonly<
  */
 const CHART_HEIGHT = 140;
 const GRADIENT_ID = 'trendFill';
+/** The threshold labels' font size before the OS font scale. */
+const LABEL_FONT_SIZE = 10;
+/** The longest short band name ("Moderate") in characters, for the gutter width. */
+const LABEL_MAX_CHARS = 8;
+
+/**
+ * The left gutter the threshold labels sit in: the plot's x range starts after it, so a label
+ * never covers the line, the window shading or the marker (review 2, item 2). Sized from the
+ * longest label at the OS font scale (about 0.6 em per character, plus padding).
+ */
+export function labelGutter(fontScale: number): number {
+  return Math.ceil(LABEL_MAX_CHARS * LABEL_FONT_SIZE * 0.62 * fontScale) + 8;
+}
+
+/** A label's height at the OS font scale: the spacing below which a label is skipped. */
+const labelHeight = (fontScale: number) => Math.ceil(LABEL_FONT_SIZE * 1.3 * fontScale) + 2;
 
 export interface TrendChartProps {
   /** `trendDay` points: sorted, the last 24 hours. */
@@ -82,13 +100,22 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
   const { t } = useTranslation();
   const palette = TREND_PALETTE[name];
   const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const gutter = labelGutter(fontScale);
   // The selected reading's time, not its index: the points are re-cut every minute and on
   // refresh, which shifts indices (review item 2). The screen keys the chart by station.
   const [selected, setSelected] = useState<number | null>(null);
 
-  const frame = useMemo(() => chartFrame(points, now, width, CHART_HEIGHT), [points, now, width]);
+  const frame = useMemo(
+    () => chartFrame(points, now, width, CHART_HEIGHT, gutter),
+    [points, now, width, gutter],
+  );
   const paths = useMemo(() => linePaths(frame, points), [frame, points]);
   const lines = useMemo(() => thresholds(frame), [frame]);
+  const labelled = useMemo(
+    () => labelledThresholds(lines, labelHeight(fontScale)),
+    [lines, fontScale],
+  );
   const tickTimes = useMemo(() => ticks(now), [now]);
 
   // The selection clears itself when its reading is no longer in the day.
@@ -227,18 +254,14 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
           >
-            {lines.map((line) => (
+            {labelled.map((line) => (
               <Text
                 key={line.aqi}
+                numberOfLines={1}
                 style={[
                   styles.threshold,
-                  {
-                    bottom: CHART_HEIGHT - line.y + 1,
-                    color: colors.muted,
-                    // A pill in the card colour, drawn over the SVG, so the line never runs
-                    // through the label (device check).
-                    backgroundColor: colors.surface,
-                  },
+                  // In the gutter left of the plot, just above its line (review 2, item 2).
+                  { bottom: CHART_HEIGHT - line.y + 1, width: gutter - 4, color: colors.muted },
                 ]}
               >
                 {shortBandName(line.band, t)}
@@ -279,14 +302,7 @@ const styles = StyleSheet.create({
   plot: { height: CHART_HEIGHT },
   readout: { position: 'absolute', top: 0 },
   readoutText: { fontSize: 12, fontWeight: '600' },
-  threshold: {
-    position: 'absolute',
-    left: 2,
-    fontSize: 10,
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
+  threshold: { position: 'absolute', left: 2, fontSize: LABEL_FONT_SIZE },
   // The axis grows with the font; labels are centred under their tick.
   axis: { minHeight: 18, marginTop: 2 },
   tick: { position: 'absolute', width: 60, textAlign: 'center', fontSize: 11 },
