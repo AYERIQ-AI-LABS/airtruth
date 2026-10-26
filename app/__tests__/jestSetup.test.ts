@@ -11,6 +11,7 @@ import { CONFIG_PUBLIC_KEY } from '../src/config/remote';
 import { verifyConfigSignature } from '../src/config/verify';
 import { APP_VERSION, extra } from '../src/platform/constants';
 import { newConfigKeyPair, SEEDED_BODY } from '../test/configFakes';
+import type * as maplibreMock from '../test/maplibreMock';
 
 // jest.setup.js stubs only what @expo/vector-icons needs; the rest of expo-font
 // must stay real, or later code using it fails with "is not a function".
@@ -80,4 +81,16 @@ test('a test-signed config does not verify under the default public key', async 
 test('app.json is gone, and the expo-constants mock serves app.config.ts', () => {
   expect(() => jest.requireActual('../app.json')).toThrow(/Cannot find module/);
   expect(Constants.expoConfig).toBe(appConfig);
+});
+
+// Task 16, D23: MapLibre and NetInfo import under Jest through their mocks.
+test('MapLibre and NetInfo import under Jest, mocked', () => {
+  const maplibre = jest.requireMock<typeof maplibreMock>('@maplibre/maplibre-react-native');
+  expect(typeof maplibre.Map).toBe('function');
+  expect(typeof maplibre.GeoJSONSource).toBe('function');
+  expect(jest.isMockFunction(maplibre.LocationManager.start)).toBe(true);
+  const netinfo = jest.requireMock<{ addEventListener: unknown }>(
+    '@react-native-community/netinfo',
+  );
+  expect(jest.isMockFunction(netinfo.addEventListener)).toBe(true);
 });

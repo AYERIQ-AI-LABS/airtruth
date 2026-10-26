@@ -48,3 +48,14 @@ jest.mock('react-native-worklets', () => ({
   ...jest.requireActual('react-native-worklets'),
   getUIRuntimeHolder: () => ({}),
 }));
+
+// MapLibre looks up its native components at import; Jest has none. The stand-ins
+// render Views that carry their props, and expose the ref methods as jest.fns
+// (Task 16, D23).
+jest.mock('@maplibre/maplibre-react-native', () => require('./test/maplibreMock'));
+
+// NetInfo's own Jest mock (online, cellular); tests that need another state
+// replace addEventListener (Task 16, D20).
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);

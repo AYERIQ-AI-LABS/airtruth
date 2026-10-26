@@ -356,5 +356,8 @@
     },
     "note": "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ.",
     "capped": "Readings above the top of the scale show as 500+."
+  },
+  "map": {
+    "attribution": "© OpenStreetMap contributors"
   }
 }

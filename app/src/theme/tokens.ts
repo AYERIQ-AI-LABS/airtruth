@@ -90,3 +90,6 @@ const DIM_ALPHA = '40';
 export function dimmedFill(band: Band, surface: string): string {
   return composite(`${BANDS_HEX[band]}${DIM_ALPHA}`, surface);
 }
+
+/** The map's "you are here" dot and its ring, as the mockup (Task 16, D8); same in both themes. */
+export const USER_DOT = Object.freeze({ fill: '#3b82f6', ring: '#ffffff' });
