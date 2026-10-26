@@ -51,7 +51,7 @@ type Mode = 'auto' | 'refresh' | 'request';
 /** The locate in flight; `checking` until it starts its current fix. */
 interface Progress {
   phase: 'checking' | 'current';
-  /** The locate that superseded this one; its result is this one's too (review 1, M8). */
+  /** The locate that superseded this one; its result is this one's too. */
   next: Inflight | null;
 }
 type Inflight = Progress & { promise: Promise<LocationSnapshot> };
@@ -79,8 +79,9 @@ async function safely<T>(call: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 /**
- * The device location, shared by every screen (Task 13, D8–D10). It never
- * prompts on its own and keeps the coordinates in memory only (spec §14).
+ * The device location, shared by every screen (Task 13, D8–D10; the plan is
+ * docs/superpowers/plans/2026-10-26-task-13-location.md). It never prompts on
+ * its own and keeps the coordinates in memory only (spec §14).
  */
 export function createLocationStore(deps: Partial<LocationDeps> = {}) {
   const platform = deps.platform ?? locationPlatform;
@@ -114,6 +115,9 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
     const fail = (servicesEnabled: boolean) =>
       set({ status: fix ? 'granted' : 'unavailable', locating: false, servicesEnabled });
 
+    /** A permission call threw: nothing is known, so keep a fix we have. */
+    const unknown = () => set({ status: fix ? 'granted' : 'unavailable', locating: false });
+
     const revoke = (canAskAgain: boolean) => {
       generation += 1;
       inflight = null;
@@ -142,7 +146,7 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
         return;
       }
       if (outcome === 'timeout') {
-        // Review R3: a Balanced cold start indoors can take 12–20 s.
+        // A Balanced cold start indoors can take 12–20 s: let it land if nothing newer began.
         pending.then(
           (f) => {
             if (gen === generation) apply(f);
@@ -152,9 +156,11 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       }
       // run() already checked services for auto and refresh. A tap skipped that check, so
       // Android could offer its dialog; read it now for the reason.
+      const before = fix;
       const enabled =
         mode === 'request' ? await safely(() => platform.servicesEnabled(), true) : true;
-      if (gen !== generation) return;
+      // A late fix may have landed during the read; it wins over a services verdict.
+      if (gen !== generation || fix !== before) return;
       fail(enabled);
     };
 
@@ -166,6 +172,8 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
           fail(false);
           return;
         }
+        // Services were off and are back on: the fix is coming, so say so at once.
+        if (!get().servicesEnabled) set({ status: 'granted', servicesEnabled: true });
       }
       if (mode === 'auto') {
         const last = await safely(() => platform.lastKnownFix(FIX_REUSE_MS), null);
@@ -184,7 +192,7 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
         if (inflight) return inflight.promise;
         if (fix && isFixFresh(fix, now())) return Promise.resolve(snapshot());
       } else if (inflight?.phase === 'current') {
-        // Review R8: join a current fix, but never a last-known lookup.
+        // Join a current fix, but never a last-known lookup: a tap must not end with an old fix.
         return inflight.promise;
       }
       generation += 1;
@@ -194,7 +202,8 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       const progress: Progress = { phase: 'checking', next: null };
       const promise = run(gen, mode, progress).then(
         (): Promise<LocationSnapshot> | LocationSnapshot => {
-          if (inflight === entry) inflight = null;
+          // `progress` becomes the in-flight entry below; compare the same object.
+          if (inflight === progress) inflight = null;
           return progress.next ? progress.next.promise : snapshot();
         },
       );
@@ -210,16 +219,21 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       // A prompt opened meanwhile owns the status until it is answered.
       if (get().status === 'asking') return snapshot();
       if (permission === null) {
-        set({ status: 'unavailable', locating: false });
+        unknown();
         return snapshot();
       }
       if (!permission.granted) {
         revoke(permission.canAskAgain);
         return snapshot();
       }
-      // Review 1, I7: the status turns granted when a fix lands (apply), so a
-      // foreground with services off never flashes Now's loading state.
-      set({ canAskAgain: permission.canAskAgain });
+      // A re-grant after a denial shows at once (D10). Otherwise the status turns
+      // granted when a fix lands, so a foreground with services still off never
+      // flashes Now's loading state; run() promotes it once services are back on.
+      const { status } = get();
+      set({
+        canAskAgain: permission.canAskAgain,
+        status: status === 'denied' || fix ? 'granted' : status,
+      });
       return locate('auto');
     };
 
@@ -228,7 +242,7 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       set({ status: 'asking' });
       const permission = await safely(() => platform.requestPermission(), null);
       if (permission === null) {
-        set({ status: 'unavailable', locating: false });
+        unknown();
         return snapshot();
       }
       if (!permission.granted) {
@@ -241,7 +255,8 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
 
     const listen = () => {
       subscription ??= appState.addEventListener('change', (state: AppStateStatus) => {
-        if (state === 'active' && get().status !== 'asking') void check();
+        // check() itself leaves an open prompt alone.
+        if (state === 'active') void check();
       });
     };
 
@@ -252,8 +267,8 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
         started ??= check();
         return started;
       },
-      // A second tap while the prompt is open shares the first (review 1, M9): Android
-      // can reject a second concurrent request, which would read as unavailable.
+      // A second tap while the prompt is open shares the first: Android can reject a
+      // second concurrent request, which would read as unavailable.
       request: () => {
         asking ??= ask().finally(() => {
           asking = null;
