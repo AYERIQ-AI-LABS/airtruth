@@ -297,6 +297,7 @@
     "title": "Places",
     "current": "Current location",
     "finding": "Finding your location…",
+    "labelFinding": "{{name}}, finding your location",
     "withMonitor": "{{name}} · {{monitor}}",
     "cityAverage": "City average",
     "noMonitor": "No monitor within 25 km",
