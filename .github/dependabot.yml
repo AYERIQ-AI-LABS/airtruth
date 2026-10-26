@@ -21,6 +21,16 @@ updates:
       # TypeScript stays on 5.x until typescript-eslint supports TypeScript 7.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # The Expo SDK pins react exactly (expo/bundledNativeModules.json) and
+      # React Native's renderer is built against that version, so react moves
+      # only with an SDK upgrade, through `expo install`. @types/react follows
+      # react's minor.
+      - dependency-name: react
+      - dependency-name: '@types/react'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # @types/node follows the Node major in .node-version (22); lift both together.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     # A dependency joins the first group whose patterns match it, so the
     # specific groups come before the catch-all.
     groups:
