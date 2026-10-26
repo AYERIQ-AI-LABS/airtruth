@@ -232,7 +232,13 @@ export function TrendChart({ points, window, now }: TrendChartProps) {
                 key={line.aqi}
                 style={[
                   styles.threshold,
-                  { bottom: CHART_HEIGHT - line.y + 1, color: colors.muted },
+                  {
+                    bottom: CHART_HEIGHT - line.y + 1,
+                    color: colors.muted,
+                    // A pill in the card colour, drawn over the SVG, so the line never runs
+                    // through the label (device check).
+                    backgroundColor: colors.surface,
+                  },
                 ]}
               >
                 {shortBandName(line.band, t)}
@@ -273,7 +279,14 @@ const styles = StyleSheet.create({
   plot: { height: CHART_HEIGHT },
   readout: { position: 'absolute', top: 0 },
   readoutText: { fontSize: 12, fontWeight: '600' },
-  threshold: { position: 'absolute', left: 2, fontSize: 10 },
+  threshold: {
+    position: 'absolute',
+    left: 2,
+    fontSize: 10,
+    paddingHorizontal: 4,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
   // The axis grows with the font; labels are centred under their tick.
   axis: { minHeight: 18, marginTop: 2 },
   tick: { position: 'absolute', width: 60, textAlign: 'center', fontSize: 11 },

@@ -3,6 +3,8 @@ import '../src/i18n';
 import { pointsFromRows } from '@airtruth/aqi';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
+import { StyleSheet } from 'react-native';
+
 import TrendScreen from '../app/(tabs)/trend';
 import type { Last24h } from '../src/api/schemas';
 import {
@@ -88,8 +90,17 @@ describe('Trend tab', () => {
     expect(within(card).getByText('1 pm to 4 pm')).toHaveStyle({ fontWeight: '700' });
     const peak = screen.getByTestId('trend-tile-peak');
     expect(within(peak).getByText('Peak')).toBeOnTheScreen();
-    expect(within(peak).getByText('350 · 12 am')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('trend-tile-low')).getByText('149 · 1 pm')).toBeOnTheScreen();
+    // The number and its time on separate lines, so a narrow tile never breaks "6:45 / pm"
+    // (device check); the time is the smaller line.
+    expect(within(peak).getByText('350', { includeHiddenElements: true })).toBeOnTheScreen();
+    const peakTime = within(peak).getByText('12 am', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(peakTime.props.style).fontSize).toBeLessThan(
+      StyleSheet.flatten(within(peak).getByText('350', { includeHiddenElements: true }).props.style)
+        .fontSize,
+    );
+    const low = screen.getByTestId('trend-tile-low');
+    expect(within(low).getByText('149', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(within(low).getByText('1 pm', { includeHiddenElements: true })).toBeOnTheScreen();
     // (13 × 149 + 83 × 350) / 96 = 322.8
     expect(within(screen.getByTestId('trend-tile-average')).getByText('323')).toBeOnTheScreen();
   });
@@ -246,8 +257,16 @@ describe('Trend tab', () => {
     show(of(home), { ...dipDay(), data: rows });
     await render(<TrendScreen />);
     expect(
-      within(screen.getByTestId('trend-tile-peak')).getByText('500+ · 7 am'),
+      within(screen.getByTestId('trend-tile-peak')).getByText('500+', {
+        includeHiddenElements: true,
+      }),
     ).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('trend-tile-peak')).getByText('7 am', {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Peak AQI 500+ at 7 am')).toBeOnTheScreen();
   });
 
   test('pull to refresh calls refresh and shows its spinner', async () => {

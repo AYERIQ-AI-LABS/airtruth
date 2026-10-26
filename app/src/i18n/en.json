@@ -55,7 +55,6 @@
       "peak": "Peak",
       "low": "Low",
       "average": "Average",
-      "value": "{{aqi}} · {{time}}",
       "peakA11y": "Peak AQI {{aqi}} at {{time}}",
       "lowA11y": "Lowest AQI {{aqi}} at {{time}}",
       "averageA11y": "Average AQI {{aqi}}"

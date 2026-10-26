@@ -215,6 +215,16 @@ describe('TrendChart review fixes', () => {
     },
   );
 
+  test('threshold labels sit on a pill in the card colour, so the line never runs through them', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    await mount(fixture().points);
+    const label = screen.getByText('Poor', { includeHiddenElements: true });
+    const style = StyleSheet.flatten(label.props.style);
+    expect(style.backgroundColor).toBe(TOKENS.dark.surface);
+    expect(style.borderRadius).toBeGreaterThan(0);
+    expect(screen.queryByText('Poor')).toBeNull(); // still hidden from screen readers
+  });
+
   test('item 8: threshold labels are RN Text, so they scale with the OS font', async () => {
     await mount(fixture().points);
     for (const label of ['Poor', 'V. Poor']) {

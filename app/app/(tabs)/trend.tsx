@@ -174,14 +174,16 @@ function TrendDetails({ trend, colors }: { trend: TrendState; colors: Tokens }) 
           <TrendTile
             id="peak"
             label={t('trend.tiles.peak')}
-            value={t('trend.tiles.value', { aqi: peak, time: peakTime })}
+            value={peak}
+            time={peakTime}
             a11y={t('trend.tiles.peakA11y', { aqi: peak, time: peakTime })}
             colors={colors}
           />
           <TrendTile
             id="low"
             label={t('trend.tiles.low')}
-            value={t('trend.tiles.value', { aqi: low, time: lowTime })}
+            value={low}
+            time={lowTime}
             a11y={t('trend.tiles.lowA11y', { aqi: low, time: lowTime })}
             colors={colors}
           />
@@ -206,12 +208,15 @@ function TrendTile({
   id,
   label,
   value,
+  time,
   a11y,
   colors,
 }: {
   id: string;
   label: string;
   value: string;
+  /** The reading's time, on its own smaller line under the number (device check). */
+  time?: string;
   /** Read as one element: "Peak AQI 412 at 7 am" (review item 4). */
   a11y: string;
   colors: Tokens;
@@ -225,6 +230,7 @@ function TrendTile({
     >
       <Text style={[styles.tileLabel, { color: colors.muted }]}>{label}</Text>
       <Text style={[styles.tileValue, { color: colors.text }]}>{value}</Text>
+      {time ? <Text style={[styles.tileTime, { color: colors.muted }]}>{time}</Text> : null}
     </View>
   );
 }
@@ -246,5 +252,6 @@ const styles = StyleSheet.create({
   tile: { flex: 1 },
   tileLabel: { fontSize: 12 },
   tileValue: { fontSize: 16, fontWeight: '700', marginTop: 2 },
+  tileTime: { fontSize: 12 },
   note: { fontSize: 13 },
 });
