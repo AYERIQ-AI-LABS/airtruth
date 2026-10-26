@@ -23,9 +23,11 @@ const config: ExpoConfig = {
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    // Kept off for 1.0: the back gesture's preview animation is not checked with
-    // the tab and modal stacks yet. Revisit at 1.1 (Task 16 plan, D16; #20).
-    predictiveBackGestureEnabled: false,
+    // On for 1.0 (owner decision, 26 October; Task 16 plan, D16; #20): Expo writes
+    // android:enableOnBackInvokedCallback="true". With targetSdk 36, ReactActivity and
+    // RN's Modal take back through OnBackPressedDispatcher, so JS back handling, the
+    // modals and the sheet keep working.
+    predictiveBackGestureEnabled: true,
   },
   plugins: [
     'expo-router',
