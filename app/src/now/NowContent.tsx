@@ -4,9 +4,10 @@ import {
   computeAqi,
   concentrationsOf,
   kindOf,
+  MAX_PLACES,
+  NOW_STALE_MINUTES,
   pointsFromRows,
   trendArrow,
-  NOW_STALE_MINUTES,
   type AqiResult,
   type Group,
   type Nearest,
@@ -81,17 +82,17 @@ export function NowContent({ state, onRetry }: { state: NowState; onRetry(): voi
   }
 }
 
-/** Saves a place and selects it; a full list shows `fullKey` instead (Task 14, D7, D24). */
+/** Saves a place and selects it; a full list shows `full` instead (Task 14, D7, D24). */
 function useSaveAndSelect() {
   const [error, setError] = useState<string | null>(null);
   const { t } = useTranslation();
-  const save = (p: NewPlace, full: 'now.stale.full' | 'now.stale.failed') => {
+  const save = (p: NewPlace, full: 'now.stale.full' | 'now.noMonitor.full') => {
     try {
       const { add, select } = usePlaces.getState();
       select(add(p).key);
       setError(null);
     } catch (e) {
-      setError(t(e instanceof PlacesFullError ? full : 'now.stale.failed'));
+      setError(e instanceof PlacesFullError ? t(full, { max: MAX_PLACES }) : t('now.stale.failed'));
     }
   };
   return { save, error };
@@ -503,7 +504,7 @@ function Body({ state, alternative }: { state: DataState; alternative: Nearest |
                   lon: near.group.centroid.lon,
                   alerts: false,
                 },
-                'now.stale.failed',
+                'now.noMonitor.full',
               );
             }}
             onSearch={() => router.push('/search')}

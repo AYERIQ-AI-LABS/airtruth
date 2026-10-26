@@ -168,7 +168,7 @@
       "use": "Use this monitor",
       "away": "{{distance}} away",
       "from": "{{distance}} from {{name}}",
-      "full": "You have 10 saved places. Remove one in Places to use this monitor.",
+      "full": "You have {{max}} saved places. Remove one in Places to use this monitor.",
       "failed": "Could not save this monitor as a place.",
       "bannerLabel": "The last reading is more than {{minutes}} minutes old. The monitor may be down."
     },
@@ -200,7 +200,8 @@
       "away": "{{band}} · {{distance}} away",
       "search": "Search another city",
       "hostPrompt": "Want coverage here?",
-      "host": "Host a monitor"
+      "host": "Host a monitor",
+      "full": "You have {{max}} saved places. Remove one in Places to add this city."
     },
     "error": {
       "retry": "Try again"

@@ -691,3 +691,16 @@ test.each([
   await fireEvent.press(screen.getByRole('button', { name: 'Use my location' }));
   expect(usePlaces.getState().selectedKey).toBe(expected === null ? null : place.key);
 });
+
+// Review pass 1, #6, #18: a full list says so for a city, with MAX_PLACES in the copy.
+test('opening the nearest city at 10 places shows the city limit and saves nothing', async () => {
+  for (let i = 0; i < 10; i += 1) {
+    usePlaces.getState().add({ kind: 'point', name: `P${i}`, lat: 20 + i, lon: 77, alerts: false });
+  }
+  await show(stateFor([crri()], null, {}, SHIMLA));
+  await fireEvent.press(screen.getByRole('button', { name: 'Delhi, AQI 412, Severe' }));
+  expect(
+    screen.getByText('You have 10 saved places. Remove one in Places to add this city.'),
+  ).toBeOnTheScreen();
+  expect(usePlaces.getState().places).toHaveLength(10);
+});
