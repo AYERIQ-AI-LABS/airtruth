@@ -59,10 +59,14 @@ export interface BestWindow {
   band: Band;
 }
 
-/** Splits normalised points into runs wherever adjacent points are over `RUN_GAP_MINUTES` apart. */
-function runs(points: readonly Point[]): Point[][] {
-  const out: Point[][] = [];
-  let current: Point[] = [];
+/**
+ * Splits points sorted by time (`recentPoints` or `trendDay` output) into runs wherever adjacent
+ * readings are over `RUN_GAP_MINUTES` apart. `bestWindow` searches within these runs, and the
+ * app's chart breaks its line at the same places, so the two can never disagree about an outage.
+ */
+export function splitRuns<P extends Point>(points: readonly P[]): P[][] {
+  const out: P[][] = [];
+  let current: P[] = [];
   for (const p of points) {
     const prev = current.at(-1);
     if (prev && p.t.getTime() - prev.t.getTime() > RUN_GAP_MINUTES * MINUTE_MS) {
@@ -98,7 +102,7 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
     last: Point;
   }
   let best: Span | null = null;
-  for (const run of runs(points)) {
+  for (const run of splitRuns(points)) {
     const prefix = [0];
     for (const p of run) prefix.push((prefix.at(-1) ?? 0) + p.aqi);
     for (const [i, first] of run.entries()) {

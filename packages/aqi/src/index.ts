@@ -95,6 +95,7 @@ export {
   pointsFromRows,
   recentPoints,
   RUN_GAP_MINUTES,
+  splitRuns,
   TREND_MATCH_MINUTES,
   trendArrow,
   trendDay,
