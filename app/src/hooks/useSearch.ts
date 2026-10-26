@@ -6,6 +6,10 @@ import { useStationsSnapshot } from './useNearest';
 export interface UseSearch extends SearchResults {
   /** `loading` before any data, `error` when the first load failed, else `ready`. */
   status: 'loading' | 'error' | 'ready';
+  /** A refresh failed and the results are from cached data (Now's D8; review pass 1, M5). */
+  offline: boolean;
+  /** When the shown data was fetched, epoch ms; null before any data. */
+  fetchedAt: number | null;
   retry(): void;
 }
 
@@ -19,8 +23,10 @@ export function useSearch(query: string): UseSearch {
   const results = useMemo(() => (index ? search(index, query) : EMPTY_RESULTS), [index, query]);
   const status = snapshot ? 'ready' : stations.status === 'error' ? 'error' : 'loading';
   const { refetch } = stations;
+  const offline = snapshot !== null && stations.status === 'error';
+  const fetchedAt = snapshot?.fetchedAt ?? null;
   return useMemo(
-    () => ({ ...results, status, retry: () => void refetch() }),
-    [results, status, refetch],
+    () => ({ ...results, status, offline, fetchedAt, retry: () => void refetch() }),
+    [results, status, offline, fetchedAt, refetch],
   );
 }

@@ -334,37 +334,6 @@ describe('places', () => {
     });
   });
 
-  describe('relocate (Task 15, D8)', () => {
-    test('moves a saved point and persists it', () => {
-      const store = make(sequence('here'));
-      store.getState().add(point(0));
-      store.getState().relocate('here', { lat: 12.97, lon: 77.59 });
-      expect(store.getState().places[0]).toMatchObject({ key: 'here', lat: 12.97, lon: 77.59 });
-      expect(make().getState().places[0]).toMatchObject({ lat: 12.97, lon: 77.59 });
-    });
-
-    test('ignores a station, a city and an unknown key', () => {
-      const store = make();
-      store.getState().add(station);
-      store.getState().add(delhi());
-      const before = store.getState().places;
-      for (const p of before) store.getState().relocate(p.key, { lat: 10, lon: 10 });
-      store.getState().relocate('nope', { lat: 10, lon: 10 });
-      expect(store.getState().places).toEqual(before);
-    });
-
-    test.each([
-      ['NaN', { lat: Number.NaN, lon: 77 }],
-      ['lat 91', { lat: 91, lon: 77 }],
-      ['lon -181', { lat: 28, lon: -181 }],
-    ])('throws PlaceInvalidError for %s and keeps the old position', (_, at) => {
-      const store = make(sequence('here'));
-      const before = store.getState().add(point(0));
-      expect(() => store.getState().relocate('here', at)).toThrow(PlaceInvalidError);
-      expect(store.getState().places[0]).toEqual(before);
-    });
-  });
-
   test('places and selection survive store re-creation', () => {
     const store = make();
     store.getState().add(station);

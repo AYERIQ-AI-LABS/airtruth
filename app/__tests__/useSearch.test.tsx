@@ -48,3 +48,15 @@ test('the same query over the same snapshot returns the same result lists', asyn
   await rerender({});
   expect(result.current.stations).toBe(first);
 });
+
+// Review pass 1, M5: a failed refresh over cached data, as Now's offline (Task 14, D8).
+test('offline when the refetch failed with a snapshot shown, with its fetch time', async () => {
+  give(snapshot, 'error');
+  const { result, rerender } = await renderHook(() => useSearch('vasant'));
+  expect(result.current.status).toBe('ready');
+  expect(result.current.offline).toBe(true);
+  expect(result.current.fetchedAt).toBe(snapshot.fetchedAt);
+  give(snapshot, 'success');
+  await rerender({});
+  expect(result.current.offline).toBe(false);
+});

@@ -1,16 +1,18 @@
 import '../src/i18n';
 
-import { cityGroups, MAX_PLACES, type Station } from '@airtruth/aqi';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { cityAverage, cityGroups, MAX_PLACES, type Station } from '@airtruth/aqi';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import { BUNDLED_PROVIDERS } from '../src/api/providers';
 import { useProviders } from '../src/api/queries';
 import { useLocation } from '../src/hooks/useLocation';
 import { useStationsSnapshot } from '../src/hooks/useNearest';
 import type { LocationSnapshot } from '../src/store/location';
-import { usePlaces, type NewPlace } from '../src/store/places';
-import { HOME, northOf, seen, snap, station } from '../test/stations';
+import en from '../src/i18n/en.json';
+import { usePlaces } from '../src/store/places';
+import { HOME, northOf, NOW, seen, snap, station } from '../test/stations';
 
 // Router screens load on first use; see layoutGate.test.tsx (Task 14).
 jest.setTimeout(20_000);
@@ -29,6 +31,15 @@ jest.mock('../src/api/queries', () => ({
   useLast24h: () => ({ data: undefined }),
   useProviders: jest.fn(),
 }));
+// A phone with a 3-button navigation bar (device check F2).
+const INSET_BOTTOM = 48;
+jest.mock('react-native-safe-area-context', () => {
+  const actual = jest.requireActual('react-native-safe-area-context');
+  return {
+    ...actual,
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 48, left: 0 }),
+  };
+});
 const mockBack = jest.fn();
 jest.mock('expo-router', () => {
   const actual = jest.requireActual('expo-router');
@@ -103,11 +114,14 @@ test('"vasant" shows the Delhi heading with its stations, and no Bengaluru one',
   expect(screen.getByRole('header', { name: 'Delhi · 2 matches' })).toBeTruthy();
   expect(screen.getByText('Vasant Kunj')).toBeTruthy();
   expect(screen.getByText('Vasant Vihar, Sector A')).toBeTruthy();
-  expect(screen.getByText('AirView+ · community sensor')).toBeTruthy();
+  // The band is named in text next to its colour (review pass 1, I1).
+  expect(screen.getByText('AirView+ · community sensor · Satisfactory')).toBeTruthy();
+  expect(screen.getByText('CPCB · reference station · Very Poor')).toBeTruthy();
   expect(screen.queryByText('Silk Board')).toBeNull();
   // The Cities section offers Delhi itself.
   expect(screen.getByRole('header', { name: 'Cities' })).toBeTruthy();
-  expect(screen.getByText('3 reporting monitors')).toBeTruthy();
+  const delhi = cityAverage(cityGroups([kunj, vihar, crri], new Date(NOW))[0]!)!;
+  expect(screen.getByText(`${en.bands[delhi.aqi.band].name} · 3 reporting monitors`)).toBeTruthy();
 });
 
 test('selecting a station adds a station place, selects it and goes back', async () => {
@@ -145,7 +159,8 @@ test('selecting a city adds a city place at its centroid and selects it', async 
 test('a city with only stale monitors reads "No current reading" and can be saved', async () => {
   await open();
   await type('kolar');
-  const row = screen.getByRole('button', { name: /^Kolar, no reading/ });
+  // "No reading" is said once (review pass 1, N1).
+  const row = screen.getByRole('button', { name: 'Kolar, no reading' });
   expect(within(row).getByText('No current reading')).toBeTruthy();
   await fireEvent.press(row);
   expect(selected()).toMatchObject({ kind: 'city', city: 'Kolar', lat: 13.1, lon: 78.1 });
@@ -182,73 +197,149 @@ test('at 10 places the limit shows, nothing is selected and the modal stays', as
   expect(mockBack).not.toHaveBeenCalled();
 });
 
+// D8 as changed by the owner on 26 October (option c): the row saves nothing; it
+// shows the live current location on Now, as the pinned Places row does.
 describe('Use my current location (D8)', () => {
   const useCurrent = () => screen.getByRole('button', { name: 'Use my current location' });
-  const current = (): NewPlace | undefined =>
-    places().find((p) => p.kind === 'point' && p.name === 'Current location');
+  const granted = (over: Partial<LocationSnapshot> = {}): LocationSnapshot => ({
+    status: 'granted',
+    coords: BENGALURU,
+    canAskAgain: true,
+    locating: false,
+    servicesEnabled: true,
+    ...over,
+  });
+  const selectHome = () =>
+    usePlaces.getState().addAndSelect({
+      kind: 'point',
+      name: 'Home',
+      lat: HOME.lat,
+      lon: HOME.lon,
+      alerts: false,
+    });
 
-  test('with a fix it adds a point "Current location" there and selects it', async () => {
+  test('granted: Now follows the live location, nothing is saved, the modal closes', async () => {
+    selectHome();
     await open();
     await fireEvent.press(useCurrent());
-    expect(selected()).toMatchObject({ kind: 'point', name: 'Current location', ...HOME });
+    expect(usePlaces.getState().selectedKey).toBeNull();
+    expect(places()).toHaveLength(1);
     expect(request).not.toHaveBeenCalled();
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  test('tapped again elsewhere it moves that point instead of adding one', async () => {
-    await open();
-    await fireEvent.press(useCurrent());
-    const elsewhere = northOf(HOME, 40);
-    location({ coords: elsewhere });
-    await open();
-    await fireEvent.press(useCurrent());
-    expect(places()).toHaveLength(1);
-    expect(current()).toMatchObject(elsewhere);
-    expect(selected()).toMatchObject(elsewhere);
-  });
-
-  test('without a fix it asks, and uses the fix the answer brings', async () => {
+  test.each([
+    ['a grant', granted()],
+    // Permission granted but the first fix outlasted the wait: Now finds it (Task 14, D10).
+    ['a grant whose fix is late', granted({ status: 'unavailable', coords: null })],
+  ])('not granted: it asks, and %s shows the live location', async (_, answer) => {
+    selectHome();
     location({ status: 'denied', coords: null });
-    request.mockResolvedValue({
-      status: 'granted',
-      coords: BENGALURU,
-      canAskAgain: true,
-      locating: false,
-      servicesEnabled: true,
-    });
+    request.mockResolvedValue(answer);
     await open();
     await fireEvent.press(useCurrent());
     expect(request).toHaveBeenCalledTimes(1);
-    expect(selected()).toMatchObject({ kind: 'point', ...BENGALURU });
+    expect(usePlaces.getState().selectedKey).toBeNull();
+    expect(places()).toHaveLength(1);
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   test.each([
     [
       'denied for good',
-      { status: 'denied', canAskAgain: false },
+      { status: 'denied', coords: null, canAskAgain: false },
+      'Location permission is off for AirTruth.',
+    ],
+    // Declining the prompt just now is also a denial; Now's "Use my location" copy does
+    // not fit here (review pass 1, M2).
+    [
+      'declined, may ask again',
+      { status: 'denied', coords: null, canAskAgain: true },
       'Location permission is off for AirTruth.',
     ],
     [
       'services off',
-      { status: 'unavailable', servicesEnabled: false },
+      { status: 'unavailable', coords: null, servicesEnabled: false },
       'Location is turned off on this phone.',
     ],
-    ['no fix', { status: 'unavailable', servicesEnabled: true }, 'Could not find your location.'],
-  ] as const)('%s: it says why and saves nothing', async (_, answer, message) => {
+  ] as const)('%s: it says why, keeps the selection and stays open', async (_, answer, message) => {
+    selectHome();
+    const key = usePlaces.getState().selectedKey;
     location({ status: 'denied', coords: null });
-    request.mockResolvedValue({
-      coords: null,
-      canAskAgain: true,
-      locating: false,
-      servicesEnabled: true,
-      ...answer,
-    });
+    request.mockResolvedValue(granted(answer));
     await open();
     await fireEvent.press(useCurrent());
     expect(screen.getByText(message)).toBeTruthy();
-    expect(places()).toHaveLength(0);
+    // Announced by TalkBack when it appears (review pass 1, M3).
+    expect(screen.getByText(message).props.accessibilityLiveRegion).toBe('polite');
+    expect(usePlaces.getState().selectedKey).toBe(key);
     expect(mockBack).not.toHaveBeenCalled();
   });
+
+  // Review pass 1, M7: the modal closed while the prompt was open.
+  test('an answer that arrives after the modal closed changes nothing', async () => {
+    selectHome();
+    const key = usePlaces.getState().selectedKey;
+    location({ status: 'denied', coords: null });
+    let answer: ((s: LocationSnapshot) => void) | null = null;
+    request.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const view = await open();
+    await fireEvent.press(useCurrent());
+    expect(request).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    await act(async () => answer?.(granted()));
+    expect(usePlaces.getState().selectedKey).toBe(key);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+});
+
+test('the limit message is announced (review pass 1, M3)', async () => {
+  for (let i = 0; i < MAX_PLACES; i++) {
+    usePlaces.getState().add({ kind: 'point', name: `Q${i}`, lat: 20 + i, lon: 77, alerts: false });
+  }
+  await open();
+  await type('vasant kunj');
+  await fireEvent.press(screen.getByRole('button', { name: /^Vasant Kunj, AQI/ }));
+  expect(
+    screen.getByText('You have 10 saved places. Remove one in Places to add another.').props
+      .accessibilityLiveRegion,
+  ).toBe('polite');
+});
+
+// Review pass 1, M5: cached results after a failed refresh say how old they are.
+test('a failed refresh over cached data shows when it was loaded, with Try again', async () => {
+  stations(STATIONS, 'error');
+  await open();
+  expect(screen.getByText('Could not refresh. Showing data loaded at 5:30 pm.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await type('vasant kunj');
+  expect(screen.getByRole('button', { name: /^Vasant Kunj, AQI/ })).toBeTruthy();
+});
+
+test('fresh data shows no could-not-refresh banner', async () => {
+  await open();
+  expect(screen.queryByText(/Could not refresh/)).toBeNull();
+});
+
+// Review pass 1, M6: two same-name cities get headings told apart by a station.
+test('same-name city sections have distinct headings', async () => {
+  const maharashtra = station({
+    name: 'Rachnakar Colony',
+    city: 'Aurangabad',
+    lat: 19.88,
+    lon: 75.34,
+  });
+  const bihar = station({ name: 'Gurdeo Nagar', city: 'Aurangabad', lat: 24.75, lon: 84.37 });
+  stations([maharashtra, bihar]);
+  await open();
+  await type('aurangabad');
+  expect(
+    screen.getByRole('header', { name: 'Aurangabad near Rachnakar Colony · 1 match' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('header', { name: 'Aurangabad near Gurdeo Nagar · 1 match' }),
+  ).toBeTruthy();
 });
 
 test('loading, no data with Try again, and no match', async () => {
@@ -298,4 +389,22 @@ test('/search is a modal over the tabs with the "Add a place" header', async () 
   expect(modal[0]!.props.stackPresentation).toBe('modal');
   expect(hosts(root, 'RNSScreen').map((h) => h.props.screenId)).toContain('(tabs):0-0');
   expect(screen.getByLabelText('Search cities and monitors')).toBeTruthy();
+});
+
+// Device check F1: someone typing a city name sees the city before its stations.
+test('the Cities section comes before the station sections', async () => {
+  await open();
+  await type('delhi');
+  const headers = screen.getAllByRole('header').map((h) => h.props.children as string);
+  const cities = headers.indexOf('Cities');
+  const stationsHeading = headers.findIndex((h) => /^Delhi · \d+ matches$/.test(h));
+  expect(cities).toBeGreaterThanOrEqual(0);
+  expect(stationsHeading).toBeGreaterThan(cities);
+});
+
+// Device check F2: the end of the list clears the Android navigation bar.
+test('the results scroll clear of the bottom inset', async () => {
+  await open();
+  const style = StyleSheet.flatten(screen.getByTestId('search-scroll').props.contentContainerStyle);
+  expect(style.paddingBottom).toBeGreaterThanOrEqual(INSET_BOTTOM);
 });
