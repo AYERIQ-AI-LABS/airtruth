@@ -24,14 +24,14 @@ jest.mock('expo-crypto', () => ({
 // version and app.json's extra (the config public key) were missing in every
 // test. Give it app.json's expo object, as a device build has (Task 11b, P10).
 // extra.workerUrl stays absent, so WORKER_URL stays null.
+// The real object's getters are non-configurable, so expoConfig cannot be
+// redefined on it. The mock is an object whose prototype is the real one: its
+// other getters (manifest, manifest2, expoGoConfig, easConfig) stay lazy and are
+// never evaluated or copied (first code review, M9).
 jest.mock('expo-constants', () => {
   const actual = jest.requireActual('expo-constants');
-  const expoConfig = require('./app.json').expo;
-  return {
-    __esModule: true,
-    ...actual,
-    default: Object.assign(Object.create(Object.getPrototypeOf(actual.default)), actual.default, {
-      expoConfig,
-    }),
-  };
+  const constants = Object.create(actual.default, {
+    expoConfig: { value: require('./app.json').expo, enumerable: true },
+  });
+  return { ...actual, __esModule: true, default: constants };
 });

@@ -1,12 +1,16 @@
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
 import * as Font from 'expo-font';
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { createMMKV } from 'react-native-mmkv';
 
 import appJson from '../app.json';
 import { WORKER_URL } from '../src/api/config';
+import { CONFIG_PUBLIC_KEY } from '../src/config/remote';
+import { verifyConfigSignature } from '../src/config/verify';
 import { APP_VERSION, extra } from '../src/platform/constants';
+import { newConfigKeyPair, SEEDED_BODY } from '../test/configFakes';
 
 // jest.setup.js stubs only what @expo/vector-icons needs; the rest of expo-font
 // must stay real, or later code using it fails with "is not a function".
@@ -47,4 +51,26 @@ test('expoConfig under Jest is app.json: version 1.0.0, the real public key, no 
 test('@noble/ed25519 and @noble/hashes import under Jest', () => {
   expect(typeof ed.verify).toBe('function');
   expect(typeof sha512).toBe('function');
+});
+
+// First code review, M9: the mock adds only expoConfig, on an object whose
+// prototype is the real Constants, so the real getters stay lazy and untouched.
+test('expo-constants inherits from the real default object and adds only expoConfig', () => {
+  const actual = jest.requireActual<{ default: typeof Constants }>('expo-constants').default;
+  expect(Object.getPrototypeOf(Constants)).toBe(actual);
+  expect(Object.getOwnPropertyNames(Constants)).toEqual(['expoConfig']);
+  expect(Object.getOwnPropertyDescriptor(Constants, 'expoConfig')?.value).toBe(appJson.expo);
+});
+
+// First code review, M9: under Jest the provider's default public key is the
+// real app key, which refuses every test-signed config. A provider test that
+// forgot its key would see the bundled default; TestRemoteConfigProvider
+// makes the test key a required prop. This pins why it exists.
+test('a test-signed config does not verify under the default public key', async () => {
+  const key = await newConfigKeyPair();
+  expect(CONFIG_PUBLIC_KEY).not.toBe(key.publicKey);
+  expect(verifyConfigSignature(SEEDED_BODY, await key.sign(SEEDED_BODY), CONFIG_PUBLIC_KEY)).toBe(
+    false,
+  );
+  expect(verifyConfigSignature(SEEDED_BODY, await key.sign(SEEDED_BODY), key.publicKey)).toBe(true);
 });
