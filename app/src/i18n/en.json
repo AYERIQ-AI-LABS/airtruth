@@ -216,5 +216,25 @@
   "placeholders": {
     "search": "Search",
     "share": "Share"
+  },
+  "explainer": {
+    "title": "The Indian AQI scale",
+    "subtitle": "Central Pollution Control Board",
+    "range": "{{min}}–{{max}}",
+    "rangeTop": "{{min}}–{{max}}+",
+    "rowLabel": "{{band}}, AQI {{range}}. {{meaning}}",
+    "pm25Title": "What is PM2.5?",
+    "pm25Body": "PM2.5 is particles 2.5 micrometres across or smaller, far thinner than a hair. They are small enough to reach deep into the lungs, and the finest pass into the blood.",
+    "othersTitle": "The other pollutants",
+    "pollutants": {
+      "pm10": "PM10: particles 10 micrometres across or smaller, such as dust from roads and building work.",
+      "no2": "NO2: nitrogen dioxide, mostly from vehicle exhaust and burning fuel.",
+      "so2": "SO2: sulphur dioxide, from burning coal and oil.",
+      "co": "CO: carbon monoxide, from fuel that does not burn completely.",
+      "o3": "O3: ground-level ozone, formed when sunlight acts on other pollutants.",
+      "nh3": "NH3: ammonia, mostly from farming and waste."
+    },
+    "note": "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ.",
+    "capped": "Readings above the top of the scale show as 500+."
   }
 }
