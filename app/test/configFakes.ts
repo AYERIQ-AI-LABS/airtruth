@@ -1,3 +1,7 @@
+import { createElement, type ReactNode } from 'react';
+
+import { RemoteConfigProvider } from '../src/config/useRemoteConfig';
+
 // Remote-config signing for tests, made exactly as worker/src/config.ts signs:
 // WebCrypto Ed25519 over the body's UTF-8 bytes, base64url without padding.
 // Jest's environment has crypto.subtle (Hermes does not; the app verifies with
@@ -59,3 +63,63 @@ export const RFC8032_TEST1 = {
 /** The worker's seeded config text (worker/migrations/0001_init.sql). */
 export const SEEDED_BODY =
   '{"version":1,"minAppVersion":"1.0.0","dataPath":"direct","defaultMapEngine":"google","maintenanceMessage":null,"flags":{}}';
+
+/**
+ * RemoteConfigProvider with the test key. Under Jest the provider's default
+ * public key is the real app key (jest.setup.js), which refuses every
+ * test-signed config; a test that forgot `publicKey` would silently see the
+ * bundled default. This helper makes the key a required prop (review M9).
+ */
+export function TestRemoteConfigProvider({
+  configKey,
+  appVersion = '1.0.0',
+  children,
+}: {
+  configKey: ConfigKeyPair;
+  appVersion?: string | null;
+  children?: ReactNode;
+}) {
+  return createElement(
+    RemoteConfigProvider,
+    { publicKey: configKey.publicKey, appVersion },
+    children,
+  );
+}
+
+interface IdleGlobals {
+  requestIdleCallback?: unknown;
+  cancelIdleCallback?: unknown;
+}
+
+/**
+ * Installs fake requestIdleCallback and cancelIdleCallback (Jest's environment
+ * has neither). The provider's first check waits for the idle callback (D9),
+ * so tests run the queue by hand with `run`. Call `restore` in afterEach.
+ */
+export function fakeIdleCallbacks() {
+  const g = globalThis as IdleGlobals;
+  const had = { request: 'requestIdleCallback' in g, cancel: 'cancelIdleCallback' in g };
+  const saved = { request: g.requestIdleCallback, cancel: g.cancelIdleCallback };
+  const queue: (() => void)[] = [];
+  const request = jest.fn((cb: () => void, _opts?: { timeout?: number }) => {
+    queue.push(cb);
+    return queue.length;
+  });
+  const cancel = jest.fn();
+  g.requestIdleCallback = request;
+  g.cancelIdleCallback = cancel;
+  return {
+    queue,
+    request,
+    cancel,
+    run: () => {
+      for (const cb of queue.splice(0)) cb();
+    },
+    restore: () => {
+      if (had.request) g.requestIdleCallback = saved.request;
+      else delete g.requestIdleCallback;
+      if (had.cancel) g.cancelIdleCallback = saved.cancel;
+      else delete g.cancelIdleCallback;
+    },
+  };
+}

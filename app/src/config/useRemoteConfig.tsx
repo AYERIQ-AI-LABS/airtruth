@@ -53,7 +53,7 @@ export function RemoteConfigProvider({
   publicKey = CONFIG_PUBLIC_KEY,
   appVersion = APP_VERSION,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   publicKey?: string | null;
   appVersion?: string | null;
 }) {
@@ -85,14 +85,22 @@ export function RemoteConfigProvider({
         if (!mounted.current || JSON.stringify(next) === JSON.stringify(prev)) return;
         current.current = next;
         setConfig(next);
-        if (next.dataPath !== prev.dataPath) {
-          void client.invalidateQueries({ queryKey: ['stations'] });
-        }
       })
       .finally(() => {
         inFlight.current = null;
       });
-  }, [deps, appVersion, client]);
+  }, [deps, appVersion]);
+
+  // A new data path refetches the stations on that path. This runs after the
+  // commit, when useAllStations' observer (a child, whose effects run first)
+  // already holds the queryFn for the new path. Invalidating straight after
+  // setConfig would refetch with the old one (first code review, I1).
+  const pathSeen = useRef(config.dataPath);
+  useEffect(() => {
+    if (pathSeen.current === config.dataPath) return;
+    pathSeen.current = config.dataPath;
+    void client.invalidateQueries({ queryKey: ['stations'] });
+  }, [config.dataPath, client]);
 
   useEffect(() => {
     mounted.current = true;
