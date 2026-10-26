@@ -123,7 +123,8 @@ function DeleteAction({
       testID="delete-action"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={shown}
+      // A row, so the button stretches to the card's full height (review pass 2, N-M1).
+      style={[styles.action, shown]}
     >
       <Pressable
         accessibilityRole="button"
@@ -138,7 +139,9 @@ function DeleteAction({
 }
 
 const styles = StyleSheet.create({
+  action: { flexDirection: 'row' },
   delete: {
+    alignSelf: 'stretch',
     minWidth: 88,
     minHeight: 44,
     marginTop: 8,

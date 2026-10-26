@@ -118,6 +118,10 @@ describe('PlaceListRow', () => {
     const style = StyleSheet.flatten(button.props.style);
     expect(style.minWidth).toBeGreaterThanOrEqual(44);
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
+    // Fills the card's height on a wrapped, three-line row (review pass 2, N-M1).
+    expect(style.alignSelf).toBe('stretch');
+    const wrapper = screen.getByTestId('delete-action', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(wrapper.props.style).flexDirection).toBe('row');
     expect(screen.getByText('Delete', { includeHiddenElements: true })).toBeTruthy();
     await fireEvent.press(button);
     expect(p.onDelete).not.toHaveBeenCalled();
