@@ -182,8 +182,8 @@ test('a current fix slower than 10 s with no earlier fix: unavailable with servi
   const { store } = setup(fakePlatform({ currentFix: jest.fn(() => slow.promise) }));
   const pending = store.getState().start();
   await jest.advanceTimersByTimeAsync(FIX_TIMEOUT_MS - 1);
-  expect(store.getState().status).toBe('granted');
-  expect(store.getState().locating).toBe(true);
+  // Review 1, I7: the status turns granted only when a fix lands.
+  expect(store.getState()).toMatchObject({ status: 'idle', locating: true, coords: null });
   await jest.advanceTimersByTimeAsync(1);
   await expect(pending).resolves.toMatchObject({
     status: 'unavailable',
@@ -309,6 +309,13 @@ test('permission revoked while in the background: denied and coords cleared', as
   appState.go('active');
   await flush();
   expect(store.getState()).toMatchObject({ status: 'denied', coords: null, canAskAgain: false });
+  // Review 1, I4: re-granted, the old fix is gone, so a new one is taken rather than reused.
+  platform.getPermission.mockResolvedValue(GRANTED);
+  appState.go('background');
+  appState.go('active');
+  await flush();
+  expect(platform.currentFix).toHaveBeenCalledTimes(2);
+  expect(store.getState()).toMatchObject({ status: 'granted', coords: { lat: 28.7, lon: 77.1 } });
 });
 
 test('foregrounding while the permission prompt is open does not override it', async () => {
@@ -391,5 +398,137 @@ test("a refresh during a request's current fix joins it", async () => {
   slow.resolve(fixAt(NOW, 19.07, 72.88));
   await expect(pull).resolves.toMatchObject({ coords: { lat: 19.07, lon: 72.88 } });
   await tap;
+  expect(platform.currentFix).toHaveBeenCalledTimes(1);
+});
+
+// --- Review pass 1 ---------------------------------------------------------------
+
+/** Every status the store passes through from now on. */
+function statuses(store: ReturnType<typeof setup>['store']) {
+  const seenStatuses: string[] = [];
+  store.subscribe((s) => seenStatuses.push(s.status));
+  return seenStatuses;
+}
+
+test('I7: with services off, neither start nor a foreground ever reads granted', async () => {
+  const platform = fakePlatform({ servicesEnabled: jest.fn(async () => false) });
+  const { store, appState } = setup(platform);
+  const log = statuses(store);
+  await store.getState().start();
+  appState.go('background');
+  appState.go('active');
+  await flush();
+  expect(platform.servicesEnabled).toHaveBeenCalledTimes(2);
+  expect(log).not.toContain('granted');
+  expect(store.getState()).toMatchObject({ status: 'unavailable', servicesEnabled: false });
+});
+
+test('I2: a permission read that lands while the prompt is open does not override it', async () => {
+  const read = deferred<Permission>();
+  const ask = deferred<Permission>();
+  const platform = fakePlatform({
+    getPermission: jest.fn(() => read.promise),
+    requestPermission: jest.fn(() => ask.promise),
+  });
+  const { store } = setup(platform);
+  const started = store.getState().start();
+  const tap = store.getState().request();
+  read.resolve(UNDETERMINED);
+  await flush();
+  expect(store.getState().status).toBe('asking');
+  ask.resolve(GRANTED);
+  await expect(tap).resolves.toMatchObject({ status: 'granted', coords: { lat: 28.7, lon: 77.1 } });
+  await started;
+});
+
+test('I3: a revoke during the request-mode services read survives it', async () => {
+  const svc = deferred<boolean>();
+  const platform = fakePlatform({
+    servicesEnabled: jest.fn(() => svc.promise),
+    currentFix: jest.fn(async () => {
+      throw new Error('no fix');
+    }),
+  });
+  const { store, appState } = setup(platform);
+  const tap = store.getState().request();
+  await flush();
+  expect(platform.servicesEnabled).toHaveBeenCalledTimes(1);
+  platform.getPermission.mockResolvedValue(BLOCKED);
+  appState.go('active');
+  await flush();
+  expect(store.getState().status).toBe('denied');
+  svc.resolve(false);
+  await tap;
+  expect(store.getState()).toMatchObject({ status: 'denied', coords: null });
+});
+
+test('M15: a late fix is dropped after a revoke', async () => {
+  const slow = deferred<Fix>();
+  const { store, platform, appState } = setup(
+    fakePlatform({ currentFix: jest.fn(() => slow.promise) }),
+  );
+  const first = store.getState().start();
+  await jest.advanceTimersByTimeAsync(FIX_TIMEOUT_MS);
+  await first;
+  platform.getPermission.mockResolvedValue(BLOCKED);
+  appState.go('background');
+  appState.go('active');
+  await flush();
+  slow.resolve(fixAt(NOW, 19.07, 72.88));
+  await flush();
+  expect(store.getState()).toMatchObject({ status: 'denied', coords: null });
+});
+
+test('M15: a late fix is dropped after dispose', async () => {
+  const slow = deferred<Fix>();
+  const { store } = setup(fakePlatform({ currentFix: jest.fn(() => slow.promise) }));
+  const first = store.getState().start();
+  await jest.advanceTimersByTimeAsync(FIX_TIMEOUT_MS);
+  await first;
+  store.dispose();
+  slow.resolve(fixAt(NOW, 19.07, 72.88));
+  await flush();
+  expect(store.getState()).toMatchObject({ status: 'unavailable', coords: null });
+});
+
+test('M8: a superseded start() resolves with the superseding locate, not early', async () => {
+  const lookup = deferred<Fix | null>();
+  const current = deferred<Fix>();
+  const platform = fakePlatform({
+    lastKnownFix: jest.fn(() => lookup.promise),
+    currentFix: jest.fn(() => current.promise),
+  });
+  const { store } = setup(platform);
+  let started: unknown;
+  void store
+    .getState()
+    .start()
+    .then((s) => (started = s));
+  await flush();
+  const tap = store.getState().request();
+  await flush();
+  lookup.resolve(null);
+  await flush();
+  expect(started).toBeUndefined();
+  current.resolve(fixAt(NOW, 19.07, 72.88));
+  await tap;
+  await flush();
+  expect(started).toMatchObject({
+    status: 'granted',
+    locating: false,
+    coords: { lat: 19.07, lon: 72.88 },
+  });
+});
+
+test('M9: a second tap while the prompt is open shares the first request', async () => {
+  const ask = deferred<Permission>();
+  const platform = fakePlatform({ requestPermission: jest.fn(() => ask.promise) });
+  const { store } = setup(platform);
+  const first = store.getState().request();
+  const second = store.getState().request();
+  expect(platform.requestPermission).toHaveBeenCalledTimes(1);
+  ask.resolve(GRANTED);
+  await expect(first).resolves.toMatchObject({ status: 'granted' });
+  await expect(second).resolves.toMatchObject({ status: 'granted' });
   expect(platform.currentFix).toHaveBeenCalledTimes(1);
 });

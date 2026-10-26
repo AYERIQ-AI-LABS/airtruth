@@ -49,10 +49,12 @@ export interface LocationDeps {
 /** auto: app open or foreground; refresh: pull to refresh; request: a user tap. */
 type Mode = 'auto' | 'refresh' | 'request';
 /** The locate in flight; `checking` until it starts its current fix. */
-interface Inflight {
+interface Progress {
   phase: 'checking' | 'current';
-  promise: Promise<LocationSnapshot>;
+  /** The locate that superseded this one; its result is this one's too (review 1, M8). */
+  next: Inflight | null;
 }
+type Inflight = Progress & { promise: Promise<LocationSnapshot> };
 
 const INITIAL: LocationSnapshot = {
   status: 'idle',
@@ -62,7 +64,7 @@ const INITIAL: LocationSnapshot = {
   servicesEnabled: true,
 };
 
-function snapshotOf(s: LocationSnapshot): LocationSnapshot {
+function toSnapshot(s: LocationSnapshot): LocationSnapshot {
   const { status, coords, canAskAgain, locating, servicesEnabled } = s;
   return { status, coords, canAskAgain, locating, servicesEnabled };
 }
@@ -93,9 +95,10 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
   let inflight: Inflight | null = null;
   let started: Promise<LocationSnapshot> | null = null;
   let subscription: { remove(): void } | null = null;
+  let asking: Promise<LocationSnapshot> | null = null;
 
   const store = create<LocationState>()((set, get) => {
-    const snapshot = () => snapshotOf(get());
+    const snapshot = () => toSnapshot(get());
 
     const apply = (f: Fix) => {
       fix = f;
@@ -147,14 +150,15 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
           () => undefined,
         );
       }
-      // A tap skipped the services check (so Android could offer its dialog); read it now for the reason.
+      // run() already checked services for auto and refresh. A tap skipped that check, so
+      // Android could offer its dialog; read it now for the reason.
       const enabled =
         mode === 'request' ? await safely(() => platform.servicesEnabled(), true) : true;
       if (gen !== generation) return;
       fail(enabled);
     };
 
-    const run = async (gen: number, mode: Mode, entry: Inflight): Promise<void> => {
+    const run = async (gen: number, mode: Mode, progress: Progress): Promise<void> => {
       if (mode !== 'request') {
         const enabled = await safely(() => platform.servicesEnabled(), true);
         if (gen !== generation) return;
@@ -171,7 +175,7 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
           return;
         }
       }
-      entry.phase = 'current';
+      progress.phase = 'current';
       await currentFix(gen, mode);
     };
 
@@ -185,14 +189,19 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       }
       generation += 1;
       const gen = generation;
+      const previous = inflight;
       set({ locating: true });
-      const entry: Inflight = { phase: 'checking', promise: Promise.resolve(INITIAL) };
+      const progress: Progress = { phase: 'checking', next: null };
+      const promise = run(gen, mode, progress).then(
+        (): Promise<LocationSnapshot> | LocationSnapshot => {
+          if (inflight === entry) inflight = null;
+          return progress.next ? progress.next.promise : snapshot();
+        },
+      );
+      const entry: Inflight = Object.assign(progress, { promise });
+      if (previous) previous.next = entry;
       inflight = entry;
-      entry.promise = run(gen, mode, entry).then(() => {
-        if (inflight === entry) inflight = null;
-        return snapshot();
-      });
-      return entry.promise;
+      return promise;
     };
 
     /** Reads the permission without prompting; locates when granted. */
@@ -208,8 +217,26 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
         revoke(permission.canAskAgain);
         return snapshot();
       }
-      set({ status: 'granted', canAskAgain: permission.canAskAgain });
+      // Review 1, I7: the status turns granted when a fix lands (apply), so a
+      // foreground with services off never flashes Now's loading state.
+      set({ canAskAgain: permission.canAskAgain });
       return locate('auto');
+    };
+
+    const ask = async (): Promise<LocationSnapshot> => {
+      listen();
+      set({ status: 'asking' });
+      const permission = await safely(() => platform.requestPermission(), null);
+      if (permission === null) {
+        set({ status: 'unavailable', locating: false });
+        return snapshot();
+      }
+      if (!permission.granted) {
+        revoke(permission.canAskAgain);
+        return snapshot();
+      }
+      set({ status: 'granted', canAskAgain: permission.canAskAgain });
+      return locate('request');
     };
 
     const listen = () => {
@@ -225,20 +252,13 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
         started ??= check();
         return started;
       },
-      request: async () => {
-        listen();
-        set({ status: 'asking' });
-        const permission = await safely(() => platform.requestPermission(), null);
-        if (permission === null) {
-          set({ status: 'unavailable', locating: false });
-          return snapshot();
-        }
-        if (!permission.granted) {
-          revoke(permission.canAskAgain);
-          return snapshot();
-        }
-        set({ status: 'granted', canAskAgain: permission.canAskAgain });
-        return locate('request');
+      // A second tap while the prompt is open shares the first (review 1, M9): Android
+      // can reject a second concurrent request, which would read as unavailable.
+      request: () => {
+        asking ??= ask().finally(() => {
+          asking = null;
+        });
+        return asking;
       },
       // `unavailable` is a granted permission without a fix, so pull to refresh retries it.
       refresh: async () => {
@@ -262,5 +282,5 @@ export const useLocationStore = createLocationStore();
 
 /** The snapshot fields with useShallow, so app/src/hooks never imports zustand (D21). */
 export function useLocationSnapshot(store: typeof useLocationStore): LocationSnapshot {
-  return store(useShallow(snapshotOf));
+  return store(useShallow(toSnapshot));
 }
