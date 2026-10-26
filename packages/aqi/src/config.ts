@@ -11,11 +11,18 @@ export const CONFIG_MAX_BYTES = 8192;
 /** At most this many flags, so every valid config fits CONFIG_MAX_BYTES. */
 export const MAX_FLAGS = 32;
 
+/**
+ * The two map engines (ADR-2): the app's engine setting and the remote config's
+ * default both take one of these (Task 16, D10).
+ */
+export const MAP_ENGINES = ['google', 'maplibre'] as const;
+export type MapEngine = (typeof MAP_ENGINES)[number];
+
 export const RemoteConfigSchema = z.object({
   version: z.literal(1),
   minAppVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   dataPath: z.enum(['direct', 'proxy']),
-  defaultMapEngine: z.enum(['google', 'maplibre']),
+  defaultMapEngine: z.enum(MAP_ENGINES),
   maintenanceMessage: z.string().min(1).max(280).nullable(),
   // Flag names are identifiers. zod drops a __proto__ key (prototype
   // pollution guard), so such a flag reads as unset.

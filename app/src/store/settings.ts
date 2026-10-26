@@ -2,8 +2,10 @@ import {
   DigestTimeSchema,
   GROUPS,
   InstallIdSchema,
+  MAP_ENGINES,
   THRESHOLD_BANDS,
   type Group,
+  type MapEngine,
 } from '@airtruth/aqi';
 import { z } from 'zod';
 import { create } from 'zustand';
@@ -23,6 +25,8 @@ export interface Settings {
   thresholdBand: ThresholdBand;
   crashReports: boolean;
   onboarded: boolean;
+  /** The user's map engine; undefined follows the remote config's default (Task 16, D10). */
+  mapEngine: MapEngine | undefined;
   /** Generated once per install; the alert registration id (Task 8). */
   installId: string;
 }
@@ -42,6 +46,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'installId'> = {
   thresholdBand: 'very_poor',
   crashReports: false,
   onboarded: false,
+  mapEngine: undefined,
 };
 
 const KEY = 'settings';
@@ -57,6 +62,7 @@ const StoredSettings = z.object({
   thresholdBand: z.enum(THRESHOLD_BANDS).catch(DEFAULT_SETTINGS.thresholdBand),
   crashReports: z.boolean().catch(DEFAULT_SETTINGS.crashReports),
   onboarded: z.boolean().catch(DEFAULT_SETTINGS.onboarded),
+  mapEngine: z.enum(MAP_ENGINES).optional().catch(undefined),
   installId: InstallIdSchema.optional().catch(undefined),
 });
 
