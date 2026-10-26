@@ -18,6 +18,8 @@ import {
 } from '../test/stations';
 
 const t = i18n.t.bind(i18n);
+/** Ages and distances hold together with no-break spaces (device check F5). */
+const nb = (text: string) => text.replace(/ /g, ' ');
 const now = new Date(NOW);
 
 // Severe from PM2.5 278.7, 14 minutes old, 1.8 km north of HOME.
@@ -37,7 +39,7 @@ const at = (stations: Parameters<typeof snap>[0], place: Place | null) =>
 test('a reading: band, distance and age; the summary carries the AQI and monitor', () => {
   const r = at([crri], pointPlace(HOME, 'Home'));
   expect(placeSummary(r)).toEqual({ aqi: severe, ageMinutes: 14, monitor: 'CRRI Mathura Road' });
-  expect(placeDetail(t, r)).toBe('Severe · 1.8 km · 14 min ago');
+  expect(placeDetail(t, r)).toBe(`Severe · ${nb('1.8 km')} · ${nb('14 min ago')}`);
   expect(placeTitle(t, 'Home', r)).toBe('Home · CRRI Mathura Road');
   expect(placeRowLabel(t, 'Home', r, true)).toBe(
     `Home, AQI ${n}, Severe, 14 minutes ago, alerts on`,
@@ -56,13 +58,13 @@ test('the current location is titled with its monitor and has no alerts state', 
 test('a station place keeps its own name and the user’s distance', () => {
   const r = at([crri], stationPlace(crri));
   expect(placeTitle(t, 'CRRI Mathura Road', r)).toBe('CRRI Mathura Road');
-  expect(placeDetail(t, r)).toBe('Severe · 1.8 km · 14 min ago');
+  expect(placeDetail(t, r)).toBe(`Severe · ${nb('1.8 km')} · ${nb('14 min ago')}`);
 });
 
 test('a stale reading says the monitor may be down', () => {
   const old = station({ name: 'Old', pm25: 278.7, last_seen: seen(100) });
   expect(placeDetail(t, at([old], stationPlace(old)))).toBe(
-    'Severe · 0.1 km · 1 h 40 min ago · monitor may be down',
+    `Severe · ${nb('0.1 km')} · ${nb('1 h 40 min ago')} · monitor may be down`,
   );
 });
 
@@ -78,7 +80,7 @@ test('a city: its average, band and age; without one, "No current reading"', () 
   // A city mean has no per-pollutant sub-indices (cityAverage), so compare the AQI.
   expect(placeSummary(r).aqi?.aqi).toBe(severe.aqi);
   expect(placeSummary(r).monitor).toBeNull();
-  expect(placeDetail(t, r)).toBe('City average · Severe · 14 min ago');
+  expect(placeDetail(t, r)).toBe(`City average · Severe · ${nb('14 min ago')}`);
   const none = at([crri], cityPlace('Pune', { lat: 18.52, lon: 73.85 }));
   expect(placeSummary(none)).toEqual({ aqi: null, ageMinutes: null, monitor: null });
   expect(placeDetail(t, none)).toBe('No current reading');
