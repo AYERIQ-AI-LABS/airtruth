@@ -14,5 +14,8 @@ if (!first.includes('(?!(.pnpm|')) {
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['<rootDir>/jest.setup.js'],
+  // Reanimated 4 and react-native-worklets ship .native.ts files that need the
+  // native runtime; their resolver picks the JS implementations under Jest (Task 15).
+  resolver: 'react-native-reanimated/jest/resolver',
   transformIgnorePatterns: [first.replace('(?!(.pnpm|', '(?!(.pnpm|@noble|'), ...rest],
 };

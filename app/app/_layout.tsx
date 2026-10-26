@@ -1,6 +1,8 @@
 import '../src/i18n';
 
 import { Stack, ThemeProvider } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ApiProviders } from '../src/api/ApiProviders';
 import { UpdateRequiredScreen } from '../src/components/UpdateRequired';
@@ -23,12 +25,20 @@ function Root() {
   );
 }
 
+// Gesture handler's root view sits above every screen: Places swipes and drags
+// rows (Task 15), and a gesture outside it is never recognised.
 export default function RootLayout() {
   return (
-    <ApiProviders>
-      <RemoteConfigProvider>
-        <Root />
-      </RemoteConfigProvider>
-    </ApiProviders>
+    <GestureHandlerRootView testID="gesture-root" style={styles.root}>
+      <ApiProviders>
+        <RemoteConfigProvider>
+          <Root />
+        </RemoteConfigProvider>
+      </ApiProviders>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
