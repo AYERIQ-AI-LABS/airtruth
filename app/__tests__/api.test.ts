@@ -417,6 +417,48 @@ describe('ApiProviders with the app storage', () => {
     await view.unmount();
   });
 
+  test('a query whose refetch failed keeps its data in the saved cache', async () => {
+    // Found on the device: offline with a stale cache, the refetch fails, the
+    // query turns "error" with its data kept, and TanStack's default saves
+    // only "success" queries. The next offline start then had no data at all.
+    let failed = false;
+    function Probe() {
+      const client = useQueryClient();
+      clients.push(client);
+      const restoring = useIsRestoring();
+      useEffect(() => {
+        if (restoring) return;
+        client.setQueryData(['providers'], BUNDLED_PROVIDERS);
+        void client
+          .prefetchQuery({
+            queryKey: ['providers'],
+            queryFn: () => Promise.reject(new Error('offline')),
+            staleTime: 0,
+          })
+          .then(() => {
+            failed = true;
+          });
+      }, [client, restoring]);
+      return null;
+    }
+    const view = await render(createElement(ApiProviders, null, createElement(Probe)));
+    await waitFor(() => expect(failed).toBe(true));
+    await waitFor(
+      () => {
+        const saved = JSON.parse(storage.getString('queryCache') ?? '{}') as {
+          clientState?: {
+            queries: { queryKey: unknown[]; state: { status: string; data?: unknown } }[];
+          };
+        };
+        const providers = saved.clientState?.queries.find((q) => q.queryKey[0] === 'providers');
+        expect(providers?.state.status).toBe('error');
+        expect(JSON.stringify(providers?.state.data)).toContain('Aurassure');
+      },
+      { timeout: 3000 },
+    );
+    await view.unmount();
+  });
+
   test('a saved cache is restored on start, so the last result shows offline', async () => {
     const saved = createQueryClient();
     saved.setQueryData(['providers'], [{ id: 'cpcb', name: 'CPCB', attribution: 'From last run' }]);

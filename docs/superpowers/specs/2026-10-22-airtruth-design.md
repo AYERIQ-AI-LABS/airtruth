@@ -106,9 +106,9 @@ States:
 
 - **Loading.** Skeleton of the layout, not a spinner, while the handshake and station list load.
 - **Stale.** Reading older than 90 minutes (owner decision, 23 October: CPCB publishes about an hour behind, so 60 would show on most reference stations): an amber banner "Last reading 2 h ago. The monitor may be down." The number stays visible.
-- **Offline.** No network: the last cached reading, greyed, with "Last seen at 7:14 am. You are offline." Pull to refresh retries.
+- **Offline.** No network: the last cached reading, greyed, with "Last seen at 7:14 am. You are offline." Pull to refresh retries. The monitor shown is the one that was nearest and reporting when the data was fetched, with its real age now, so a cache many hours old still shows its reading under the stale banner instead of "No monitor nearby" (Task 13, D2).
 - **No monitor nearby.** Nothing valid within 25 km: a full-screen state with "No monitor within 25 km of you", the nearest city with coverage and its distance, and buttons to open that city or search.
-- **Location denied.** The place picker opens instead; the header offers "Use my location" which re-asks.
+- **Location denied.** The place picker opens instead; the header offers "Use my location" which re-asks. After a permanent denial the phone will not ask again, so it offers "Open settings" instead. With location services off it says so and offers to turn them on; when no position arrives in time it offers a retry. A position under 10 minutes old is reused rather than taking a new one on every open (#65).
 
 ### 7.2 Places
 
@@ -288,7 +288,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 
 ## 14. Privacy
 
-- Location is used on device to find the nearest monitor. It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
+- Location is used on device to find the nearest monitor. It is kept in memory only, never written to storage, and approximate location is enough: the app accepts an approximate grant on Android and iOS and never asks to upgrade it (Task 13, D11). It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
 - No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data.
 - The privacy policy is a page in the repo, published on GitHub Pages, and linked from both store listings and the About screen.
 

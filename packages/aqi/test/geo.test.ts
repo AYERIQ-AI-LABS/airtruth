@@ -6,9 +6,11 @@ import {
   findCity,
   haversineKm,
   isStale,
+  nearestCity,
   nearestStation,
   parseFeed,
   sameCity,
+  type CityGroup,
   type Located,
   type Station,
 } from '../src';
@@ -225,4 +227,34 @@ test.each([
   ['another name at the same spot', 'Noida', 28.61, 77.21, false],
 ] as const)('sameCity: %s', (_, city, lat, lon, expected) => {
   expect(sameCity({ city: 'Delhi', lat: 28.61, lon: 77.21 }, { city, lat, lon })).toBe(expected);
+});
+
+const groupAt = (city: string, lat: number, lon: number): CityGroup => ({
+  city,
+  centroid: { lat, lon },
+  stations: [],
+});
+
+test('nearestCity picks the group whose centroid is closest and reports the distance', () => {
+  const near = groupAt('Noida', atCrri.lat + 20 / 111.195, atCrri.lon);
+  const far = groupAt('Gurugram', atCrri.lat - 40 / 111.195, atCrri.lon);
+  const best = nearestCity([far, near], atCrri);
+  expect(best?.group).toBe(near);
+  expect(best?.distanceKm).toBeCloseTo(20, 1);
+});
+test('nearestCity finds a group at any distance', () => {
+  const blr = groupAt('Bengaluru', 12.9716, 77.5946);
+  expect(nearestCity([blr], atCrri)?.distanceKm).toBeGreaterThan(1700);
+});
+test('nearestCity keeps input order on equal distance', () => {
+  const a = groupAt('A', atCrri.lat + 0.1, atCrri.lon);
+  const b = groupAt('B', atCrri.lat + 0.1, atCrri.lon);
+  expect(nearestCity([a, b], atCrri)?.group).toBe(a);
+  expect(nearestCity([b, a], atCrri)?.group).toBe(b);
+});
+test('nearestCity returns null for no groups or a non-finite position', () => {
+  expect(nearestCity([], atCrri)).toBeNull();
+  const g = groupAt('Delhi', atCrri.lat, atCrri.lon);
+  expect(nearestCity([g], { lat: NaN, lon: atCrri.lon })).toBeNull();
+  expect(nearestCity([g], { lat: atCrri.lat, lon: Infinity })).toBeNull();
 });

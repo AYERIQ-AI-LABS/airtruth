@@ -13,7 +13,7 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "check:advice": "pnpm --filter @airtruth/aqi check-advice",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "lint:smoke": "node scripts/lint-smoke.mjs",
     "format": "prettier --write .",

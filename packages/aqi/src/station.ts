@@ -210,3 +210,10 @@ export function isReporting(s: Station, now: Date): boolean {
 export function isValidForNearest(s: Station, now: Date): boolean {
   return hasLocation(s) && isReporting(s, now);
 }
+
+/**
+ * Now's stale banner (owner decision, 23 October: CPCB publishes about an hour
+ * behind). Not STALE_MINUTES (120), which still decides whether a station
+ * counts at all; the two stay separate.
+ */
+export const NOW_STALE_MINUTES = 90;
