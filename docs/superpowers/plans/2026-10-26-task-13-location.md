@@ -147,13 +147,35 @@ A second Fable review of the built code (`086ef21`) found 4 Important, 9 Minor a
 | M-6 | Fixed: `prepare` turns a staged target into a `Prepared` value holding its selection, so `compose` has no unreachable branch. |
 | M-7 | The listener's `asking` guard is gone; the one in `check()` stays, pinned by the "foregrounding while the permission prompt is open" test (mutation caught). |
 | M-8 | Fixed, failing test first: a late fix landing during the request-mode services read is not followed by a services-off verdict. |
-| M-9 | The device check is still pending (no device); the PR body says so, and #13's iOS item stays unticked. |
+| M-9 | The device check ran on 26 October; see "Device check". |
 | N-1 | Review ids removed from code comments and test titles; reasons kept; the store cites the plan once. |
 | N-2 | The in-flight `.then` compares `progress`, the object that becomes the entry, so nothing reads `entry` before its declaration. |
 | N-3 | Applied as ruled: `distanceKm = haversineKm(coords, at)`, so a station without feed coordinates is measured to its saved position. D5 updated. Two tests moved to the new behaviour. |
 | N-4 | `useLocation` returns a memoised object. The subject is keyed on the fields it reads rather than the whole location (M-4). |
 | N-5 | Property: across random stations and clocks, `resolvePlaceReading` picks the same station at any `now`, and the memoised path agrees. Mutation (selecting as of the live clock) caught. |
 | N-6 | The interface comment says D21, as the code does. |
+
+## Device check (26 October)
+
+On the OnePlus EB2101 (Android 13) development build, with Metro serving this branch and a temporary debug view in `app/app/(tabs)/index.tsx` (state JSON, `request()`, `refresh()` and `refetch()` buttons, a timestamped log; reverted afterwards). OnePlus refuses `pm revoke`, `pm clear`, `settings put global` and `cmd location set-location-enabled` from adb, so the permission and location-services changes were made by hand. Offline means Wi-Fi and mobile data off with the USB link to Metro kept (`Network is unreachable` from the phone).
+
+| Check | Outcome |
+| ----- | ------- |
+| Fresh install (never asked) | Pass: `denied`, `canAskAgain: true`, no prompt. |
+| `request()` | Pass: the prompt offers Precise and Approximate (D11); granted → `reading` at Knowledge Park V, Greater Noida, 3.7 km, AQI 161, `failedProviders: []`. Now shows `loading` while the prompt is open. |
+| Location services off on open | Pass: `services_off`, no system dialog. |
+| `request()` with services off | Pass: Google Play services' dialog appears; "No thanks" resolves `unavailable` and keeps `services_off`. The dialog also asks to turn on Google Location Accuracy (see below). |
+| `refresh()` after services on | Pass: no prompt, no dialog; with no network it times out to `no_fix` at 10 s. |
+| Late fix (review R3) | Pass: `refresh()` with no network gave `no_fix` at 10 s; Wi-Fi back on, the fix landed about 24 s after the tap and applied (`granted`, reading). |
+| Could not refresh | Pass: a failed refetch with data kept gives the reading with `offline: true`. React Native's OkHttp disk cache answers feed refetches offline until their `max-age` lapses, with a new `fetchedAt`; station ages come from `last_seen`, so readings stay honest (P6). |
+| Offline cold start | **Failed, fixed here.** The first offline start after the cache went stale showed the reading, but its failed refetch turned the query `error`, TanStack's default dehydrate saves only `success` queries, and the saved cache became `"queries": []`; the next start showed `errors.noData`. `ApiProviders` now saves any query with data (`shouldDehydrateQuery: data !== undefined`), test first in `api.test.ts`. On the device the saved cache then held `stations` with status `error`, and two offline cold starts in a row both showed the reading with `offline: true`. |
+| Approximate location | Pass: set in Settings ("Use precise location" off; FINE `granted=false`, COARSE granted). Android restarted the app; the saved `error`-state cache restored and refetched, and Now showed the same monitor at 2.96 km by the coarse fix. (The first attempt through the prompt took Precise: the tap on Approximate did not register; app-ops showed FINE.) |
+| Two denials | Pass: "Don't allow" in Settings, then "Don't allow" on the prompt, made it permanent (`USER_FIXED`; Android counts the Settings denial): `denied`, `canAskAgain: false`. A further `request()` resolves `denied` at once with no prompt. |
+
+Findings left for Task 14:
+
+- Turning location on from the quick-settings shade is not noticed: the shade does not background the app, so the D10 foreground re-read never runs and Now stays `services_off` until a tap or pull to refresh. React Native's Android-only `AppState` `focus` event fires when the shade closes.
+- Android's turn-on dialog (from `currentFix({ allowSettingsDialog: true })`) is Google Play services' "Location Accuracy" dialog: "Turn on" also enables Google's crowdsourced Location Accuracy, not only device location. The Task 14 copy for "Use my location" should not promise only device location.
 
 ## Global Constraints
 
@@ -677,7 +699,7 @@ test('a new stations result calls cityGroups once and nearestStation once', ...)
 
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, `docs/superpowers/specs/2026-10-22-airtruth-design.md`, this plan (ticks)
 
-- [ ] **Step 1: Device check** (pending: no device was attached on 26 October; PR #77 says so, and #13's iOS item stays unticked until it runs) on the Task 12 development build (no rebuild, P9), with Metro serving this branch (`expo start --dev-client`, `REACT_NATIVE_PACKAGER_HOSTNAME`, device-testing notes). There is no Now UI until Task 14, so temporarily render `JSON.stringify(useNowReading())` and `useLocation().status` in `app/app/(tabs)/index.tsx`, and never commit that edit. Check on the phone: a fresh install shows `denied` with `canAskAgain: true` and no prompt; tapping a temporary button calling `request()` prompts, then shows `reading` with a Delhi-area monitor; choosing "approximate" also gives a reading; airplane mode then a reload shows `offline: true` with the cached reading; denying twice gives `canAskAgain: false`; location services off gives `services_off` without a system dialog on open, and "Use my location" (`request()`) then shows Android's turn-on dialog; a cold fix indoors that takes over 10 s still lands when it arrives (review R3). Revert `index.tsx` (`git diff` empty for it) and record the outcomes in the PR body.
+- [x] **Step 1: Device check** (ran on 26 October; outcomes and the offline-cache fix in "Device check") on the Task 12 development build (no rebuild, P9), with Metro serving this branch (`expo start --dev-client`, `REACT_NATIVE_PACKAGER_HOSTNAME`, device-testing notes). There is no Now UI until Task 14, so temporarily render `JSON.stringify(useNowReading())` and `useLocation().status` in `app/app/(tabs)/index.tsx`, and never commit that edit. Check on the phone: a fresh install shows `denied` with `canAskAgain: true` and no prompt; tapping a temporary button calling `request()` prompts, then shows `reading` with a Delhi-area monitor; choosing "approximate" also gives a reading; airplane mode then a reload shows `offline: true` with the cached reading; denying twice gives `canAskAgain: false`; location services off gives `services_off` without a system dialog on open, and "Use my location" (`request()`) then shows Android's turn-on dialog; a cold fix indoors that takes over 10 s still lands when it arrives (review R3). Revert `index.tsx` (`git diff` empty for it) and record the outcomes in the PR body.
 - [x] **Step 2: Docs sync** (CLAUDE.md: interfaces changed here).
   - Master plan, Task 13: replace the Interfaces block with a summary of this plan's interfaces and a pointer to it (as Tasks 11 and 12 do); Files gain `app/src/platform/location.ts`, `app/src/store/location.ts`, `app/src/hooks/useNow.ts`, `app/app.json`, the `@airtruth/aqi` changes and the test files; the `useLocation` line follows D9 (#65); the tests line says `failedProviders` (D4) and 89/90/91 minutes.
   - Task 14: `failedProviders` replaces `partial`; the denied state has `reason` (`denied`, `services_off` or `no_fix`, from `LocationSnapshot.servicesEnabled`) and `canAskAgain` ("Open settings" through `Linking.openSettings()` when it is false; "Turn on location" only for `services_off`, where "Use my location" calls `request()`, which can show Android's dialog; "Could not find your location" with a retry for `no_fix`) (review R4, R16); `useStaleAlternative(state.station, state.at)`, renamed from the master plan's `(station, coords)` because `at` is the position the reading was measured from, and a null `at` falls back to the station's own position (review R2, R16); pull to refresh calls `refetch()` and `useLocation().refresh()`; `offline` means "could not refresh" (P5) until NetInfo; `errors.noData` and the rest of the Now copy go into `en.json` there; "updated at" reads `fetchedAt` and names `failedProviders` (#73).
