@@ -235,3 +235,19 @@ export function nearestCity(groups: readonly CityGroup[], at: LatLon): NearestCi
   }
   return best;
 }
+
+/**
+ * The group's station with the highest AQI: a city place's Trend follows it (Task 17, D3),
+ * since the worst air in the city is what to plan around. The earlier station wins a tie, as
+ * `cityAverage` names `dominant`; null when no station has a value.
+ */
+export function worstStation(group: CityGroup): Located | null {
+  let worst: { station: Located; aqi: number } | null = null;
+  for (const station of group.stations) {
+    const result = computeAqi(concentrationsOf(station));
+    if (result !== null && (worst === null || result.aqi > worst.aqi)) {
+      worst = { station, aqi: result.aqi };
+    }
+  }
+  return worst?.station ?? null;
+}

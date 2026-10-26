@@ -95,7 +95,7 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
   let fix: Fix | null = null;
   let inflight: Inflight | null = null;
   let started: Promise<LocationSnapshot> | null = null;
-  let subscription: { remove(): void } | null = null;
+  let subscriptions: { remove(): void }[] | null = null;
   let asking: Promise<LocationSnapshot> | null = null;
 
   const store = create<LocationState>()((set, get) => {
@@ -253,11 +253,17 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
       return locate('request');
     };
 
+    // check() itself leaves an open prompt alone.
     const listen = () => {
-      subscription ??= appState.addEventListener('change', (state: AppStateStatus) => {
-        // check() itself leaves an open prompt alone.
-        if (state === 'active') void check();
-      });
+      subscriptions ??= [
+        appState.addEventListener('change', (state: AppStateStatus) => {
+          if (state === 'active') void check();
+        }),
+        // Android only: the window regains focus without the app leaving `active`, as
+        // when the quick-settings shade closes after location was turned on there
+        // (Task 14, D12). iOS never sends it; Control Centre gives inactive → active.
+        appState.addEventListener('focus', () => void check()),
+      ];
     };
 
     return {
@@ -286,8 +292,8 @@ export function createLocationStore(deps: Partial<LocationDeps> = {}) {
   return Object.assign(store, {
     dispose() {
       generation += 1;
-      subscription?.remove();
-      subscription = null;
+      for (const s of subscriptions ?? []) s.remove();
+      subscriptions = null;
     },
   });
 }

@@ -98,17 +98,17 @@ Layout approved as "advice first":
 - Header: place name (saved place name or "Current location"), monitor name, distance to monitor, monitor type (reference station or community sensor), reading age.
 - Compact AQI block: the number, band name, dominant pollutant, CPCB colour as background, the six-band colour bar with a marker. Tapping the bar or the band name opens the AQI explainer.
 - Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines (Watch for up to three, since it lists every symptom the source names). Below it, one line: "General guidance, not medical advice. Source: [name]."
-- Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow: the latest reading versus the reading three hours before it.
-- Pull to refresh. An "updated at" line in the header.
+- Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow: the latest reading versus the reading three hours before it. A city average has no tiles, since a mean of stations has no per-pollutant values (Task 14, D13).
+- Pull to refresh. An "updated at" line in the header, worded "Checked at 7:14 am" from the fetch time, naming any network that sent no new data (Task 14, D9). Clock times are IST, as on Trend.
 - Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.
 
 States:
 
 - **Loading.** Skeleton of the layout, not a spinner, while the handshake and station list load.
 - **Stale.** Reading older than 90 minutes (owner decision, 23 October: CPCB publishes about an hour behind, so 60 would show on most reference stations): an amber banner "Last reading 2 h ago. The monitor may be down." The number stays visible.
-- **Offline.** No network: the last cached reading, greyed, with "Last seen at 7:14 am. You are offline." Pull to refresh retries. The monitor shown is the one that was nearest and reporting when the data was fetched, with its real age now, so a cache many hours old still shows its reading under the stale banner instead of "No monitor nearby" (Task 13, D2).
+- **Offline.** A refresh failed with cached data on screen: the last cached reading, its AQI block dimmed to a band tint (Task 14, D8), with "Could not refresh. Showing data loaded at 7:14 am. Pull down to retry." The copy says the app could not refresh, not that the phone is offline: all feeds failing looks the same, and the phone's HTTP cache can answer a refetch, so nothing claims the data is live (Task 14, D8). Pull to refresh retries. The monitor shown is the one that was nearest and reporting when the data was fetched, with its real age now, so a cache many hours old still shows its reading under the stale banner instead of "No monitor nearby" (Task 13, D2).
 - **No monitor nearby.** Nothing valid within 25 km: a full-screen state with "No monitor within 25 km of you", the nearest city with coverage and its distance, and buttons to open that city or search.
-- **Location denied.** The place picker opens instead; the header offers "Use my location" which re-asks. After a permanent denial the phone will not ask again, so it offers "Open settings" instead. With location services off it says so and offers to turn them on; when no position arrives in time it offers a retry. A position under 10 minutes old is reused rather than taking a new one on every open (#65).
+- **Location denied.** The place picker opens instead: the saved places with their readings, and "Search a city". The banner offers "Use my location", which re-asks; over a selected place it stays as a soft banner, and a grant switches Now to the current location (Task 14, D10). After a permanent denial the phone will not ask again, so it offers "Open settings" instead. With location services off it says so and offers to turn them on; when no position arrives in time it offers a retry. A position under 10 minutes old is reused rather than taking a new one on every open (#65).
 
 ### 7.2 Places
 
@@ -177,7 +177,7 @@ Reached from About or a gear in Places:
 
 ### 7.9 AQI explainer
 
-A pushed sheet: the six bands as rows with range, colour, name, one-line health meaning. A short "What is PM2.5" paragraph and one line each for the other pollutants.
+A pushed sheet: the six bands as rows with range, colour, name, one-line health meaning. A short "What is PM2.5" paragraph and one line each for the other pollutants. The one-line meaning is the general group's sourced `effects` from the advice file, and the sheet ends with the note that the app uses the latest 15-minute reading while CPCB uses 24-hour averages (§9; Task 14, D17).
 
 ### 7.10 Home screen widget
 

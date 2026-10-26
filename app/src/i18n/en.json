@@ -18,5 +18,230 @@
   "maintenance": {
     "label": "Service notice",
     "a11y": "Service notice: {{message}}"
+  },
+  "bands": {
+    "good": {
+      "name": "Good",
+      "glyph": "G"
+    },
+    "satisfactory": {
+      "name": "Satisfactory",
+      "glyph": "S"
+    },
+    "moderate": {
+      "name": "Moderate",
+      "glyph": "M"
+    },
+    "poor": {
+      "name": "Poor",
+      "glyph": "P"
+    },
+    "very_poor": {
+      "name": "Very Poor",
+      "glyph": "V"
+    },
+    "severe": {
+      "name": "Severe",
+      "glyph": "X"
+    }
+  },
+  "groups": {
+    "general": "General",
+    "children": "Children",
+    "asthma_copd": "Asthma / COPD",
+    "elderly": "Elderly",
+    "heart": "Heart",
+    "pregnant": "Pregnant"
+  },
+  "pollutants": {
+    "pm25": {
+      "name": "PM2.5",
+      "unit": "µg/m³"
+    },
+    "pm10": {
+      "name": "PM10",
+      "unit": "µg/m³"
+    },
+    "no2": {
+      "name": "NO₂",
+      "unit": "µg/m³"
+    },
+    "so2": {
+      "name": "SO₂",
+      "unit": "µg/m³"
+    },
+    "co": {
+      "name": "CO",
+      "unit": "mg/m³"
+    },
+    "o3": {
+      "name": "O₃",
+      "unit": "µg/m³"
+    },
+    "nh3": {
+      "name": "NH₃",
+      "unit": "µg/m³"
+    },
+    "value": "{{value}} {{unit}}"
+  },
+  "age": {
+    "justNow": "just now",
+    "ago": "{{duration}} ago",
+    "unknown": "time unclear",
+    "short": {
+      "minutes": "{{n}} min",
+      "hours": "{{n}} h",
+      "days": "{{n}} d",
+      "pair": "{{first}} {{second}}"
+    },
+    "long": {
+      "minute": "1 minute",
+      "minutes": "{{n}} minutes",
+      "hour": "1 hour",
+      "hours": "{{n}} hours",
+      "day": "1 day",
+      "days": "{{n}} days",
+      "pair": "{{first}} {{second}}"
+    }
+  },
+  "format": {
+    "km": "{{value}} km",
+    "listTwo": "{{first}} and {{second}}",
+    "listMore": "{{rest}} and {{last}}",
+    "listSeparator": ", ",
+    "am": "{{time}} am",
+    "pm": "{{time}} pm"
+  },
+  "now": {
+    "currentLocation": "Current location",
+    "kind": {
+      "reference": "reference station",
+      "sensor": "community sensor"
+    },
+    "separator": " · ",
+    "checked": "Checked at {{time}}",
+    "noNewData": "No new data from {{networks}}; their monitors show earlier readings.",
+    "loading": "Finding monitors near you…",
+    "share": "Share this reading",
+    "aqi": {
+      "capped": "500+",
+      "leads": "{{pollutant}} leads",
+      "tapForScale": "tap for scale",
+      "asOf": "as of {{time}}",
+      "partial": "partial",
+      "range": "range {{min}} to {{max}}",
+      "hint": "Opens the AQI scale",
+      "label": "AQI {{aqi}}, {{band}}, from {{station}}, {{age}}",
+      "labelCity": "AQI {{aqi}}, {{band}}, average of {{n}} monitors in {{city}}, {{age}}",
+      "labelPartial": "{{label}}, partial reading",
+      "marker": "Scale marker at {{band}}",
+      "labelCityOne": "AQI {{aqi}}, {{band}}, average of 1 monitor in {{city}}, {{age}}"
+    },
+    "city": {
+      "average": "City average of {{n}} reporting monitors",
+      "noReading": "No current reading",
+      "noReadingDetail": "None of the monitors in {{city}} is reporting right now.",
+      "averageOne": "City average of 1 reporting monitor"
+    },
+    "advice": {
+      "title": "Today's advice",
+      "titleAt": "Advice at {{time}}",
+      "mask": "Mask",
+      "outdoors": "Outdoors",
+      "indoors": "Indoors",
+      "watchFor": "Watch for",
+      "source": "Source: {{source}}.",
+      "groupsLabel": "Advice for"
+    },
+    "tiles": {
+      "trend": "vs 3 h ago",
+      "worse": "↑ worse",
+      "better": "↓ better",
+      "steady": "→ steady",
+      "none": "—",
+      "noneLabel": "no comparison",
+      "label": "{{name}}: {{value}}"
+    },
+    "stale": {
+      "banner": "Last reading {{age}}. The monitor may be down.",
+      "withAlternative": "Showing the nearest reporting monitor below.",
+      "future": "This monitor reports a time in the future, so its reading may be wrong.",
+      "alternative": "Nearest reporting monitor",
+      "use": "Use this monitor",
+      "away": "{{distance}} away",
+      "from": "{{distance}} from {{name}}",
+      "full": "You have {{max}} saved places. Remove one in Places to use this monitor.",
+      "failed": "Could not save this monitor as a place.",
+      "bannerLabel": "The last reading is more than {{minutes}} minutes old. The monitor may be down."
+    },
+    "offline": {
+      "banner": "Could not refresh. Showing data loaded at {{time}}. Pull down to retry."
+    },
+    "location": {
+      "off": "Location is off. Use my location for the nearest monitor.",
+      "use": "Use my location",
+      "blocked": "Location permission is off for AirTruth.",
+      "openSettings": "Open settings",
+      "servicesOff": "Location is turned off on this phone.",
+      "turnOn": "Turn on location",
+      "noFix": "Could not find your location.",
+      "retry": "Try again",
+      "pick": "Or choose a saved place",
+      "noPlaces": "Pick a city to see its air quality.",
+      "search": "Search a city"
+    },
+    "noReading": {
+      "title": "No reading",
+      "station": "{{station}} is not reporting a value right now.",
+      "gone": "This monitor is no longer in the OAQ feeds."
+    },
+    "noMonitor": {
+      "titleHere": "No monitor within 25 km of you",
+      "titlePlace": "No monitor within 25 km of {{place}}",
+      "body": "OAQ has no air quality monitor here yet. The closest covered city is:",
+      "away": "{{band}} · {{distance}} away",
+      "search": "Search another city",
+      "hostPrompt": "Want coverage here?",
+      "host": "Host a monitor",
+      "full": "You have {{max}} saved places. Remove one in Places to add this city."
+    },
+    "error": {
+      "retry": "Try again"
+    },
+    "place": {
+      "label": "{{name}}, AQI {{aqi}}, {{band}}",
+      "labelNone": "{{name}}, no reading",
+      "noReading": "No reading",
+      "labelAge": "{{name}}, AQI {{aqi}}, {{band}}, {{age}}",
+      "loading": "Loading…",
+      "labelLoading": "{{name}}, loading"
+    }
+  },
+  "errors": {
+    "noData": "Could not load air quality data."
+  },
+  "placeholders": {
+    "search": "Search",
+    "share": "Share"
+  },
+  "explainer": {
+    "title": "The Indian AQI scale",
+    "subtitle": "Central Pollution Control Board",
+    "range": "{{min}}–{{max}}",
+    "rangeTop": "{{min}}–{{max}}+",
+    "rowLabel": "{{band}}, AQI {{range}}. {{meaning}}",
+    "pm25Title": "What is PM2.5?",
+    "pm25Body": "PM2.5 is particles 2.5 micrometres across or smaller, far thinner than a hair. They are small enough to reach deep into the lungs, and the finest pass into the blood.",
+    "othersTitle": "The other pollutants",
+    "pollutants": {
+      "pm10": "PM10: particles 10 micrometres across or smaller, such as dust from roads and building work.",
+      "no2": "NO₂: nitrogen dioxide, mostly from vehicle exhaust and burning fuel.",
+      "so2": "SO₂: sulphur dioxide, from burning coal and oil.",
+      "co": "CO: carbon monoxide, from fuel that does not burn completely.",
+      "o3": "O₃: ground-level ozone, formed when sunlight acts on other pollutants.",
+      "nh3": "NH₃: ammonia, mostly from farming and waste."
+    },
+    "note": "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ.",
+    "capped": "Readings above the top of the scale show as 500+."
   }
 }

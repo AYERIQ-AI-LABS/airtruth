@@ -247,6 +247,17 @@ type Subject = { kind: 'target'; place: Place | null; coords: LatLon | null } | 
 const LOADING: Extract<NowState, { kind: 'loading' }> = { kind: 'loading' };
 const NO_DATA: NowState = { kind: 'error', message: 'errors.noData' };
 
+/** Why the current location cannot be used, or null when it can (Task 14, D10). */
+export function locationIssue(
+  location: Pick<LocationSnapshot, 'status' | 'servicesEnabled'>,
+): 'denied' | 'services_off' | 'no_fix' | null {
+  if (location.status === 'denied') return 'denied';
+  // "Turn on location" fits services off only, not a slow fix or a platform error.
+  if (location.status === 'unavailable')
+    return location.servicesEnabled ? 'no_fix' : 'services_off';
+  return null;
+}
+
 /** Stage 1 (D7): what Now is about — a selected place, else the current location. */
 function subjectOf(place: Place | null, location: LocationSnapshot): Subject {
   // Only a station place uses the user's position (for its distance); point and
@@ -262,9 +273,13 @@ function subjectOf(place: Place | null, location: LocationSnapshot): Subject {
   if (status === 'idle' || status === 'asking' || (status === 'granted' && locating)) {
     return LOADING;
   }
-  if (status === 'denied') return { kind: 'denied', reason: 'denied', canAskAgain };
-  // "Turn on location" fits services off only, not a slow fix or a platform error.
-  return { kind: 'denied', reason: servicesEnabled ? 'no_fix' : 'services_off', canAskAgain };
+  // What is left is denied or unavailable; a granted state with no fix and none in
+  // flight reads as no_fix.
+  return {
+    kind: 'denied',
+    reason: locationIssue({ status, servicesEnabled }) ?? 'no_fix',
+    canAskAgain,
+  };
 }
 
 /** The outcome of stages 1 and 2: a finished state, or a target to resolve on a snapshot. */
