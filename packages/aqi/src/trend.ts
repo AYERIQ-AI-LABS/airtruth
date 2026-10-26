@@ -59,10 +59,14 @@ export interface BestWindow {
   band: Band;
 }
 
-/** Splits normalised points into runs wherever adjacent points are over `RUN_GAP_MINUTES` apart. */
-function runs(points: readonly Point[]): Point[][] {
-  const out: Point[][] = [];
-  let current: Point[] = [];
+/**
+ * Splits points sorted by time (`recentPoints` or `trendDay` output) into runs wherever adjacent
+ * readings are over `RUN_GAP_MINUTES` apart. `bestWindow` searches within these runs, and the
+ * app's chart breaks its line at the same places, so the two can never disagree about an outage.
+ */
+export function splitRuns<P extends Point>(points: readonly P[]): P[][] {
+  const out: P[][] = [];
+  let current: P[] = [];
   for (const p of points) {
     const prev = current.at(-1);
     if (prev && p.t.getTime() - prev.t.getTime() > RUN_GAP_MINUTES * MINUTE_MS) {
@@ -80,10 +84,12 @@ function runs(points: readonly Point[]): Point[][] {
  * timestamp). The core is the lowest-mean window of at least `minPoints` consecutive readings
  * (8 readings 15 minutes apart = 2 hours) that does not span an outage; ties go to the longest,
  * then the earliest, so a refresh with the same data never moves it. The core then grows
- * outward while neighbouring readings are in its band or a better one, so a dip reads as one
- * span ("1 pm to 4 pm, when it dipped to Moderate") and never stops just before cleaner air.
- * Growing keeps the core's band: the core has the lowest mean, and no added reading is above
- * the band's top. Null when no run of readings reaches `minPoints`. The app calls `trendDay`.
+ * outward while each neighbouring reading is no worse (AQI at most) than the core's own worst
+ * reading, so a dip reads as one span ("1 pm to 4 pm, when it dipped to Moderate") without
+ * swallowing the rest of a day that stays in the same band. Owner decision, 26 October (Task 5
+ * D9 revised): growing through the whole band turned a Greater Noida day that was Moderate from
+ * 7:45 pm to 2 pm into an 18-hour "best window". `band` is the band of the grown window's mean.
+ * Null when no run of readings reaches `minPoints`. The app calls `trendDay`.
  */
 export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow | null {
   if (!Number.isInteger(minPoints) || minPoints < 1) {
@@ -98,7 +104,7 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
     last: Point;
   }
   let best: Span | null = null;
-  for (const run of runs(points)) {
+  for (const run of splitRuns(points)) {
     const prefix = [0];
     for (const p of run) prefix.push((prefix.at(-1) ?? 0) + p.aqi);
     for (const [i, first] of run.entries()) {
@@ -121,9 +127,9 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
 
   const { run } = best;
   let { i, j, sum, first, last } = best;
-  const limit = bandIndex(bandFor(Math.round(sum / (j - i + 1))));
-  const fits = (p: Point | undefined): p is Point =>
-    p !== undefined && bandIndex(bandFor(p.aqi)) <= limit;
+  let limit = 0;
+  for (let k = i; k <= j; k++) limit = Math.max(limit, run[k]?.aqi ?? 0);
+  const fits = (p: Point | undefined): p is Point => p !== undefined && p.aqi <= limit;
   for (let p = run[i - 1]; fits(p); p = run[i - 1]) {
     sum += p.aqi;
     i -= 1;
@@ -139,10 +145,18 @@ export function bestWindow(points: readonly Point[], minPoints = 8): BestWindow 
 }
 
 /**
+ * How soon after the best window a climb must come to be reported. Owner decision, 26 October
+ * (Task 17 review 2): with the window kept to its dip (D9 revised), the first worse-band reading
+ * could be 9.5 hours later, after the air had already worsened within the band, so "It climbs
+ * sharply after 2:15 pm" misdescribed a 3 am window. Inclusive: exactly 3 hours still counts.
+ */
+export const CLIMB_WITHIN_MINUTES = 180;
+
+/**
  * When the air climbs out of the window's band: the first reading after `window.end` whose
- * band ranks above it, from `recentPoints` output. The search stops at the first outage (a gap
- * over `RUN_GAP_MINUTES`), so the card never says "it climbs after X" across missing data.
- * Null when nothing climbs.
+ * band ranks above it, from `recentPoints` output, if it comes within `CLIMB_WITHIN_MINUTES` of
+ * the window's end. The search stops at the first outage (a gap over `RUN_GAP_MINUTES`), so the
+ * card never says "it climbs after X" across missing data. Null when nothing climbs in time.
  */
 export function climbAfter(
   points: readonly Point[],
@@ -153,6 +167,7 @@ export function climbAfter(
   for (const p of points) {
     const t = p.t.getTime();
     if (t <= window.end.getTime()) continue;
+    if (t - window.end.getTime() > CLIMB_WITHIN_MINUTES * MINUTE_MS) return null;
     if (t - prev > RUN_GAP_MINUTES * MINUTE_MS) return null;
     if (bandIndex(bandFor(p.aqi)) > limit) return p.t;
     prev = t;

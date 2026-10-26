@@ -19,6 +19,79 @@
     "label": "Service notice",
     "a11y": "Service notice: {{message}}"
   },
+  "trend": {
+    "subtitle": "{{place}} · {{station}} · last 24 hours",
+    "yourLocation": "Your location",
+    "cityNote": "{{city}} has several monitors. This is the one with the highest AQI now.",
+    "segments": {
+      "day": "24 h",
+      "week": "7 days",
+      "month": "Month",
+      "soon": "Coming in 1.1"
+    },
+    "loading": "Loading the last 24 hours",
+    "error": "Could not load the last 24 hours. Pull down to try again.",
+    "offline": "Could not refresh. Showing the history loaded earlier.",
+    "empty": {
+      "no_history": "No history for this monitor yet",
+      "no_monitor": "No monitor is reporting for this place right now, so there is no trend to show.",
+      "no_location": "Allow location on the Now tab, or pick a place, to see its trend."
+    },
+    "window": {
+      "titleToday": "Best window today",
+      "titleYesterday": "Best window yesterday",
+      "sentence": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. It climbs sharply after {{climb}}. Plan outdoor time for {{period}}.",
+      "sentenceNoClimb": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. Plan outdoor time for {{period}}.",
+      "sentenceNight": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}. It climbs sharply after {{climb}}.",
+      "sentenceNightNoClimb": "<b>{{start}} to {{end}}</b>, when it dipped to {{band}}."
+    },
+    "periods": {
+      "morning": "the morning",
+      "early_afternoon": "early afternoon",
+      "afternoon": "the afternoon",
+      "evening": "the evening"
+    },
+    "tiles": {
+      "peak": "Peak",
+      "low": "Low",
+      "average": "Average",
+      "peakA11y": "Peak AQI {{aqi}} at {{time}}",
+      "lowA11y": "Lowest AQI {{aqi}} at {{time}}",
+      "averageA11y": "Average AQI {{aqi}}"
+    },
+    "capped": "500+",
+    "partial": "Some readings are partial: the monitor did not report enough pollutants for a full AQI.",
+    "time": {
+      "am": "{{time}} am",
+      "pm": "{{time}} pm"
+    },
+    "chart": {
+      "label": "AQI over the last 24 hours",
+      "now": "now",
+      "reading": "{{time}} · {{aqi}}",
+      "readingA11y": "{{time}}, AQI {{aqi}}, {{band}}",
+      "partialA11y": "{{reading}}, partial",
+      "hint": "Touch and drag to see the AQI at a time",
+      "idleA11y_one": "1 reading. Swipe up or down to step through it.",
+      "idleA11y_other": "{{count}} readings. Swipe up or down to step through them."
+    },
+    "bands": {
+      "good": "Good",
+      "satisfactory": "Satisfactory",
+      "moderate": "Moderate",
+      "poor": "Poor",
+      "very_poor": "Very Poor",
+      "severe": "Severe"
+    },
+    "bandsShort": {
+      "good": "Good",
+      "satisfactory": "Satisf.",
+      "moderate": "Moderate",
+      "poor": "Poor",
+      "very_poor": "V. Poor",
+      "severe": "Severe"
+    }
+  },
   "bands": {
     "good": {
       "name": "Good",

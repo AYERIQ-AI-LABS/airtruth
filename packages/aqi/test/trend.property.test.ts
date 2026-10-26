@@ -4,6 +4,7 @@ import {
   bandFor,
   bandIndex,
   BANDS,
+  CLIMB_WITHIN_MINUTES,
   CLOCK_SKEW_MINUTES,
   recentPoints,
   RUN_GAP_MINUTES,
@@ -135,15 +136,13 @@ function core(pts: Point[]): Core {
 
 /**
  * Checks `bestWindow(pts)` against the oracle core of one run: it contains the core, grows
- * only through readings in the core's band or a better one, stops at the first worse one, and
- * reports the rounded mean of exactly the readings it spans.
+ * only through readings no worse than the core's worst reading, stops at the first worse one,
+ * and reports the rounded mean of exactly the readings it spans, banded (D9, revised 26 Oct).
  */
 function expectGrownCore(pts: Point[], c: Core) {
   const w = bestWindow(pts);
   expect(w).not.toBeNull();
-  const coreBand = bandIndex(bandFor(Math.round(c.sum / c.len)));
-  // growing never lowers the mean (the core is the minimum) or lifts it past the core's band
-  expect(bandIndex(w!.band)).toBe(coreBand);
+  const coreMax = Math.max(...pts.slice(c.i, c.j + 1).map((p) => p.aqi));
   expect(w!.band).toBe(bandFor(w!.meanAqi));
   const s = pts.findIndex((p) => p.t.getTime() === w!.start.getTime());
   const e = pts.findIndex((p) => p.t.getTime() === w!.end.getTime());
@@ -151,14 +150,12 @@ function expectGrownCore(pts: Point[], c: Core) {
   expect(w!.meanAqi).toBe(Math.round(span.reduce((sum, p) => sum + p.aqi, 0) / span.length));
   expect(s).toBeLessThanOrEqual(c.i);
   expect(e).toBeGreaterThanOrEqual(c.j);
-  for (let k = s; k <= e; k++) {
-    expect(bandIndex(bandFor(pts[k]!.aqi)) <= coreBand || (k >= c.i && k <= c.j)).toBe(true);
-  }
-  if (s > 0) expect(bandIndex(bandFor(pts[s - 1]!.aqi))).toBeGreaterThan(coreBand);
-  if (e < pts.length - 1) expect(bandIndex(bandFor(pts[e + 1]!.aqi))).toBeGreaterThan(coreBand);
+  for (let k = s; k <= e; k++) expect(pts[k]!.aqi).toBeLessThanOrEqual(coreMax);
+  if (s > 0) expect(pts[s - 1]!.aqi).toBeGreaterThan(coreMax);
+  if (e < pts.length - 1) expect(pts[e + 1]!.aqi).toBeGreaterThan(coreMax);
 }
 
-test('bestWindow contains the oracle core, grows through its band or better, and stops after', () => {
+test('bestWindow contains the oracle core, grows through readings no worse than its worst, and stops after', () => {
   fc.assert(
     fc.property(run, (pts) => expectGrownCore(pts, core(pts))),
     { numRuns: 1000 },
@@ -185,7 +182,7 @@ test('bestWindow never spans an outage and picks the best core across runs', () 
   );
 });
 
-test('climbAfter is the first worse-band reading after the window end, stopping at an outage', () => {
+test('climbAfter is the first worse-band reading after the window end, stopping at an outage and after CLIMB_WITHIN_MINUTES', () => {
   const band = fc.constantFrom(...BANDS.map((b) => b.band));
   fc.assert(
     fc.property(gappy, fc.nat(), band, (pts, k, b) => {
@@ -198,7 +195,9 @@ test('climbAfter is the first worse-band reading after the window end, stopping 
         (x, n) => x.t.getTime() - before[n]!.getTime() > RUN_GAP_MINUTES * MINUTE,
       );
       const worse = later.findIndex((x) => bandIndex(bandFor(x.aqi)) > bandIndex(b));
-      const expected = worse >= 0 && (outage < 0 || worse < outage) ? later[worse]!.t : null;
+      const inTime =
+        worse >= 0 && later[worse]!.t.getTime() - end.getTime() <= CLIMB_WITHIN_MINUTES * MINUTE;
+      const expected = inTime && (outage < 0 || worse < outage) ? later[worse]!.t : null;
       expect(climbAfter(pts, { end, band: b })).toEqual(expected);
     }),
   );
