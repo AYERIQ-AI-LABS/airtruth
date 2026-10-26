@@ -47,7 +47,7 @@ const light: Tokens = Object.freeze({
   skeleton: '#e3e6ec',
   warnBg: '#ff990022',
   warnBorder: '#ff990055',
-  // The mockup's #c67600 is about 3:1 on the tint; this is 5.5:1 (Task 14, D21).
+  // The mockup's #c67600 is 2.90:1 on the tint; this is 5.29:1 (Task 14, D21; contrast.test.ts).
   warnText: '#8a5200',
 });
 
@@ -58,8 +58,10 @@ const WHITE = '#ffffff';
 
 /**
  * Text on each band colour, whichever of near-black and white reaches 4.5:1
- * (Q5, Task 14 D3). White on the two greens is only 2.9:1 and 2.2:1, so it is
- * used on Very Poor and Severe only. Same in both themes: the band colours are.
+ * (Q5, Task 14 D3, owner-approved). White on the two greens is only 2.87:1 and
+ * 2.17:1, so it is used on Very Poor (4.72:1) and Severe (9.46:1) only; near-black
+ * gives 6.48 to 9.56:1 on the other four (contrast.test.ts pins every ratio). Same in
+ * both themes: the band colours are.
  */
 export const BAND_TEXT: Readonly<Record<Band, string>> = Object.freeze({
   good: INK,

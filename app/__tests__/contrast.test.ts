@@ -70,3 +70,25 @@ test('every band has a one-letter glyph, all six distinct, Severe is X', () => {
   expect(glyphs).toEqual(['G', 'S', 'M', 'P', 'V', 'X']);
   expect(new Set(glyphs).size).toBe(6);
 });
+
+// Review pass 1, #16: the ratios the Task 14 plan quotes (P1, P2, D3, D21) are these.
+test.each([
+  ['good', 6.48, 2.87],
+  ['satisfactory', 8.56, 2.17],
+  ['moderate', 9.56, 1.94],
+  ['poor', 8.68, 2.14],
+  ['very_poor', 3.94, 4.72],
+  ['severe', 1.96, 9.46],
+] as const)('%s: ink %d:1, white %d:1', (band, ink, white) => {
+  expect(contrastRatio('#111318', BAND_COLORS[band])).toBeCloseTo(ink, 2);
+  expect(contrastRatio('#ffffff', BAND_COLORS[band])).toBeCloseTo(white, 2);
+});
+
+test('warning text: 5.29:1 light, 8.92:1 dark; the mockup amber was 2.90:1', () => {
+  const light = composite(TOKENS.light.warnBg, TOKENS.light.bg);
+  expect(contrastRatio(TOKENS.light.warnText, light)).toBeCloseTo(5.29, 2);
+  expect(
+    contrastRatio(TOKENS.dark.warnText, composite(TOKENS.dark.warnBg, TOKENS.dark.bg)),
+  ).toBeCloseTo(8.92, 2);
+  expect(contrastRatio('#c67600', light)).toBeCloseTo(2.9, 2);
+});
