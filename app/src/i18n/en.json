@@ -293,6 +293,26 @@
   "errors": {
     "noData": "Could not load air quality data."
   },
+  "places": {
+    "title": "Places",
+    "current": "Current location",
+    "finding": "Finding your location…",
+    "withMonitor": "{{name}} · {{monitor}}",
+    "cityAverage": "City average",
+    "noMonitor": "No monitor within 25 km",
+    "mayBeDown": "monitor may be down",
+    "alertsOn": "alerts on",
+    "alertsOff": "alerts off",
+    "withAlerts": "{{label}}, {{alerts}}",
+    "add": "+ Add a place",
+    "addLabel": "Add a place",
+    "empty": "No saved places yet. Add a city or a monitor to check it at a glance.",
+    "hint": "Long-press a place to move it. Swipe left to delete it.",
+    "delete": "Delete",
+    "deleteLabel": "Delete {{name}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
+  },
   "placeholders": {
     "search": "Search",
     "share": "Share"
