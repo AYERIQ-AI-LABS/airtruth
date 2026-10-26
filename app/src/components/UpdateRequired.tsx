@@ -4,14 +4,32 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme/useTheme';
 import { Screen } from './Screen';
 
-export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.ayeriq.airtruth';
+/** `expo.android.package` in app.json. */
+const ANDROID_APP_ID = 'in.ayeriq.airtruth';
+/** Opens the Play Store app straight at the listing. */
+export const PLAY_MARKET_URL = `market://details?id=${ANDROID_APP_ID}`;
+/** The web listing, for a device without the Play Store app. */
+export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_APP_ID}`;
 
 /**
- * Where to update the app on `os`; null where there is no listing yet. iOS
- * has no App Store id until the Apple Developer account exists (Task 11b D13).
+ * Where to update the app on `os`, in the order to try (first code review,
+ * M7). Empty where there is no listing yet: iOS has no App Store id until the
+ * Apple Developer account exists (Task 11b D13).
  */
-export function storeUrl(os: string): string | null {
-  return os === 'android' ? PLAY_STORE_URL : null;
+export function storeLinks(os: typeof Platform.OS): readonly string[] {
+  return os === 'android' ? [PLAY_MARKET_URL, PLAY_STORE_URL] : [];
+}
+
+/** Opens the first link that works; when none does, the screen text says what to do. */
+async function openFirst(links: readonly string[]): Promise<void> {
+  for (const url of links) {
+    try {
+      await Linking.openURL(url);
+      return;
+    } catch {
+      // Try the next one.
+    }
+  }
 }
 
 /**
@@ -21,20 +39,17 @@ export function storeUrl(os: string): string | null {
 export function UpdateRequiredScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const url = storeUrl(Platform.OS);
+  const links = storeLinks(Platform.OS);
   return (
     <Screen title={t('updateRequired.title')} banner={false}>
       <Text style={[styles.body, { color: colors.text }]}>{t('updateRequired.body')}</Text>
-      {url === null ? (
+      {links.length === 0 ? (
         <Text style={[styles.body, { color: colors.muted }]}>{t('updateRequired.noStore')}</Text>
       ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('updateRequired.openStore')}
-          onPress={() => {
-            // No store app (or no handler): nothing more to do; the text says why.
-            Linking.openURL(url).catch(() => undefined);
-          }}
+          onPress={() => void openFirst(links)}
           style={[styles.button, { backgroundColor: colors.surface2, borderColor: colors.border }]}
         >
           <Text style={[styles.buttonText, { color: colors.text }]}>
