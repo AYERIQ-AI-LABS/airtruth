@@ -14,18 +14,21 @@ const SEGMENTS = BANDS.map((b, i) => ({
 
 /**
  * The six-band colour bar with a marker at the AQI. The marker carries the band's
- * glyph, so the position reads without colour (Q5, Task 14 D4).
+ * glyph, so the position reads without colour (Q5, Task 14 D4). Every segment has an
+ * `outline` in the block's text colour: on the AQI block the current band's segment
+ * is the block's own colour and vanished without one (device check, 26 October).
  */
-export function BandBar({ aqi, band }: { aqi: number; band: Band }) {
+export function BandBar({ aqi, band, outline }: { aqi: number; band: Band; outline: string }) {
   const { t } = useTranslation();
   const position = { left: `${(Math.min(Math.max(aqi, 0), SCALE_MAX) / SCALE_MAX) * 100}%` };
   const marker = { backgroundColor: BAND_COLORS[band], borderColor: BAND_TEXT[band] };
   const glyph = { color: BAND_TEXT[band] };
+  const stroke = { borderColor: outline };
   return (
     <View style={styles.wrap}>
       <View style={styles.bar}>
         {SEGMENTS.map((s) => (
-          <View key={s.band} testID="band-segment" style={s.style} />
+          <View key={s.band} testID="band-segment" style={[s.style, styles.segment, stroke]} />
         ))}
       </View>
       <View
@@ -46,7 +49,8 @@ const MARKER = 18;
 
 const styles = StyleSheet.create({
   wrap: { marginTop: 12, marginHorizontal: MARKER / 2, height: MARKER, justifyContent: 'center' },
-  bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
+  segment: { borderWidth: 1 },
   marker: {
     position: 'absolute',
     width: MARKER,

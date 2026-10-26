@@ -41,14 +41,14 @@ describe('BandBar', () => {
   test.each(BANDS.map((b) => b.band))(
     'the %s marker carries its glyph and names the band',
     async (band) => {
-      await render(<BandBar aqi={inBand(band).aqi} band={band} />);
+      await render(<BandBar aqi={inBand(band).aqi} band={band} outline="#111318" />);
       const marker = screen.getByLabelText(`Scale marker at ${name(band)}`);
       expect(within(marker).getByText(glyph(band))).toBeOnTheScreen();
     },
   );
 
   test('six segments in the CPCB colours, in order', async () => {
-    await render(<BandBar aqi={10} band="good" />);
+    await render(<BandBar aqi={10} band="good" outline="#111318" />);
     const colours = screen
       .getAllByTestId('band-segment')
       .map((s) => ReactNative.StyleSheet.flatten(s.props.style).backgroundColor);
@@ -61,7 +61,7 @@ describe('BandBar', () => {
     [500, '100%'],
     [700, '100%'],
   ])('AQI %d puts the marker at %s', async (aqi, left) => {
-    await render(<BandBar aqi={aqi} band="severe" />);
+    await render(<BandBar aqi={aqi} band="severe" outline="#111318" />);
     const marker = screen.getByLabelText(/^Scale marker at/);
     expect(ReactNative.StyleSheet.flatten(marker.props.style)).toMatchObject({ left });
   });
@@ -365,7 +365,7 @@ describe('BandBar at large font sizes', () => {
   // Review pass 1, #11: the marker is a fixed 18 × 18 circle; its glyph is decorative
   // (the label names the band), so it does not scale with the OS font size.
   test('the marker glyph does not grow with the font scale', async () => {
-    await render(<BandBar aqi={420} band="severe" />);
+    await render(<BandBar aqi={420} band="severe" outline="#111318" />);
     expect(screen.getByText('X').props.maxFontSizeMultiplier).toBe(1);
   });
 });
@@ -389,4 +389,46 @@ describe('AqiBlockEmpty border', () => {
     );
     expect(style).toMatchObject({ borderWidth: 1 });
   });
+});
+
+// Device check, 26 October: on the AQI block the current band's segment was the block's
+// own colour and vanished. Every segment now has an outline in the block's text colour.
+describe('BandBar on its own band colour', () => {
+  const segmentOf = (band: Band) =>
+    screen.getAllByTestId('band-segment')[BANDS.findIndex((b) => b.band === band)]!;
+
+  test.each(BANDS.map((b) => b.band))(
+    '%s: the current segment carries the outline',
+    async (band) => {
+      await render(<BandBar aqi={inBand(band).aqi} band={band} outline="#123456" />);
+      expect(ReactNative.StyleSheet.flatten(segmentOf(band).props.style)).toMatchObject({
+        backgroundColor: BAND_COLORS[band],
+        borderColor: '#123456',
+        borderWidth: 1,
+      });
+    },
+  );
+
+  test.each(['dark', 'light'] as const)(
+    '%s: the block passes its text colour as the outline',
+    async (scheme) => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+      for (const dimmed of [false, true]) {
+        for (const b of BANDS) {
+          const { unmount } = await render(
+            <AqiBlock
+              aqi={inBand(b.band)}
+              meta="m"
+              label="L"
+              dimmed={dimmed}
+              onPress={jest.fn()}
+            />,
+          );
+          const ink = dimmed ? TOKENS[scheme].text : BAND_TEXT[b.band];
+          expect(segmentOf(b.band)).toHaveStyle({ borderColor: ink, borderWidth: 1 });
+          await unmount();
+        }
+      }
+    },
+  );
 });

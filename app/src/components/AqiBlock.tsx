@@ -53,7 +53,7 @@ export function AqiBlock({ aqi, meta, label, onPress, dimmed = false }: AqiBlock
           )}
         </View>
       </View>
-      <BandBar aqi={aqi.aqi} band={aqi.band} />
+      <BandBar aqi={aqi.aqi} band={aqi.band} outline={ink.color} />
     </Pressable>
   );
 }

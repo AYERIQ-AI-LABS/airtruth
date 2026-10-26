@@ -92,3 +92,16 @@ test('warning text: 5.29:1 light, 8.92:1 dark; the mockup amber was 2.90:1', () 
   ).toBeCloseTo(8.92, 2);
   expect(contrastRatio('#c67600', light)).toBeCloseTo(2.9, 2);
 });
+
+// Device check, 26 October: the bar's outline must stand out from the block it sits on
+// (WCAG 1.4.11, 3:1 for graphics), plain and dimmed, both themes.
+test.each(['dark', 'light'] as ThemeName[])(
+  '%s: the band bar outline meets 3:1 on its block',
+  (name) => {
+    for (const b of BANDS) {
+      expect(contrastRatio(BAND_TEXT[b.band], BAND_COLORS[b.band])).toBeGreaterThanOrEqual(3);
+      const t = TOKENS[name];
+      expect(contrastRatio(t.text, dimmedFill(b.band, t.surface))).toBeGreaterThanOrEqual(3);
+    }
+  },
+);
