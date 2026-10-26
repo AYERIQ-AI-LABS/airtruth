@@ -704,3 +704,16 @@ test('opening the nearest city at 10 places shows the city limit and saves nothi
   ).toBeOnTheScreen();
   expect(usePlaces.getState().places).toHaveLength(10);
 });
+
+// Review pass 1, #7: counts pick singular or plural in code, not through i18next's
+// `count` (Intl.PluralRules, D15), so one monitor is "1 monitor".
+test('a city average of one monitor reads in the singular', async () => {
+  const state = stateFor([crri({ city: 'Delhi' })], cityPlace('Delhi', HOME));
+  await show(state);
+  expect(screen.getByText('City average of 1 reporting monitor · 14 min ago')).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', {
+      name: 'AQI 412, Severe, average of 1 monitor in Delhi, 14 minutes ago',
+    }),
+  ).toBeOnTheScreen();
+});

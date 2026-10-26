@@ -132,14 +132,16 @@
       "range": "range {{min}} to {{max}}",
       "hint": "Opens the AQI scale",
       "label": "AQI {{aqi}}, {{band}}, from {{station}}, {{age}}",
-      "labelCity": "AQI {{aqi}}, {{band}}, average of {{count}} monitors in {{city}}, {{age}}",
+      "labelCity": "AQI {{aqi}}, {{band}}, average of {{n}} monitors in {{city}}, {{age}}",
       "labelPartial": "{{label}}, partial reading",
-      "marker": "Scale marker at {{band}}"
+      "marker": "Scale marker at {{band}}",
+      "labelCityOne": "AQI {{aqi}}, {{band}}, average of 1 monitor in {{city}}, {{age}}"
     },
     "city": {
-      "average": "City average of {{count}} reporting monitors",
+      "average": "City average of {{n}} reporting monitors",
       "noReading": "No current reading",
-      "noReadingDetail": "None of the monitors in {{city}} is reporting right now."
+      "noReadingDetail": "None of the monitors in {{city}} is reporting right now.",
+      "averageOne": "City average of 1 reporting monitor"
     },
     "advice": {
       "title": "Today's advice",

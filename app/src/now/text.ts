@@ -53,10 +53,11 @@ export function cityLabel(
   city: string,
   ageMinutes: number | null,
 ): string {
-  const label = t('now.aqi.labelCity', {
+  // `n`, not `count`: i18next's count needs Intl.PluralRules (D15); singular picked here.
+  const label = t(average.count === 1 ? 'now.aqi.labelCityOne' : 'now.aqi.labelCity', {
     aqi: aqiNumber(t, average.aqi),
     band: bandName(t, average.aqi),
-    count: average.count,
+    n: average.count,
     city,
     age: ageText(t, ageMinutes, 'long'),
   });
@@ -64,6 +65,10 @@ export function cityLabel(
 }
 
 /** "PM2.5 leads". */
+/** "City average of 38 reporting monitors", singular for one. */
+export const cityAverageText = (t: TFunction, count: number): string =>
+  count === 1 ? t('now.city.averageOne') : t('now.city.average', { n: count });
+
 export const leads = (t: TFunction, aqi: AqiResult): string =>
   t('now.aqi.leads', { pollutant: t(`pollutants.${aqi.dominant}.name`) });
 

@@ -43,6 +43,7 @@ import { useTheme } from '../theme/useTheme';
 import {
   asOf,
   bandName,
+  cityAverageText,
   cityLabel,
   leads,
   placeLabel,
@@ -300,10 +301,9 @@ function headerFor(t: ReturnType<typeof useTranslation>['t'], state: DataState) 
       return {
         title,
         subtitle: state.average
-          ? [
-              t('now.city.average', { count: state.average.count }),
-              ageText(t, state.ageMinutes, 'short'),
-            ].join(t('now.separator'))
+          ? [cityAverageText(t, state.average.count), ageText(t, state.ageMinutes, 'short')].join(
+              t('now.separator'),
+            )
           : state.city,
         shareable: state.average !== null,
       };
