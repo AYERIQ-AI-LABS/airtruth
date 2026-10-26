@@ -1,12 +1,10 @@
 import '../src/i18n';
 
-import { isUpdateRequired } from '@airtruth/aqi';
 import { Stack, ThemeProvider } from 'expo-router';
 
 import { ApiProviders } from '../src/api/ApiProviders';
 import { UpdateRequiredScreen } from '../src/components/UpdateRequired';
-import { RemoteConfigProvider, useRemoteConfig } from '../src/config/useRemoteConfig';
-import { APP_VERSION } from '../src/platform/constants';
+import { RemoteConfigProvider, useUpdateRequired } from '../src/config/useRemoteConfig';
 import { StatusBar } from '../src/platform/statusBar';
 import { navigationTheme } from '../src/theme/navigationTheme';
 import { useTheme } from '../src/theme/useTheme';
@@ -16,14 +14,10 @@ import { useTheme } from '../src/theme/useTheme';
 // above keeps checking, so a lowered minimum lets the app back in.
 function Root() {
   const { name } = useTheme();
-  const { minAppVersion } = useRemoteConfig();
+  const updateRequired = useUpdateRequired();
   return (
     <ThemeProvider value={navigationTheme(name)}>
-      {isUpdateRequired(APP_VERSION, minAppVersion) ? (
-        <UpdateRequiredScreen />
-      ) : (
-        <Stack screenOptions={{ headerShown: false }} />
-      )}
+      {updateRequired ? <UpdateRequiredScreen /> : <Stack screenOptions={{ headerShown: false }} />}
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>
   );

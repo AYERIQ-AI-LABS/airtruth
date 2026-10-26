@@ -27,11 +27,28 @@ import {
   type ConfigDeps,
 } from './remote';
 
+export interface RemoteConfigState {
+  config: RemoteConfig;
+  /** The app is older than `config.minAppVersion` (A4), by the provider's app version. */
+  updateRequired: boolean;
+}
+
 /** The bundled default outside a provider, so components and tests need none. */
-export const RemoteConfigContext = createContext<RemoteConfig>(DEFAULT_REMOTE_CONFIG);
+export const RemoteConfigContext = createContext<RemoteConfigState>({
+  config: DEFAULT_REMOTE_CONFIG,
+  updateRequired: false,
+});
 
 export function useRemoteConfig(): RemoteConfig {
-  return useContext(RemoteConfigContext);
+  return useContext(RemoteConfigContext).config;
+}
+
+/**
+ * Whether the update screen must replace the app. The root layout reads this,
+ * so the gate and the refresh rate use one app version (first code review, I2).
+ */
+export function useUpdateRequired(): boolean {
+  return useContext(RemoteConfigContext).updateRequired;
 }
 
 /**
@@ -115,5 +132,7 @@ export function RemoteConfigProvider({
     };
   }, [check]);
 
-  return <RemoteConfigContext.Provider value={config}>{children}</RemoteConfigContext.Provider>;
+  const updateRequired = isUpdateRequired(appVersion, config.minAppVersion);
+  const value = useMemo(() => ({ config, updateRequired }), [config, updateRequired]);
+  return <RemoteConfigContext.Provider value={value}>{children}</RemoteConfigContext.Provider>;
 }

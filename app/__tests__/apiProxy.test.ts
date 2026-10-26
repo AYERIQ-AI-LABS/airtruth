@@ -96,7 +96,11 @@ function wrapper(client: QueryClient, deps: ApiDeps, config: Partial<RemoteConfi
       createElement(
         ApiDepsContext.Provider,
         { value: deps },
-        createElement(RemoteConfigContext.Provider, { value }, children),
+        createElement(
+          RemoteConfigContext.Provider,
+          { value: { config: value, updateRequired: false } },
+          children,
+        ),
       ),
     );
   };

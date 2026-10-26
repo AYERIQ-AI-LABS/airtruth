@@ -59,7 +59,12 @@ test('with no store URL (iOS for now) there is no button and the noStore line sh
 
 test('the update screen shows no maintenance banner, even when a message is set', async () => {
   await render(
-    <RemoteConfigContext.Provider value={{ ...DEFAULT_REMOTE_CONFIG, maintenanceMessage: 'Down' }}>
+    <RemoteConfigContext.Provider
+      value={{
+        config: { ...DEFAULT_REMOTE_CONFIG, maintenanceMessage: 'Down' },
+        updateRequired: true,
+      }}
+    >
       <UpdateRequiredScreen />
     </RemoteConfigContext.Provider>,
   );

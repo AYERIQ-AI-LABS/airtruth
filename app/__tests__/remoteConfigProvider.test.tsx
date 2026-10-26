@@ -8,9 +8,17 @@ import { ApiDepsContext } from '../src/api/context';
 import type { ApiDeps } from '../src/api/deps';
 import { createQueryClient } from '../src/api/queryClient';
 import { REMOTE_CONFIG_KEY, type ConfigFailure } from '../src/config/remote';
-import { RemoteConfigProvider, useRemoteConfig } from '../src/config/useRemoteConfig';
+import {
+  RemoteConfigProvider,
+  useRemoteConfig,
+  useUpdateRequired,
+} from '../src/config/useRemoteConfig';
 import { calledUrls, makeDeps, NOW, WORKER, type Answer } from '../test/apiFakes';
-import { newConfigKeyPair, type ConfigKeyPair } from '../test/configFakes';
+import {
+  newConfigKeyPair,
+  TestRemoteConfigProvider,
+  type ConfigKeyPair,
+} from '../test/configFakes';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -262,4 +270,35 @@ test('unmount removes the AppState listener and cancels a pending idle callback'
   await unmount();
   expect(removeListener).toHaveBeenCalledTimes(1);
   expect(cancelIdle).toHaveBeenCalledWith(1);
+});
+
+// First code review, I2: the gate and the refresh rate read one app version,
+// the provider's, so they cannot disagree.
+test.each([
+  ['1.0.0', '9.0.0', true],
+  ['9.9.9', '9.0.0', false],
+  [null, '9.0.0', false],
+  ['1.0.0', '1.0.0', false],
+])(
+  'useUpdateRequired with appVersion %p and a cached minimum %p is %p',
+  async (appVersion, min, want) => {
+    const s = setup(() => 'hang');
+    s.deps.store.set(REMOTE_CONFIG_KEY, blob(body({ minAppVersion: min }), NOW));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={s.client}>
+        <ApiDepsContext.Provider value={s.deps}>
+          <TestRemoteConfigProvider configKey={key} appVersion={appVersion}>
+            {children}
+          </TestRemoteConfigProvider>
+        </ApiDepsContext.Provider>
+      </QueryClientProvider>
+    );
+    const { result } = await renderHook(() => useUpdateRequired(), { wrapper });
+    expect(result.current).toBe(want);
+  },
+);
+
+test('outside any provider, useUpdateRequired is false', async () => {
+  const { result } = await renderHook(() => useUpdateRequired());
+  expect(result.current).toBe(false);
 });

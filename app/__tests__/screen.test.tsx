@@ -44,7 +44,9 @@ test('Screen text scales with the OS font size', async () => {
 // Task 11b, Task 6 (D14): the maintenance message on every Screen.
 function withConfig(config: Partial<RemoteConfig>, children: ReactNode) {
   return (
-    <RemoteConfigContext.Provider value={{ ...DEFAULT_REMOTE_CONFIG, ...config }}>
+    <RemoteConfigContext.Provider
+      value={{ config: { ...DEFAULT_REMOTE_CONFIG, ...config }, updateRequired: false }}
+    >
       {children}
     </RemoteConfigContext.Provider>
   );
