@@ -108,6 +108,8 @@ Review pass 1 of `aed7df4` found 5 Important, 13 Minor and 5 Nits; the coordinat
 | 22 | Fixed: the trend tile memoises the points on `[data]` and the arrow on `[points, now]`. |
 | 23 | Fixed: `i18next.d.ts` says variables are unchecked; a test renders seven states and rejects any `{{`. |
 
+Device check (coordinator, 26 October, AQI 110 Moderate in Greater Noida, both themes): the current band's segment was the block's own colour and vanished. Every segment now has a 1 pt outline in the block's text colour (`BandBar` `outline`), at least 3:1 on the plain and dimmed block (`bf130d4`).
+
 Owner decisions passed on by the coordinator: D3 approved; D17's copy stays for the owner's device review; NetInfo goes to Task 16 or 19.
 
 ## Global Constraints
@@ -188,7 +190,7 @@ export function listText(t: TFunction, items: readonly string[]): string;
 // app/src/components (props only; every colour from useTheme or BAND_* tokens)
 AqiBlock({ aqi: AqiResult; meta: string; label: string; onPress(): void; dimmed?: boolean })
 AqiBlockEmpty({ title: string; detail: string })
-BandBar({ aqi: number; band: Band })                       // six segments, glyph marker
+BandBar({ aqi: number; band: Band; outline: string })      // six outlined segments, glyph marker
 AdviceCard({ band: Band; group: Group; onGroup(g: Group): void; title: string })
 GroupChips({ selected: Group; onSelect(g: Group): void })  // 44 × 44 chips
 Tiles({ concentrations: Concentrations; extra: ReactNode }) and Tile({ name; value; label? })
