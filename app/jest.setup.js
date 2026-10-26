@@ -42,10 +42,10 @@ jest.mock('expo-constants', () => {
 
 // Swipe-to-delete and drag reorder on Places (Task 15): gesture handler's own
 // Jest mocks for its native module and components, and Reanimated's test setup
-// (jest.config.js points the resolver at Reanimated's, so its JS paths load).
+// (jest.config.js points at the app's resolver, which applies Reanimated's rules).
 require('react-native-gesture-handler/jestSetup');
 require('react-native-reanimated').setUpTests();
-// Under Reanimated's resolver, react-native-worklets runs its web build, whose
+// Under that resolver, react-native-worklets runs its web build, whose
 // getUIRuntimeHolder throws. Gesture handler calls it from a queued task to bind
 // its UI runtime (its mocked module then no-ops), so give it an empty holder.
 jest.mock('react-native-worklets', () => ({
