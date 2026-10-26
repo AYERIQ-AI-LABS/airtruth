@@ -356,7 +356,9 @@ test('stale state shows amber banner and alternative monitor', async () => {
   expect(within(card).getByText('Nearest reporting monitor')).toBeOnTheScreen();
   expect(within(card).getByText('Vikas Sadan')).toBeOnTheScreen();
   expect(
-    within(card).getByText('reference station · 3.4 km from CRRI Mathura Road · 12 min ago'),
+    within(card).getByText(
+      'Very Poor · reference station · 3.4 km from CRRI Mathura Road · 12 min ago',
+    ),
   ).toBeOnTheScreen();
   expect(within(card).getByText('V')).toBeOnTheScreen();
 });

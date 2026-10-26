@@ -544,7 +544,9 @@ function Alternative({
   const { station, distanceKm } = alternative;
   const aqi = computeAqi(concentrationsOf(station));
   const distance = distanceText(t, distanceKm);
+  // The band name in text next to the square's colour (.claude/rules/app.md; review #5).
   const detail = [
+    ...(aqi ? [bandName(t, aqi)] : []),
     t(`now.kind.${kindOf(station)}`),
     from ? t('now.stale.from', { distance, name: from }) : t('now.stale.away', { distance }),
     ageText(t, ageMinutes(station, now), 'short'),
