@@ -392,7 +392,7 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md`, `docs/superpowers/plans/2026-10-25-task-9b-worker-hardening.md` (one dated note on D7), `docs/superpowers/specs/2026-10-22-airtruth-design.md` (only if a sentence there is now wrong), `docs/api/worker-v1.md`, `docs/governance/accepted-risks.md`, `docs/tech/2026-10-22-airtruth-production-readiness.md` (only if its A1/A3/A4 text is now wrong), this plan (ticks)
 
 - [x] **Step 1: iOS and Android bundles.** Run `EXPO_OFFLINE=1 pnpm exec expo export --platform ios` and `--platform android` into a scratch directory → both succeed (P2 covered Android only). Do not commit the output.
-- [ ] **Step 2: Device check (D18): PENDING OWNER CHECK.** No phone was attached on 26 October, so this step is not run in this PR, and the PR body lists it as pending. When a phone is available, run it on the existing development build. No rebuild is needed, because noble is JavaScript. Use adb, `expo start --dev-client` and `REACT_NATIVE_PACKAGER_HOSTNAME` (device-testing notes). Check:
+- [x] **Step 2: Device check (D18).** No phone was attached when the PR opened; the check ran later on 26 October (results below). Run it on the existing development build. No rebuild is needed, because noble is JavaScript. Use adb, `expo start --dev-client` and `REACT_NATIVE_PACKAGER_HOSTNAME` (device-testing notes). Check:
   - the tabs render, and no maintenance banner shows (bundled default, `workerUrl` null);
   - an **uncommitted** probe, called once from the root layout, runs:
     - `base64UrlBytes` on an 86-character signature and the 43-character app key (Hermes' `atob` with padding, R6);
@@ -401,6 +401,18 @@ test('minAppVersion 1.0.0 shows the tabs', ...);
     - under `expo/fetch`, which Expo SDK 58 installs as the global fetch: a refused response's `body.cancel()` resolving, and a body aborted mid-download reading as a network failure (second code review, M9).
 
     It logs the results and the time in milliseconds. Expected: both decodes non-null, then `true`, `true`, `false`. Record the time on the PR or on #18. Over 200 ms per check would be worth an issue, not a blocker, since the check runs at most hourly and off the startup path (D9). Remove the probe and confirm `git status` is clean.
+
+  **Done 26 October 2026** on the OnePlus EB2101 (Android 13) dev build, at `8008d4c`, with Metro over USB tethering. Nothing from the run is committed: `git status` was clean afterwards.
+  - Bundled default (no `workerUrl`): the tabs render, no banner.
+  - Probe: both decodes non-null (64 and 32 bytes); RFC 8032 vector `true`, fresh `true`, tampered `false`. The first check takes about 141 ms (noble's first-use setup), later ones 13 to 14 ms. The `?t=` fetch returns 200.
+  - `expo/fetch` on Android behaves differently from the plan's expectation. `fetch()` resolves only once the whole body has arrived (a body that ends at 3000 ms resolved at 3078 ms). So the `Content-Length` pre-check and `body.cancel()` save no download on Android; `body.cancel()` resolves at once, and the 10 s timeout is what bounds the download (D4). An abort while the body is still arriving rejects `fetch()` itself ("Fetch request has been canceled"), which `fetchVerified` already reads as `network`. A connection cut mid-body resolves with status 200 and the truncated text, with no error. That reaches the signature check and is refused as `response` (hourly retry), not `network` (5-minute retry). It is safe, since nothing unverified applies, but the comment on `res.text()` ("aborted or cut off mid-body") does not hold on Android.
+  - End to end, against a local `wrangler dev` (keyless OAQ handshake, a throwaway key pair in an ignored `.dev.vars`), with uncommitted edits: `extra.workerUrl` set to the PC's address over `http` (so `workerUrlFrom` temporarily accepted `http:`), the throwaway public key in `extra.configPublicKey`, and refresh intervals cut to 20 s and 10 s. Each change in D1 was picked up on the next foreground once due, with one `/v1/config` request per check:
+    - a maintenance message shows the "Service notice" banner above the title;
+    - `minAppVersion` 9.0.0 replaces the navigator with the update screen; a deep link to `airtruth://about` stays on it; "Open Google Play" opens the Play Store; a cold start with the worker down stays blocked from the cache, and MMKV records `failure: "network"` with the 9.0.0 body kept;
+    - `minAppVersion` back to 1.0.0 brings the tabs back on the short blocked interval;
+    - `dataPath: "proxy"` refetches the stations from `/v1/feeds/latest` (1508 stations, `failed` empty), and `direct` refetches from OAQ with no worker request (D13, D15);
+    - a blocking config signed with a different key is refused: the config stays at 1.0.0 with no banner, and MMKV records `failure: "response"` with the last good body kept.
+  - Not run on the device: the proxy path failing with no fallback to direct (D15), which the Jest tests cover.
 - [x] **Step 3: Docs sync.**
   - Master plan § Task 11b: the Files list (no `defaults.ts`, no `update-required.tsx` route; `useRemoteConfig.tsx`, `verify.ts`, `UpdateRequired.tsx`); the Interfaces `loadRemoteConfig(deps)`, D2 (noble only), D5–D9, `isUpdateRequired` and `compareVersions` in `@airtruth/aqi` (D10), D12, D13, D15 (no fallback to direct), D16 (`parseProxyFeed`); the "Consumes `fetchJson`" line limited to the proxy feed (P6); Step 4's manual staging check moved to Task 22 (D18).
   - Master plan § Task 11b: also the D15 scope (only `useAllStations`; Trend and attribution stay direct, #74).
@@ -453,7 +465,7 @@ Built test-first in this worktree, one commit per task. Each new test was seen f
 - **Task 4.** RNTL 14's `unmount` is async. Not awaiting it left overlapping `act` scopes that broke later tests in the file.
 - **Task 5.** The proxy tests live in a new `app/__tests__/apiProxy.test.ts`, which leaves `api.test.ts` untouched.
 - **Task 7 step 1.** `EXPO_OFFLINE=1 expo export` for iOS and Android each produced a 3.9 MB Hermes bundle that contains noble and the new strings.
-- **Task 7 step 2.** The device probe is pending; see that step.
+- **Task 7 step 2.** The device check ran on 26 October; see that step for the results and the `expo/fetch` findings.
 
 ## First code review (Fable, 26 October 2026)
 
