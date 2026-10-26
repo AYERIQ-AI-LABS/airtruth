@@ -51,10 +51,15 @@ test.each([
   expect(distanceText(t, km)).toBe(text);
 });
 
-test('clockText is the local time in hours and minutes', () => {
-  const ist = { timeZone: 'Asia/Kolkata' };
-  expect(clockText(Date.parse('2026-10-26T01:44:00Z'), ist)).toBe('7:14 am');
-  expect(clockText(Date.parse('2026-10-26T08:05:00Z'), ist)).toBe('1:35 pm');
+// The IST wall clock, whatever zone the phone is in, as Trend shows (Task 17 D4, Task 14 D16).
+test.each([
+  ['2026-10-26T01:44:00Z', '7:14 am'],
+  ['2026-10-26T08:05:00Z', '1:35 pm'],
+  ['2026-10-25T18:35:00Z', '12:05 am'],
+  ['2026-10-26T06:30:00Z', '12:00 pm'],
+  ['2026-10-26T18:29:00Z', '11:59 pm'],
+])('clockText(%s) is %s in IST', (iso, text) => {
+  expect(clockText(t, Date.parse(iso))).toBe(text);
 });
 
 test.each([

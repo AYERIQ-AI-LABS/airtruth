@@ -1,6 +1,6 @@
 // Display text for numbers on the Now screen (Task 14, D1, D14–D16). No domain rule
 // lives here: ages, distances and values come from @airtruth/aqi and NowState.
-import type { Pollutant } from '@airtruth/aqi';
+import { istClock, type Pollutant } from '@airtruth/aqi';
 import type { TFunction } from 'i18next';
 
 const HOUR = 60;
@@ -45,15 +45,14 @@ export function distanceText(t: TFunction, km: number): string {
   return t('format.km', { value });
 }
 
-/** "7:14 am" in the device's time zone; tests pass one. */
-export function clockText(ms: number, opts: { timeZone?: string } = {}): string {
-  const text = new Intl.DateTimeFormat('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(opts.timeZone ? { timeZone: opts.timeZone } : {}),
-  }).format(new Date(ms));
-  // Some ICU builds put a narrow no-break space before "am".
-  return text.replace(/\s/g, ' ');
+/**
+ * "7:14 am": the IST wall clock whatever zone the phone is in, as Trend shows it
+ * (Task 17 D4, Task 14 D16). No Intl, so nothing depends on Hermes' ICU.
+ */
+export function clockText(t: TFunction, ms: number): string {
+  const { hour, minute } = istClock(new Date(ms));
+  const time = `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')}`;
+  return hour < 12 ? t('format.am', { time }) : t('format.pm', { time });
 }
 
 /** "296 µg/m³"; CO, in mg/m³, keeps one decimal. */

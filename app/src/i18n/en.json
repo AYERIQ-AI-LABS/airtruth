@@ -108,7 +108,9 @@
     "km": "{{value}} km",
     "listTwo": "{{first}} and {{second}}",
     "listMore": "{{rest}} and {{last}}",
-    "listSeparator": ", "
+    "listSeparator": ", ",
+    "am": "{{time}} am",
+    "pm": "{{time}} pm"
   },
   "now": {
     "currentLocation": "Current location",

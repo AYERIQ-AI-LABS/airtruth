@@ -6,7 +6,7 @@
 
 **Architecture:** Four layers.
 
-- `@airtruth/aqi` gains one pure rule: `seriesPoints(file)`, the AQI point per `last24h.json` row (D2). The trend tile feeds it to `trendArrow`. Nothing in the app runs `computeAqi` per row.
+- `@airtruth/aqi` already has, from Task 17's commit `39dacb1` (cherry-picked unchanged, D2), `pointsFromRows(columns, rows)`, the AQI point per `last24h.json` row, and `istClock`. The trend tile feeds the points to `trendArrow`; clock times use `istClock`. Nothing in the app runs `computeAqi` per row.
 - `app/src/format.ts` turns numbers into display text (age, distance, clock time, concentration) and `app/src/theme/` gains the band text colours and the warning tokens, with a WCAG contrast helper the tests use. No domain rule lives here.
 - `app/src/components/` holds presentational components that take plain props: `AqiBlock`, `BandBar`, `AdviceCard`, `GroupChips`, `Tiles`, `Banner`, `Skeleton`, `NoMonitor`, `PlaceRow`.
 - `app/app/(tabs)/index.tsx` reads `useNowReading`, `useStaleAlternative`, `useLocation`, the places and settings stores and the stations query, and picks a layout per state. `app/app/explainer.tsx` is a pushed screen.
@@ -27,7 +27,7 @@ Baseline: `main` at `5571d26` (Task 11b, PR #78, and the Dependabot pins, PR #80
 6. **P6: the existing screen tests.** `tabs.test.tsx` asserts the Now tab's placeholder ("Coming soon." and a "Now" header), and `layoutGate.test.tsx` renders the real root layout with every `fetch` rejected. The new Now screen starts the location store and the stations query, so those tests need the Now hooks mocked or must tolerate the error state. The placeholder assertion changes because the behaviour changes, as its own step (CLAUDE.md: a wrong test is fixed separately).
 7. **P7: lint.** `react-native/no-inline-styles` and `react-native/no-color-literals` are warnings and `pnpm lint` runs `--max-warnings 0`, so every colour comes from a token and every style from `StyleSheet.create` or a token-derived array.
 8. **P8: NetInfo.** Task 11 D11 put wiring `onlineManager` to `@react-native-community/netinfo` "with the development build, at Task 14". NetInfo is a native module, so it needs a new EAS build, which this task must not add. See D8.
-9. **P9: `Intl` on Hermes.** `Intl.DateTimeFormat` is used for "7:14 am". i18next's plural suffixes need `Intl.PluralRules`, which this task does not rely on (D15).
+9. **P9: `Intl` on Hermes.** i18next's plural suffixes need `Intl.PluralRules`, and `Intl.DateTimeFormat` output differs between ICU builds (a narrow no-break space before "am"). This task relies on neither (D15, D16).
 
 ## Decisions
 
@@ -36,7 +36,7 @@ The coordinator delegated the calls to the implementer on 26 October 2026 ("make
 | #   | Question | Options and recommendation |
 | --- | -------- | -------------------------- |
 | D1  | Where the display rules live | (a) In each component. (b) `app/src/format.ts` for text (age, distance, clock time, concentration, the provider list) and `app/src/theme/` for colours (`BAND_TEXT`, warning tokens, `contrastRatio`). **Recommended (b)**: one place to test with fast-check, and components stay presentational. None of it is a domain rule: bands, AQI, staleness and validity come only from `@airtruth/aqi` and Task 13's `NowState`. D1 — recommended option taken. |
-| D2  | AQI points for the trend tile | (a) Map `last24h.json` rows to `computeAqi` in the screen. (b) A pure `seriesPoints(file): Point[]` in `@airtruth/aqi` (`src/series.ts`): each row's columns that name a pollutant, screened like `concentrationsOf` (null, negative and implausible values dropped), `computeAqi`, and `parseTimestamp` on `timestamp_ist`; a row with an unreadable time or no usable value is dropped. **Recommended (b)** (CLAUDE.md: domain rules in `packages/aqi`). `concentrationsOf`'s screening is shared, not copied. **Coordinator:** Task 17 needs the same conversion; whichever branch merges second should consume this one rather than keep its own. D2 — recommended option taken. |
+| D2  | AQI points for the trend tile | (a) Map `last24h.json` rows to `computeAqi` in the screen. (b) A pure helper in `@airtruth/aqi`. **Taken (b), as Task 17's `pointsFromRows(columns, rows): SeriesPoint[]`** (`trend.ts`, commit `39dacb1` on `feat/app-trend`). This branch first added its own `seriesPoints` (commit `d4aea81`); the coordinator ruled on 26 October that Trend's version is canonical, so `d4aea81` was dropped with `git rebase --onto` and `39dacb1` cherry-picked byte-identical (same patch-id), so git drops it as already applied when the other branch rebases. The tile calls `trendArrow(pointsFromRows(last24h.meta.columns, last24h.data), now)`. D2 — coordinator ruling. |
 | D3  | Text on band colours (**Owner**) | (a) The master plan's split (white on both greens), which fails 4.5:1 (P1). (b) The colour with the higher contrast per band: near-black `#111318` on Good, Satisfactory, Moderate and Poor; white on Very Poor and Severe. **Recommended (b)**: Q5 and the plan's own 4.5:1 rule win over the mockup's white on green. `BAND_TEXT` lives in `theme/tokens.ts`; a property test checks every AQI 0–500 and capped values against both rules. The band colours themselves are fixed (Global Constraints) and do not change. D3 — recommended option taken; the owner should confirm the dark text on the greens on the device. |
 | D4  | Band names and glyphs | Names and glyphs (`G`, `S`, `M`, `P`, `V`, `X`) are `bands.<band>.name` and `bands.<band>.glyph` in `en.json`, so a translation can change them. The glyph is on the `BandBar` marker, the `PlaceRow` square, the stale-alternative square and the explainer swatch; every coloured element also has the band name in text next to it or in its accessibility label. D4 — recommended option taken. |
 | D5  | Group chips | (a) A chip tap changes the saved default. (b) A chip tap changes the advice shown on Now only; the default comes from `settings.group` and is changed in Settings (Task 18). **Recommended (b)**: spec §7.1 "the user's default pre-selected", and a tap to peek at the Children advice should not rewrite the setting. When the setting changes, Now follows it. The six chips are `accessibilityRole="button"` with `accessibilityState={{ selected }}`. D5 — recommended option taken. |
@@ -47,10 +47,10 @@ The coordinator delegated the calls to the implementer on 26 October 2026 ("make
 | D10 | Denied | (a) Auto-select the first saved place. (b) With no place selected, the `denied` state shows its banner, then a place picker: every saved place as a `PlaceRow` with its reading (`resolvePlaceReading(place, snapshot, null, now)` over the shared snapshot, no location), tap to select, and "Search a city" → `/search`. With a place selected and the location denied or services off, the place's reading shows under a compact grey banner "Location is off. Use my location for the nearest monitor." (the mockup), and "Use my location" calls `request()`, then `select(null)` once it resolves `granted`. **Recommended (b)**: spec §7.1 "the place picker opens instead", and Now never changes the saved selection on its own. The location issue for a selected place comes from one exported helper, `locationIssue(location)`, which `subjectOf` also uses, so the two never disagree. D10 — recommended option taken. |
 | D11 | Copy per `reason` (device check finding 2) | `denied` with `canAskAgain`: "Location is off. Use my location for the nearest monitor." → `request()`. `denied` without: "Location permission is off for AirTruth." → "Open settings" (`Linking.openSettings()`, both platforms). `services_off`: "Location is turned off on this phone." → "Turn on location" → `request()`, which can show Google's "Location Accuracy" dialog; the copy names no mechanism and never promises device-only location. `no_fix`: "Could not find your location." → "Try again" → `refresh()`. D11 — recommended option taken. |
 | D12 | Location turned on from the quick-settings shade (device check finding 1, P5) | The shade does not background the app, so no `change` → `active` arrives and Now stays `services_off`. Options: (a) poll; (b) the location store also re-checks on AppState `focus` (Android fires it when the shade closes), the same `check()` as `active`, with the same guard for an open prompt. **Recommended (b)**: no timer, no `Platform.OS` branch (iOS registers the listener and never fires it). It lives in the store, not the screen, so Places and Map get it too. D12 — recommended option taken. |
-| D13 | Tiles | Spec §7.1: PM2.5, PM10 (or the next available pollutant), trend arrow. Options: (a) always PM2.5 and PM10, "—" when missing; (b) the first two usable pollutants in `POLLUTANTS` order (PM2.5 first whenever present), then the trend tile. **Recommended (b)**. The trend tile renders only for a station reading and reads `useLast24h(provider, id)` → `seriesPoints` → `trendArrow(points, now)`; `null` shows "—". A city state has no tiles (a mean of stations has no per-pollutant values and computing one would re-derive the domain), nor has `no_reading`. D13 — recommended option taken. |
+| D13 | Tiles | Spec §7.1: PM2.5, PM10 (or the next available pollutant), trend arrow. Options: (a) always PM2.5 and PM10, "—" when missing; (b) the first two usable pollutants in `POLLUTANTS` order (PM2.5 first whenever present), then the trend tile. **Recommended (b)**. The trend tile renders only for a station reading and reads `useLast24h(provider, id)` → `pointsFromRows` → `trendArrow(points, now)`; `null` shows "—". A city state has no tiles (a mean of stations has no per-pollutant values and computing one would re-derive the domain), nor has `no_reading`. D13 — recommended option taken. |
 | D14 | Pollutant names and units | `pollutants.<p>.name` ("PM2.5", "NO₂") and `pollutants.<p>.unit` ("µg/m³", CO "mg/m³") in `en.json`. Concentrations show as whole numbers, CO with one decimal. D14 — recommended option taken. |
 | D15 | Ages | Short form for the screen ("just now", "14 min ago", "2 h 40 min ago", "3 d ago"), long form for screen readers ("14 minutes ago", "1 hour 5 minutes ago"). Minutes are floored. Singular or plural is chosen in code from separate keys, not i18next's `count`, because i18next's plural suffixes need `Intl.PluralRules`, which is unverified on this Hermes build (P9). `Infinity`, `NaN` and negative input give "time unclear", never a number (Task 13: never render Infinity). A fast-check property covers 0 to 10⁷ minutes. D15 — recommended option taken. |
-| D16 | Clock times and distances | `Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' })` in the device time zone ("7:14 am"); tests pass `timeZone: 'Asia/Kolkata'`. Distance under 10 km with one decimal ("1.8 km", at least "0.1 km"), else whole km ("96 km"). D16 — recommended option taken. |
+| D16 | Clock times and distances | Clock times are the IST wall clock from `istClock` (Task 17 D4: station-local whatever zone the phone is in), "7:14 am", with "am"/"pm" from `en.json`; no `Intl`, so nothing depends on Hermes' ICU (P9). The first draft used `Intl.DateTimeFormat` in the device zone; it moved to `istClock` after the D2 cherry-pick, so Now and Trend show the same clock. Distance under 10 km with one decimal ("1.8 km", at least "0.1 km"), else whole km ("96 km"). D16 — recommended option taken. |
 | D17 | Explainer (**Owner**, copy) | `app/app/explainer.tsx`, opened from the AQI block, shows its own header through `<Stack.Screen options={{ headerShown: true, presentation: 'modal', title }}>`, so `_layout.tsx` is not edited. Six rows from `BANDS` (swatch with glyph, name, range "0–50" … "401–500+", and the general group's `effects` from the advice file as the one-line meaning, so it is sourced, not new text); a "What is PM2.5?" card; one line each for PM10, NO₂, SO₂, CO, O₃ and NH₃; the note "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ." and "Readings above the top of the scale show as 500+." The PM2.5 card and the pollutant lines are new descriptive copy (what each pollutant is, no health claims); the owner should review them. D17 — recommended option taken. |
 | D18 | `/search` and `/share` (P3) | (a) Navigate to routes that do not exist until Tasks 15 and 20. (b) Minimal placeholder screens `app/app/search.tsx` and `app/app/share.tsx` ("Coming soon."), which Tasks 15 and 20 replace. **Recommended (b)**: links resolve on the device, and `tsc` passes with generated route types. D18 — recommended option taken. |
 | D19 | Typed i18n keys (#14 comment) | `app/src/i18n/i18next.d.ts` declares `CustomTypeOptions` with `resources: { translation: typeof en }`, so `t('tabs.nwo')` fails `tsc`. Dynamic keys use template-literal types over `Band`, `Group` and `Pollutant`, which stay checked. Skip if it fights the existing call sites (it does not: four files). D19 — recommended option taken. |
@@ -71,7 +71,7 @@ The coordinator delegated the calls to the implementer on 26 October 2026 ("make
 - No colour literal or inline style outside `theme/tokens.ts` (P7). No fixed heights on text containers, so the largest system font wraps (#20).
 - TDD per CLAUDE.md: stubs first, so each new test fails on an assertion, not an import. fast-check where an input range matters. RNTL 14's `render` and `act` are async: await them.
 - Commit types and scopes from `commitlint.config.js`; each commit leaves `pnpm check` green and ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Multi-line messages go through a file and `git commit -F`.
-- PR title: `feat(app): Now screen with all states and AQI explainer`. The body says `Closes #14`, names the Q5 app part closed, and the merge points with Task 17 (`en.json`, `seriesPoints`).
+- PR title: `feat(app): Now screen with all states and AQI explainer`. The body says `Closes #14`, names the Q5 app part closed, and the merge points with Task 17 (`en.json`; `39dacb1` shared, D2).
 
 ## Review Focus
 
@@ -84,10 +84,7 @@ The coordinator delegated the calls to the implementer on 26 October 2026 ("make
 ## File structure
 
 ```text
-packages/aqi/src/station.ts           screen() takes any pollutant record (shared with seriesPoints)
-packages/aqi/src/series.ts            seriesPoints, SeriesFile (new)
-packages/aqi/src/index.ts             + exports
-packages/aqi/test/series.test.ts  series.property.test.ts (new)
+packages/aqi/**                       Task 17's 39dacb1, cherry-picked unchanged (pointsFromRows, istClock; D2)
 app/src/store/location.ts             + AppState focus re-check (D12)
 app/src/hooks/useNowReading.ts        + locationIssue (D10)
 app/src/i18n/en.json                  + now, explainer, bands, groups, pollutants, age, errors, placeholders
@@ -107,19 +104,12 @@ docs                                  this plan, master plan Task 14/17 sync, sp
 ## Interfaces
 
 ```ts
-// packages/aqi/src/series.ts
-/** The shape of `last24h.json` the app validates with Last24hSchema (Task 11). */
-export interface SeriesFile {
-  meta: { columns: readonly string[] };
-  data: readonly (readonly (string | number | null)[])[];
-}
-/**
- * One AQI point per row: the columns that name a pollutant, screened as concentrationsOf
- * screens a station (null, negative and implausible values dropped), through computeAqi.
- * `columns[0]` is the timestamp (parseTimestamp). A row with an unreadable time or no
- * usable value is dropped. Unsorted and uncut: trendArrow and trendDay normalise and cut.
- */
-export function seriesPoints(file: SeriesFile): Point[];
+// packages/aqi/src/trend.ts (Task 17, commit 39dacb1, consumed unchanged; D2)
+export function pointsFromRows(
+  columns: readonly string[],
+  rows: readonly (readonly [string, ...(number | null)[]])[],
+): SeriesPoint[]; // SeriesPoint = Point & { capped; complete }
+export function istClock(t: Date): { day: number; hour: number; minute: number };
 
 // app/src/hooks/useNowReading.ts
 /** Why the current location cannot be used, or null when it can (D10); subjectOf uses it too. */
@@ -141,7 +131,7 @@ export const DIM_OPACITY = 0.6; // D8
 // app/src/format.ts (t is i18next's TFunction)
 export function ageText(t: TFunction, minutes: number | null, style: 'short' | 'long'): string;
 export function distanceText(t: TFunction, km: number): string;
-export function clockText(ms: number, opts?: { timeZone?: string }): string;
+export function clockText(t: TFunction, ms: number): string; // IST wall clock (D16)
 export function concentrationText(t: TFunction, pollutant: Pollutant, value: number): string;
 /** "A", "A and B", "A, B and C". */
 export function listText(t: TFunction, items: readonly string[]): string;
@@ -160,26 +150,9 @@ PlaceRow({ name: string; detail: string; aqi: AqiResult | null; onPress(): void;
 
 ---
 
-### Task 1: `seriesPoints` in `@airtruth/aqi` (D2)
+### Task 1: AQI points from `last24h.json` rows (D2)
 
-**Files:** Modify `packages/aqi/src/station.ts`, `packages/aqi/src/index.ts`; create `packages/aqi/src/series.ts`; test `packages/aqi/test/series.test.ts`, `packages/aqi/test/series.property.test.ts`.
-
-- [ ] **Step 1: Stub** `seriesPoints` returning `[]` and export it with `SeriesFile`.
-- [ ] **Step 2: Write the failing tests**
-
-```ts
-test('one point per row with the AQI of its pollutant columns', ...); // fixture rows of CRRI Mathura Road
-test('a row with an unreadable time is dropped', ...);
-test('a row with no usable pollutant value is dropped', ...); // all null, negative, implausible
-test('non-pollutant columns (temp, humid, rf) are ignored', ...);
-test('an implausible value is ignored like concentrationsOf', ...); // pm25 5000 with pm10 100 → AQI of pm10
-// property: for random rows, every point's aqi equals computeAqi of the row's screened values,
-// and the count equals the rows with a readable time and at least one usable value.
-```
-
-- [ ] **Step 3: Run** `pnpm --filter @airtruth/aqi exec vitest run test/series.test.ts test/series.property.test.ts` → FAIL on assertions.
-- [ ] **Step 4: Implement.** `screen()` in `station.ts` takes `Partial<Record<Pollutant, number | null | undefined>>` (a `Station` still fits), and `series.ts` builds that record per row from `columns`.
-- [ ] **Step 5: Run** `pnpm --filter @airtruth/aqi test` → PASS. **Commit** `feat(aqi): AQI points from last24h rows`.
+- [x] **Built, then replaced:** `seriesPoints` in `packages/aqi/src/series.ts` (commit `d4aea81`, tests first). On the coordinator's ruling it was dropped (`git rebase --onto d4aea81^ d4aea81`) and Task 17's `39dacb1` cherry-picked unchanged, which brings `pointsFromRows`, `screen` exported from `station.ts`, generic `trendDay`, `worstStation`, `istClock` and `dayPeriod`, with their tests. `pnpm --filter @airtruth/aqi test` → PASS.
 
 ### Task 2: Re-check location on focus (D12)
 
@@ -201,7 +174,7 @@ test('an implausible value is ignored like concentrationsOf', ...); // pm25 5000
 **Files:** create `app/src/format.ts`, `app/src/theme/contrast.ts`; modify `app/src/theme/tokens.ts`, `app/src/i18n/en.json` (`age`, `bands`, `pollutants`, `groups`); tests `format.test.ts`, `format.property.test.ts`, `contrast.test.ts`.
 
 - [ ] **Step 1: Stubs** returning `''`, `1` and placeholder tokens.
-- [ ] **Step 2: Write the failing tests**: `ageText` examples (0.4 → "just now", 14 → "14 min ago", 160 → "2 h 40 min ago", 120 → "2 h ago", 4320 → "3 d ago", long 1 → "1 minute ago", long 65 → "1 hour 5 minutes ago", `Infinity`/`NaN`/`-5`/`null` → "time unclear"); property: for any finite minutes in [0, 10⁷] the text has no "NaN" or "Infinity", and under 60 it names exactly `floor(minutes)`; `distanceText` (0.04 → "0.1 km", 1.84 → "1.8 km", 96.4 → "96 km"); `clockText` at 01:44Z with `Asia/Kolkata` → "7:14 am"; `concentrationText` (pm25 296.4 → "296 µg/m³", co 1.26 → "1.3 mg/m³"); `contrastRatio` reference pairs (black/white 21, `#777777`/white 4.48); property: every AQI 0–520 → `BAND_TEXT[bandFor(min(aqi, 500))]` on its colour ≥ 4.5 and is white only on Very Poor and Severe; `text`, `muted` and `warnText` (over `warnBg` on `bg`) ≥ 4.5 in both themes; every band has a one-letter glyph, all six distinct.
+- [ ] **Step 2: Write the failing tests**: `ageText` examples (0.4 → "just now", 14 → "14 min ago", 160 → "2 h 40 min ago", 120 → "2 h ago", 4320 → "3 d ago", long 1 → "1 minute ago", long 65 → "1 hour 5 minutes ago", `Infinity`/`NaN`/`-5`/`null` → "time unclear"); property: for any finite minutes in [0, 10⁷] the text has no "NaN" or "Infinity", and under 60 it names exactly `floor(minutes)`; `distanceText` (0.04 → "0.1 km", 1.84 → "1.8 km", 96.4 → "96 km"); `clockText` at 01:44Z → "7:14 am" (IST); `concentrationText` (pm25 296.4 → "296 µg/m³", co 1.26 → "1.3 mg/m³"); `contrastRatio` reference pairs (black/white 21, `#777777`/white 4.48); property: every AQI 0–520 → `BAND_TEXT[bandFor(min(aqi, 500))]` on its colour ≥ 4.5 and is white only on Very Poor and Severe; `text`, `muted` and `warnText` (over `warnBg` on `bg`) ≥ 4.5 in both themes; every band has a one-letter glyph, all six distinct.
 - [ ] **Step 3: Run** → FAIL on assertions. **Step 4: Implement.** **Step 5: Run** → PASS. **Commit** `feat(app): display formatting and band text colours`.
 
 ### Task 5: Components (D4, D5, D13, D20, D24)
@@ -254,6 +227,6 @@ test('the trend tile shows the arrow from the last24h points', ...);
 
 ### Task 8: Docs and the gate
 
-- [ ] **Step 1:** Master plan Task 14: the interfaces as built (D2 `seriesPoints`, D10 picker, D3 contrast, D8 copy, D12); Task 17's consumes line names `seriesPoints`; Task 11's D11 NetInfo note points at the follow-up. Spec §7.1: offline copy "could not refresh", the place picker; §7.9 the 24-hour note.
+- [ ] **Step 1:** Master plan Task 14: the interfaces as built (D2 `pointsFromRows`, D10 picker, D3 contrast, D8 copy, D12); Task 11's D11 NetInfo note points at the follow-up. Spec §7.1: offline copy "could not refresh", the place picker; §7.9 the 24-hour note.
 - [ ] **Step 2:** `pnpm check` → green. **Commit** `docs(docs): sync plan and spec for the Now screen`.
 - [ ] **Step 3 (coordinator):** device check in both themes and at the largest font (#20): every state, the shade finding, the Google dialog copy, offline. Push, PR, review.
