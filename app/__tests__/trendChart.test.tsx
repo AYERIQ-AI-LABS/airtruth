@@ -1,0 +1,158 @@
+import '../src/i18n';
+
+import { pointsFromRows, trendDay, type SeriesPoint } from '@airtruth/aqi';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
+import { processColor } from 'react-native';
+
+import { TREND_PALETTE, TrendChart } from '../src/components/TrendChart';
+import { chartFrame, xOf } from '../src/trend/geometry';
+import { DIP_NOW, dipDay, ist } from '../test/trendFixtures';
+
+const WIDTH = 240;
+const HEIGHT = 140;
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+const fixture = () => {
+  const data = dipDay();
+  return trendDay(pointsFromRows(data.meta.columns, data.data), DIP_NOW);
+};
+
+async function renderChart(
+  points: readonly SeriesPoint[] = fixture().points,
+  window = fixture().window,
+) {
+  await render(<TrendChart points={points} window={window} now={DIP_NOW} />);
+  const chart = screen.getByTestId('trend-chart');
+  await act(async () => {
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: 0 } },
+    });
+  });
+  return chart;
+}
+
+const colorOf = (el: { props: { stroke?: { payload?: number } } }) => el.props.stroke?.payload;
+
+describe('TrendChart', () => {
+  test.each(['dark', 'light'] as const)('the %s palette follows the plan', async (scheme) => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+    expect(TREND_PALETTE.dark.line).toBe('#ff6b6b');
+    expect(TREND_PALETTE.light.line).toBe('#d61f1f');
+    expect(TREND_PALETTE.dark.windowOpacity).toBeCloseTo(0.1);
+    expect(TREND_PALETTE.light.windowOpacity).toBeCloseTo(0.13);
+    await renderChart();
+    expect(colorOf(screen.getByTestId('trend-line-0'))).toBe(
+      processColor(TREND_PALETTE[scheme].line),
+    );
+    const rect = screen.getByTestId('trend-window');
+    expect(rect.props.fillOpacity).toBeCloseTo(TREND_PALETTE[scheme].windowOpacity);
+  });
+
+  test('the best window is shaded from its start to its end', async () => {
+    await renderChart();
+    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT);
+    const rect = screen.getByTestId('trend-window');
+    const x0 = xOf(frame, ist('13:00'));
+    const x1 = xOf(frame, ist('16:00'));
+    expect(rect.props.x).toBeCloseTo(x0, 1);
+    expect(rect.props.width).toBeCloseTo(x1 - x0, 1);
+  });
+
+  test('no window, no shading', async () => {
+    await renderChart(fixture().points, null);
+    expect(screen.queryByTestId('trend-window')).toBeNull();
+  });
+
+  test('one line per run of readings: an outage splits it', async () => {
+    const pts = fixture().points.filter(
+      (p) => p.t.getTime() < ist('08:00').getTime() || p.t.getTime() > ist('09:00').getTime(),
+    );
+    await renderChart(pts, null);
+    expect(screen.getByTestId('trend-line-0')).toBeTruthy();
+    expect(screen.getByTestId('trend-line-1')).toBeTruthy();
+    expect(screen.queryByTestId('trend-line-2')).toBeNull();
+  });
+
+  test('x labels at 6-hour steps and "now"', async () => {
+    await renderChart();
+    // now is 23:50 IST: 18, 12 and 6 hours before 23:00
+    // Hidden from screen readers, which get the readings from the chart itself.
+    for (const label of ['5 am', '11 am', '5 pm', 'now']) {
+      expect(screen.getByText(label, { includeHiddenElements: true })).toBeOnTheScreen();
+      expect(screen.queryByText(label)).toBeNull();
+    }
+  });
+
+  test('touching picks the nearest reading and shows its time and AQI; it stays after release', async () => {
+    const chart = await renderChart();
+    const frame = chartFrame(fixture().points, DIP_NOW, WIDTH, HEIGHT);
+    expect(screen.queryByTestId('trend-marker')).toBeNull();
+    await act(async () => {
+      fireEvent(chart, 'responderGrant', {
+        nativeEvent: { locationX: xOf(frame, ist('14:02')) },
+      });
+    });
+    expect(screen.getByText('2 pm · 149')).toBeOnTheScreen();
+    expect(screen.getByTestId('trend-marker')).toBeTruthy();
+    await act(async () => {
+      fireEvent(chart, 'responderMove', {
+        nativeEvent: { locationX: xOf(frame, ist('07:00')) },
+      });
+    });
+    expect(screen.getByText('7 am · 350')).toBeOnTheScreen();
+    await act(async () => {
+      fireEvent(chart, 'responderRelease', { nativeEvent: {} });
+    });
+    expect(screen.getByText('7 am · 350')).toBeOnTheScreen();
+  });
+
+  test('a capped reading scrubs as "500+"', async () => {
+    const pts = pointsFromRows(
+      ['timestamp_ist', 'pm25'],
+      [
+        ['2026-10-23T12:00:00+05:30', 900],
+        ['2026-10-23T12:15:00+05:30', 40],
+      ],
+    );
+    const chart = await renderChart(pts, null);
+    const frame = chartFrame(pts, DIP_NOW, WIDTH, HEIGHT);
+    await act(async () => {
+      fireEvent(chart, 'responderGrant', { nativeEvent: { locationX: xOf(frame, ist('12:00')) } });
+    });
+    expect(screen.getByText('12 pm · 500+')).toBeOnTheScreen();
+  });
+
+  test('a screen reader steps through readings; the value names the band', async () => {
+    const chart = await renderChart();
+    expect(chart.props.accessibilityRole).toBe('adjustable');
+    expect(chart.props.accessibilityLabel).toBe('AQI over the last 24 hours');
+    expect(chart.props.accessibilityValue.text).toBe(
+      '96 readings. Swipe up or down to step through them.',
+    );
+    await act(async () => {
+      fireEvent(chart, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    });
+    // The first step goes to the latest reading
+    expect(screen.getByTestId('trend-chart').props.accessibilityValue.text).toBe(
+      '11:45 pm, AQI 350, Very Poor, partial',
+    );
+    await act(async () => {
+      fireEvent(chart, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    });
+    expect(screen.getByTestId('trend-chart').props.accessibilityValue.text).toBe(
+      '11:30 pm, AQI 350, Very Poor, partial',
+    );
+  });
+
+  test('threshold lines are labelled with the band above them', async () => {
+    await renderChart();
+    // The fixture spans 149 to 350: 100 to 400, lines at 200 and 300
+    expect(screen.getByTestId('trend-threshold-200')).toBeTruthy();
+    expect(screen.getByTestId('trend-threshold-300')).toBeTruthy();
+    expect(screen.queryByTestId('trend-threshold-400')).toBeNull();
+  });
+});
