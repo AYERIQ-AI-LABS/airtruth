@@ -317,6 +317,10 @@ describe('NoMonitor', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Chandigarh' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Search another city' }));
     await fireEvent.press(screen.getByRole('link', { name: 'Host a monitor' }));
+    // Review pass 2, #2: a 44 pt target on the link itself, no hit slop.
+    const link = screen.getByRole('link', { name: 'Host a monitor' });
+    expect(ReactNative.StyleSheet.flatten(link.props.style)).toMatchObject({ minHeight: 44 });
+    expect(link.props.hitSlop ?? 0).toBe(0);
     expect(handlers.onOpenCity).toHaveBeenCalled();
     expect(handlers.onSearch).toHaveBeenCalled();
     expect(handlers.onHost).toHaveBeenCalled();

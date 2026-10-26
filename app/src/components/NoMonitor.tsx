@@ -57,7 +57,7 @@ export function NoMonitor({ title, nearest, onOpenCity, onSearch, onHost }: NoMo
           accessibilityRole="link"
           accessibilityLabel={t('now.noMonitor.host')}
           onPress={onHost}
-          hitSlop={12}
+          style={styles.hostLink}
         >
           <Text style={[styles.small, styles.link, { color: colors.text }]}>
             {t('now.noMonitor.host')}
@@ -85,4 +85,6 @@ const styles = StyleSheet.create({
   host: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, marginTop: 12 },
   small: { fontSize: 13 },
   link: { textDecorationLine: 'underline' },
+  // 44 pt on the link itself; a hit slop on 13 pt text fell short (review pass 2, #2).
+  hostLink: { minHeight: 44, justifyContent: 'center' },
 });
