@@ -13,6 +13,7 @@ import { snapshotOf, useStaleAlternative, useStationsSnapshot } from '../src/hoo
 import { useNow } from '../src/hooks/useNow';
 import {
   resolvePlaceReading,
+  selectReading,
   useNowReading,
   type NowCommon,
   type NowState,
@@ -37,10 +38,11 @@ import {
 
 // Task 14 (D22): the screen over real NowState values from Task 13's resolver;
 // the hooks that read the network, the clock and the device are mocked.
-jest.mock('../src/hooks/useNowReading', () => ({
-  ...jest.requireActual('../src/hooks/useNowReading'),
-  useNowReading: jest.fn(),
-}));
+jest.mock('../src/hooks/useNowReading', () => {
+  const actual = jest.requireActual('../src/hooks/useNowReading');
+  // Spied, so the place picker's memoisation can be counted (review pass 1, #14).
+  return { ...actual, useNowReading: jest.fn(), selectReading: jest.fn(actual.selectReading) };
+});
 jest.mock('../src/hooks/useNearest', () => ({
   ...jest.requireActual('../src/hooks/useNearest'),
   useStaleAlternative: jest.fn(),
@@ -568,8 +570,26 @@ test('denied lists saved places to pick from, with their readings', async () => 
   await show({ kind: 'denied', reason: 'denied', canAskAgain: true }, [s]);
   expect(screen.getByText('Or choose a saved place')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Cottage, no reading' })).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Home, AQI 412, Severe' }));
+  // Review pass 1, #8: a picked reading shows its age, so a stale one reads as stale.
+  expect(screen.getByText('Severe · 14 min ago')).toBeOnTheScreen();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Home, AQI 412, Severe, 14 minutes ago' }),
+  );
   expect(usePlaces.getState().selectedKey).toBe(home.key);
+});
+
+test('the place picker re-ages on a minute tick without re-selecting the monitors', async () => {
+  const s = crri();
+  usePlaces.getState().add({ ...stationPlace(s), name: 'Home' });
+  usePlaces.getState().add(pointPlace(SHIMLA, 'Cottage'));
+  setLocation({ status: 'denied', coords: null });
+  await show({ kind: 'denied', reason: 'denied', canAskAgain: true }, [s]);
+  const selections = jest.mocked(selectReading).mock.calls.length;
+  expect(selections).toBe(2);
+  mocked.now.mockReturnValue(new Date(NOW + MIN));
+  await screen.rerender(<NowScreen />);
+  expect(screen.getByText('Severe · 15 min ago')).toBeOnTheScreen();
+  expect(jest.mocked(selectReading).mock.calls.length).toBe(selections);
 });
 
 test('denied with no saved places offers a city search', async () => {

@@ -84,8 +84,19 @@ export function asOf(t: TFunction, station: Station, ageMinutes: number): string
   return at === null ? null : t('now.aqi.asOf', { time: clockText(t, at) });
 }
 
-/** A place row's screen-reader label: "Delhi, AQI 412, Severe" or "Cottage, no reading". */
-export const placeLabel = (t: TFunction, name: string, aqi: AqiResult | null): string =>
-  aqi
-    ? t('now.place.label', { name, aqi: aqiNumber(t, aqi), band: bandName(t, aqi) })
-    : t('now.place.labelNone', { name });
+/**
+ * A place row's screen-reader label: "Delhi, AQI 412, Severe", with ", 14 minutes ago"
+ * when the age is known, or "Cottage, no reading".
+ */
+export function placeLabel(
+  t: TFunction,
+  name: string,
+  aqi: AqiResult | null,
+  ageMinutes?: number | null,
+): string {
+  if (!aqi) return t('now.place.labelNone', { name });
+  const fields = { name, aqi: aqiNumber(t, aqi), band: bandName(t, aqi) };
+  return ageMinutes === undefined
+    ? t('now.place.label', fields)
+    : t('now.place.labelAge', { ...fields, age: ageText(t, ageMinutes, 'long') });
+}

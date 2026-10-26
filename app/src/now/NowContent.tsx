@@ -32,7 +32,8 @@ import { useStaleAlternative, useStationsSnapshot } from '../hooks/useNearest';
 import { useNow } from '../hooks/useNow';
 import {
   locationIssue,
-  resolvePlaceReading,
+  readingAt,
+  selectReading,
   type NowCommon,
   type NowState,
   type PlaceReading,
@@ -163,8 +164,12 @@ function DeniedView({ state }: { state: DeniedState }) {
   );
 }
 
-const aqiOfReading = (r: PlaceReading): AqiResult | null =>
-  r.kind === 'reading' ? r.aqi : r.kind === 'city' ? (r.average?.aqi ?? null) : null;
+/** A picker row's AQI and age; null AQI for no reading, no monitor or no city reading. */
+function rowOf(r: PlaceReading): { aqi: AqiResult | null; age: number | null } {
+  if (r.kind === 'reading') return { aqi: r.aqi, age: r.ageMinutes };
+  if (r.kind === 'city') return { aqi: r.average?.aqi ?? null, age: r.ageMinutes };
+  return { aqi: null, age: null };
+}
 
 /** The saved places with their readings, to pick one (spec §7.1, D10). */
 function PlacePicker() {
@@ -174,26 +179,39 @@ function PlacePicker() {
   const places = usePlaces((s) => s.places);
   const { snapshot } = useStationsSnapshot();
   const now = useNow();
-  const rows = useMemo(
+  // Which monitor each place gets, once per data update; ages once per minute (#67).
+  const selections = useMemo(
     () =>
       places.map((place) => ({
         place,
-        aqi: snapshot ? aqiOfReading(resolvePlaceReading(place, snapshot, null, now)) : null,
+        selection: snapshot ? selectReading(place, snapshot, null) : null,
       })),
-    [places, snapshot, now],
+    [places, snapshot],
+  );
+  const rows = useMemo(
+    () =>
+      selections.map(({ place, selection }) => ({
+        place,
+        ...(selection ? rowOf(readingAt(selection, now)) : { aqi: null, age: null }),
+      })),
+    [selections, now],
   );
   return (
     <View>
       <Text style={[styles.section, { color: colors.muted }]}>
         {t(places.length > 0 ? 'now.location.pick' : 'now.location.noPlaces')}
       </Text>
-      {rows.map(({ place, aqi }) => (
+      {rows.map(({ place, aqi, age }) => (
         <PlaceRow
           key={place.key}
           name={place.name}
-          detail={aqi ? bandName(t, aqi) : t('now.place.noReading')}
+          detail={
+            aqi
+              ? [bandName(t, aqi), ageText(t, age, 'short')].join(t('now.separator'))
+              : t('now.place.noReading')
+          }
           aqi={aqi}
-          label={placeLabel(t, place.name, aqi)}
+          label={placeLabel(t, place.name, aqi, age)}
           onPress={() => usePlaces.getState().select(place.key)}
         />
       ))}

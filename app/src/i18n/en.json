@@ -211,7 +211,8 @@
     "place": {
       "label": "{{name}}, AQI {{aqi}}, {{band}}",
       "labelNone": "{{name}}, no reading",
-      "noReading": "No reading"
+      "noReading": "No reading",
+      "labelAge": "{{name}}, AQI {{aqi}}, {{band}}, {{age}}"
     }
   },
   "errors": {
