@@ -109,5 +109,104 @@
     "listTwo": "{{first}} and {{second}}",
     "listMore": "{{rest}} and {{last}}",
     "listSeparator": ", "
+  },
+  "now": {
+    "currentLocation": "Current location",
+    "kind": {
+      "reference": "reference station",
+      "sensor": "community sensor"
+    },
+    "separator": " · ",
+    "checked": "Checked at {{time}}",
+    "noNewData": "No new data from {{networks}}; their monitors show earlier readings.",
+    "loading": "Finding monitors near you…",
+    "share": "Share this reading",
+    "aqi": {
+      "capped": "500+",
+      "leads": "{{pollutant}} leads",
+      "tapForScale": "tap for scale",
+      "asOf": "as of {{time}}",
+      "partial": "partial",
+      "range": "range {{min}} to {{max}}",
+      "hint": "Opens the AQI scale",
+      "label": "AQI {{aqi}}, {{band}}, from {{station}}, {{age}}",
+      "labelCity": "AQI {{aqi}}, {{band}}, average of {{count}} monitors in {{city}}, {{age}}",
+      "labelPartial": "{{label}}, partial reading",
+      "marker": "Scale marker at {{band}}"
+    },
+    "city": {
+      "average": "City average of {{count}} live monitors",
+      "noReading": "No current reading",
+      "noReadingDetail": "None of the monitors in {{city}} is reporting right now."
+    },
+    "advice": {
+      "title": "Today's advice",
+      "titleAt": "Advice at {{time}}",
+      "mask": "Mask",
+      "outdoors": "Outdoors",
+      "indoors": "Indoors",
+      "watchFor": "Watch for",
+      "source": "Source: {{source}}.",
+      "groupsLabel": "Advice for"
+    },
+    "tiles": {
+      "trend": "vs 3 h ago",
+      "worse": "↑ worse",
+      "better": "↓ better",
+      "steady": "→ steady",
+      "none": "—",
+      "noneLabel": "no comparison",
+      "label": "{{name}}: {{value}}"
+    },
+    "stale": {
+      "banner": "Last reading {{age}}. The monitor may be down.",
+      "withAlternative": "Showing the nearest live monitor below.",
+      "future": "This monitor reports a time in the future, so its reading may be wrong.",
+      "alternative": "Nearest live monitor",
+      "use": "Use this monitor",
+      "away": "{{distance}} away",
+      "from": "{{distance}} from {{name}}",
+      "full": "You have 10 saved places. Remove one in Places to use this monitor."
+    },
+    "offline": {
+      "banner": "Could not refresh. Showing data loaded at {{time}}. Pull down to retry."
+    },
+    "location": {
+      "off": "Location is off. Use my location for the nearest monitor.",
+      "use": "Use my location",
+      "blocked": "Location permission is off for AirTruth.",
+      "openSettings": "Open settings",
+      "servicesOff": "Location is turned off on this phone.",
+      "turnOn": "Turn on location",
+      "noFix": "Could not find your location.",
+      "retry": "Try again",
+      "pick": "Or choose a saved place",
+      "noPlaces": "Pick a city to see its air quality.",
+      "search": "Search a city"
+    },
+    "noReading": {
+      "title": "No reading",
+      "station": "{{station}} is not reporting a value right now.",
+      "gone": "This monitor is no longer in the OAQ feeds."
+    },
+    "noMonitor": {
+      "titleHere": "No monitor within 25 km of you",
+      "titlePlace": "No monitor within 25 km of {{place}}",
+      "body": "OAQ has no air quality monitor here yet. The closest covered city is:",
+      "away": "{{band}} · {{distance}} away",
+      "search": "Search another city",
+      "hostPrompt": "Want coverage here?",
+      "host": "Host a monitor"
+    },
+    "error": {
+      "retry": "Try again"
+    }
+  },
+  "errors": {
+    "noData": "Could not load air quality data."
+  },
+  "placeholders": {
+    "search": "Search",
+    "share": "Share"
   }
 }
