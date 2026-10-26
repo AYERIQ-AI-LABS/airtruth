@@ -101,8 +101,7 @@ function useSaveAndSelect(kind: DataState['kind']) {
   const full = { monitor: 'now.stale.full', city: 'now.noMonitor.full' } as const;
   const save = (p: NewPlace, action: SaveAction) => {
     try {
-      const { add, select } = usePlaces.getState();
-      select(add(p).key);
+      usePlaces.getState().addAndSelect(p);
       setError(null);
     } catch (e) {
       const message =

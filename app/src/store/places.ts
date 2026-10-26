@@ -1,4 +1,11 @@
-import { MAX_PLACES, PLACE_NAME_MAX, placeName, ProviderId, sameCity } from '@airtruth/aqi';
+import {
+  MAX_PLACES,
+  PLACE_NAME_MAX,
+  placeName,
+  ProviderId,
+  sameCity,
+  type LatLon,
+} from '@airtruth/aqi';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -53,6 +60,13 @@ export interface PlacesState {
   places: Place[];
   selectedKey: string | null;
   add(p: NewPlace): Place;
+  /** add, then select the place add returned; throws what add throws, selecting nothing (Task 15, D9). */
+  addAndSelect(p: NewPlace): Place;
+  /**
+   * Moves a saved point to `at` (Task 15, D8); other kinds and unknown keys are
+   * ignored. Throws PlaceInvalidError for a position the store could not restore.
+   */
+  relocate(key: string, at: LatLon): void;
   remove(key: string): void;
   rename(key: string, name: string): void;
   reorder(keys: string[]): void;
@@ -152,6 +166,20 @@ export function createPlacesStore(
           const place = parsed.data;
           set({ places: [...places, place] });
           return place;
+        },
+        addAndSelect: (p) => {
+          const place = get().add(p);
+          set({ selectedKey: place.key });
+          return place;
+        },
+        relocate: (key, { lat, lon }) => {
+          const saved = get().places.find((p) => p.key === key);
+          if (saved?.kind !== 'point') return;
+          // The same check add makes, so a moved point survives the next launch.
+          const parsed = StoredPlace.safeParse({ ...saved, lat, lon });
+          if (!parsed.success) throw new PlaceInvalidError();
+          const moved = parsed.data;
+          set(({ places }) => ({ places: update(places, key, () => moved) }));
         },
         remove: (key) =>
           set(({ places, selectedKey }) => ({
