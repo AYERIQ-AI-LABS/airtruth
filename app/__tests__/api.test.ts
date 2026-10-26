@@ -7,7 +7,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { render, renderHook, waitFor } from '@testing-library/react-native';
+import { act, render, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, useEffect, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
@@ -18,7 +18,7 @@ import type { ApiDeps } from '../src/api/deps';
 import { ApiError } from '../src/api/errors';
 import { createQueryPersister, PERSIST_BUSTER, PERSIST_MAX_AGE_MS } from '../src/api/persister';
 import { BUNDLED_PROVIDERS, mergeProviders } from '../src/api/providers';
-import { useAllStations, useLast24h, useProviders } from '../src/api/queries';
+import { FEED_STALE_MS, useAllStations, useLast24h, useProviders } from '../src/api/queries';
 import { createQueryClient, watchAppFocus } from '../src/api/queryClient';
 import { Last24hSchema } from '../src/api/schemas';
 import { feedPath, fetchAllStations, type StationsResult } from '../src/api/stations';
@@ -87,6 +87,20 @@ function wrapper(client: QueryClient, deps: ApiDeps) {
       createElement(ApiDepsContext.Provider, { value: deps }, children),
     );
   };
+}
+
+/** Deps whose fetch answers the live last24h fixture, with a fresh stored session. */
+function sessionDeps() {
+  const deps = makeDeps(() => json(fixture), { workerUrl: null });
+  deps.store.set(
+    'session',
+    JSON.stringify({
+      baseUrl: OAQ_BASE,
+      signature: signature('stored'),
+      expiresAt: NOW_SEC + 86_400,
+    }),
+  );
+  return deps;
 }
 
 // Every client is cleared after its test: a query left in the cache holds a
@@ -309,6 +323,79 @@ describe('hooks', () => {
     expect(client.getQueryCache().find({ queryKey: ['last24h', 'cpcb', 'a/b'] })).toBeDefined();
   });
 
+  test('useAllStations and useLast24h share one 15-minute stale time (#66)', async () => {
+    expect(FEED_STALE_MS).toBe(15 * MIN);
+    const client = newClient();
+    const stations = feedDeps((p) => feed(p));
+    const a = await renderHook(() => useAllStations(), { wrapper: wrapper(client, stations) });
+    await waitFor(() => expect(a.result.current.isSuccess).toBe(true));
+    const b = await renderHook(() => useLast24h('cpcb', '103'), {
+      wrapper: wrapper(client, sessionDeps()),
+    });
+    await waitFor(() => expect(b.result.current.isSuccess).toBe(true));
+    const options = (key: unknown[]) =>
+      client.getQueryCache().find({ queryKey: key })?.observers[0]?.options;
+    expect(options(['stations'])?.staleTime).toBe(FEED_STALE_MS);
+    expect(options(['last24h', 'cpcb', '103'])?.staleTime).toBe(FEED_STALE_MS);
+    expect(options(['last24h', 'cpcb', '103'])?.gcTime).toBe(PERSIST_MAX_AGE_MS);
+  });
+
+  test('useLast24h without a station makes no request (Task 17, D7)', async () => {
+    const client = newClient();
+    const deps = sessionDeps();
+    const { result } = await renderHook(() => useLast24h(null, null), {
+      wrapper: wrapper(client, deps),
+    });
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(result.current.data).toBeUndefined();
+    expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
+  test('a second visit within 15 minutes does not download again (#66)', async () => {
+    const client = newClient();
+    const deps = sessionDeps();
+    const first = await renderHook(() => useLast24h('cpcb', '103'), {
+      wrapper: wrapper(client, deps),
+    });
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    await first.unmount();
+    const start = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(start + 15 * MIN - 1000);
+    const second = await renderHook(() => useLast24h('cpcb', '103'), {
+      wrapper: wrapper(client, deps),
+    });
+    expect(second.result.current.data?.meta.id).toBe('103');
+    expect(second.result.current.isFetching).toBe(false);
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('a visit after 15 minutes refetches on mount (#66)', async () => {
+    const client = newClient();
+    const deps = sessionDeps();
+    const first = await renderHook(() => useLast24h('cpcb', '103'), {
+      wrapper: wrapper(client, deps),
+    });
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    await first.unmount();
+    const start = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(start + 15 * MIN + 1000);
+    await renderHook(() => useLast24h('cpcb', '103'), { wrapper: wrapper(client, deps) });
+    await waitFor(() => expect(deps.fetch).toHaveBeenCalledTimes(2));
+  });
+
+  test('refetch() always downloads, even inside 15 minutes (pull to refresh, #66)', async () => {
+    const client = newClient();
+    const deps = sessionDeps();
+    const { result } = await renderHook(() => useLast24h('cpcb', '103'), {
+      wrapper: wrapper(client, deps),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+  });
+
   test('useProviders returns BUNDLED_PROVIDERS before and when the fetch fails', async () => {
     const client = newClient();
     const deps = makeDeps(() => status(404), { workerUrl: null });
@@ -412,6 +499,25 @@ describe('ApiProviders with the app storage', () => {
     }
     const view = await render(createElement(ApiProviders, null, createElement(Probe)));
     await waitFor(() => expect(storage.getString('queryCache')).toContain('Aurassure'), {
+      timeout: 3000,
+    });
+    await view.unmount();
+  });
+
+  test('the last 24 hours of a station are saved with the cache (#66)', async () => {
+    function Probe() {
+      const client = useQueryClient();
+      clients.push(client);
+      const restoring = useIsRestoring();
+      useEffect(() => {
+        if (restoring) return;
+        const timer = setTimeout(() => client.setQueryData(['last24h', 'cpcb', '103'], fixture), 0);
+        return () => clearTimeout(timer);
+      }, [client, restoring]);
+      return null;
+    }
+    const view = await render(createElement(ApiProviders, null, createElement(Probe)));
+    await waitFor(() => expect(storage.getString('queryCache')).toContain('"last24h"'), {
       timeout: 3000,
     });
     await view.unmount();
