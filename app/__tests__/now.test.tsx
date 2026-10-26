@@ -665,3 +665,27 @@ test('a future-dated reading with an alternative names it in the banner', async 
   ).toBeOnTheScreen();
   expect(screen.getByTestId('alternative')).toBeOnTheScreen();
 });
+
+// Review pass 1, #4: a grant whose first fix outlasts the 10 s wait resolves
+// `unavailable`; the permission is still granted, so Now follows the current location.
+test.each([
+  [
+    'a grant still waiting for its first fix',
+    { status: 'unavailable', servicesEnabled: true },
+    null,
+  ],
+  [
+    'services still off after the dialog',
+    { status: 'unavailable', servicesEnabled: false },
+    'kept',
+  ],
+] as const)('"Use my location" after %s', async (_, outcome, expected) => {
+  const s = crri();
+  const place = usePlaces.getState().add({ ...stationPlace(s), name: 'Home' });
+  usePlaces.getState().select(place.key);
+  setLocation({ status: 'denied', coords: null });
+  request.mockResolvedValueOnce(location({ ...outcome, coords: null }));
+  await show(stateFor([s], place));
+  await fireEvent.press(screen.getByRole('button', { name: 'Use my location' }));
+  expect(usePlaces.getState().selectedKey).toBe(expected === null ? null : place.key);
+});

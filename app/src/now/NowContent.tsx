@@ -97,12 +97,19 @@ function useSaveAndSelect() {
   return { save, error };
 }
 
-/** "Use my location": prompt, and on a grant show the current location (D10). */
+/**
+ * "Use my location": prompt, and on a grant show the current location (D10). A grant
+ * whose first fix outlasts the 10 s wait resolves `unavailable` with services on; the
+ * permission is granted and the fix may still land, so that switches too (review pass 1,
+ * #4). Services still off, or a refusal, keeps the selected place.
+ */
 function useAskForLocation() {
   const { request } = useLocation();
   return async () => {
     const result = await request();
-    if (result.status === 'granted') usePlaces.getState().select(null);
+    const granted =
+      result.status === 'granted' || (result.status === 'unavailable' && result.servicesEnabled);
+    if (granted) usePlaces.getState().select(null);
   };
 }
 
