@@ -77,8 +77,13 @@ export function normalise(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-/** A letter has case, a digit is 0–9: anything else (space, comma, hyphen) starts a word. */
-const isWordChar = (c: string) => c.toLowerCase() !== c.toUpperCase() || (c >= '0' && c <= '9');
+/**
+ * A letter, combining mark or number in any script (review pass 1, N3): after one, a
+ * match is inside a word. A space, comma or hyphen starts a word. Devanagari has no
+ * case, so a case test would read its vowel signs as word breaks.
+ */
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
+const isWordChar = (c: string) => WORD_CHAR.test(c);
 
 /**
  * 0 when `field` starts with `q`, 1 when a word in it does, 2 when it contains `q`

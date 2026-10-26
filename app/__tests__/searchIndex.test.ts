@@ -1,6 +1,6 @@
 import { cityAverage, cityRows, computeAqi, type Station } from '@airtruth/aqi';
 
-import { search, searchIndex, SEARCH_MAX, normalise } from '../src/search/index';
+import { matchRank, normalise, search, SEARCH_MAX, searchIndex } from '../src/search/index';
 import { HOME, northOf, seen, silent, snap, station } from '../test/stations';
 
 // Spied, so the index can be shown to do its station pass once per snapshot (D14).
@@ -174,4 +174,17 @@ test('the index is built once per snapshot; a new query re-runs no station pass'
   expect(jest.mocked(cityRows)).toHaveBeenCalledTimes(1);
   expect(jest.mocked(computeAqi)).toHaveBeenCalledTimes(built);
   expect(searchIndex(snap(ALL))).not.toBe(index);
+});
+
+// Review pass 1, N3: a word starts after a character that is not a letter, mark or
+// number in any script, so an uncased script such as Devanagari ranks right.
+test.each([
+  ['दिल्ली', 'ल्ली', 2], // inside the word, after a vowel sign
+  ['नई दिल्ली', 'दिल्ली', 1], // after a space
+  ['आनंद विहार', 'विहार', 1],
+  ['sector 62', '2', 2], // inside a number
+  ['vasant vihar, sector a', 'sector', 1],
+  ['okhlavihar', 'vihar', 2],
+])('matchRank(%s, %s) is %d', (field, q, rank) => {
+  expect(matchRank(normalise(field), normalise(q))).toBe(rank);
 });
