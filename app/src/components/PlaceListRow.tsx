@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AqiResult } from '@airtruth/aqi';
-import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, type AccessibilityActionEvent } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../theme/useTheme';
@@ -48,13 +48,12 @@ export function PlaceListRow({
 }: PlaceListRowProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const actions = useMemo(() => {
-    const list: { name: string; label: string; run: () => void }[] = [];
-    if (onMoveUp) list.push({ name: 'moveUp', label: t('places.moveUp'), run: onMoveUp });
-    if (onMoveDown) list.push({ name: 'moveDown', label: t('places.moveDown'), run: onMoveDown });
-    if (onDelete) list.push({ name: 'delete', label: t('places.delete'), run: onDelete });
-    return list;
-  }, [t, onMoveUp, onMoveDown, onDelete]);
+  // Rebuilt each render: the handlers are new closures each time, so a memo never held
+  // (review pass 1, N2), and the list is at most three items.
+  const actions: { name: string; label: string; run: () => void }[] = [];
+  if (onMoveUp) actions.push({ name: 'moveUp', label: t('places.moveUp'), run: onMoveUp });
+  if (onMoveDown) actions.push({ name: 'moveDown', label: t('places.moveDown'), run: onMoveDown });
+  if (onDelete) actions.push({ name: 'delete', label: t('places.delete'), run: onDelete });
   const onAction = (e: AccessibilityActionEvent) =>
     actions.find((a) => a.name === e.nativeEvent.actionName)?.run();
   const bell =
@@ -89,21 +88,52 @@ export function PlaceListRow({
       friction={2}
       rightThreshold={40}
       overshootRight={false}
-      renderRightActions={() => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={deleteLabel ?? t('places.delete')}
+      renderRightActions={(_progress, translation) => (
+        <DeleteAction
+          translation={translation}
+          label={deleteLabel ?? t('places.delete')}
           onPress={onDelete}
-          style={[styles.delete, { backgroundColor: colors.dangerBg }]}
-        >
-          <Text style={[styles.deleteText, { color: colors.dangerText }]}>
-            {t('places.delete')}
-          </Text>
-        </Pressable>
+        />
       )}
     >
       {content}
     </Swipeable>
+  );
+}
+
+/**
+ * The button a left swipe reveals. Painted only while the row is moved, so no red
+ * shows at a closed card's rounded corners (device check F3), and always hidden from
+ * assistive tech, which has the row's Delete action instead (review pass 1, M4).
+ */
+function DeleteAction({
+  translation,
+  label,
+  onPress,
+}: {
+  translation: SharedValue<number>;
+  label: string;
+  onPress(): void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const shown = useAnimatedStyle(() => ({ opacity: translation.value < 0 ? 1 : 0 }));
+  return (
+    <Animated.View
+      testID="delete-action"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={shown}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={[styles.delete, { backgroundColor: colors.dangerBg }]}
+      >
+        <Text style={[styles.deleteText, { color: colors.dangerText }]}>{t('places.delete')}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 

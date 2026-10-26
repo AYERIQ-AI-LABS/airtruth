@@ -192,8 +192,10 @@ test('the Delete accessibility action removes the place', async () => {
 test('the swipe action is a Delete button per saved row', async () => {
   add(home, school);
   await open();
-  expect(screen.getByRole('button', { name: 'Delete Home' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Delete Vasant Vihar' })).toBeTruthy();
+  // Hidden from assistive tech, which has the row's Delete action (review M4).
+  const hidden = { includeHiddenElements: true };
+  expect(screen.getByRole('button', { name: 'Delete Home', ...hidden })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Delete Vasant Vihar', ...hidden })).toBeTruthy();
 });
 
 test('Move up and Move down reorder, and the ends offer only one of them', async () => {
@@ -244,4 +246,13 @@ test('before data the rows say Loading; a failed first load offers Try again', a
   await open();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+// Review M1: with a fix but no stations yet, the pinned row is loading, not locating.
+test('the pinned row with a fix but no data yet says Loading', async () => {
+  stations(null, 'pending');
+  await open();
+  const pinned = screen.getByRole('button', { name: 'Current location, loading' });
+  expect(within(pinned).getByText('Loading…')).toBeTruthy();
+  expect(screen.queryByText('Finding your location…')).toBeNull();
 });

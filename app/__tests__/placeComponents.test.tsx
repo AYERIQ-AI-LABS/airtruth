@@ -30,6 +30,8 @@ describe('SearchResult', () => {
     const button = screen.getByRole('button', { name: 'Delhi, AQI 250, Poor' });
     expect(screen.getByText('Delhi')).toBeTruthy();
     expect(screen.getByText('38 reporting monitors')).toBeTruthy();
+    // Wraps in full at the largest font (device check F4).
+    expect(screen.getByText('Delhi').props.numberOfLines).toBeUndefined();
     expect(screen.getByText(String(poor.aqi))).toBeTruthy();
     expect(screen.getByText('P')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId('place-square').props.style).backgroundColor).toBe(
@@ -110,11 +112,13 @@ describe('PlaceListRow', () => {
   test('the swipe reveals a labelled 44 pt Delete button that a closed row ignores', async () => {
     const p = props();
     await inRoot(<PlaceListRow {...p} />);
-    const button = screen.getByRole('button', { name: 'Delete Home' });
+    // Hidden from assistive tech: the row's Delete action does the same (review M4).
+    expect(screen.queryByRole('button', { name: 'Delete Home' })).toBeNull();
+    const button = screen.getByRole('button', { name: 'Delete Home', includeHiddenElements: true });
     const style = StyleSheet.flatten(button.props.style);
     expect(style.minWidth).toBeGreaterThanOrEqual(44);
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
-    expect(screen.getByText('Delete')).toBeTruthy();
+    expect(screen.getByText('Delete', { includeHiddenElements: true })).toBeTruthy();
     await fireEvent.press(button);
     expect(p.onDelete).not.toHaveBeenCalled();
   });
@@ -138,6 +142,22 @@ describe('PlaceListRow', () => {
     expect(screen.queryByTestId(/^bell/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete Home' })).toBeNull();
     expect(row('Current location').props.accessibilityActions ?? []).toEqual([]);
+  });
+
+  // Review M4 and device check F3: while the row is closed the action is invisible
+  // (no red at the card's rounded corners) and out of the accessibility tree.
+  test('a closed row shows and announces nothing of the Delete action', async () => {
+    await inRoot(<PlaceListRow {...props()} />);
+    const action = screen.getByTestId('delete-action', { includeHiddenElements: true });
+    expect(action.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(action.props.accessibilityElementsHidden).toBe(true);
+    expect(StyleSheet.flatten(action.props.style).opacity).toBe(0);
+  });
+
+  // Device check F4: at the largest font the title wraps instead of losing its end.
+  test('the title wraps in full', async () => {
+    await inRoot(<PlaceListRow {...props()} />);
+    expect(screen.getByText('Home · CRRI Mathura Road').props.numberOfLines).toBeUndefined();
   });
 
   test('the row Now shows is selected', async () => {

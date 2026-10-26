@@ -63,7 +63,11 @@ export default function PlacesScreen() {
           />
         ) : null}
         {pinned ? (
-          <CurrentRow selected={selectedKey === null} onPress={() => openOnNow(null)} />
+          <CurrentRow
+            located={location.coords !== null}
+            selected={selectedKey === null}
+            onPress={() => openOnNow(null)}
+          />
         ) : null}
         {places.length === 0 ? (
           <Text style={[styles.note, { color: colors.muted }]}>{t('places.empty')}</Text>
@@ -101,17 +105,30 @@ export default function PlacesScreen() {
   );
 }
 
-function CurrentRow({ selected, onPress }: { selected: boolean; onPress(): void }) {
+function CurrentRow({
+  located,
+  selected,
+  onPress,
+}: {
+  /** A fix is in hand; without one the row is still locating. */
+  located: boolean;
+  selected: boolean;
+  onPress(): void;
+}) {
   const { t } = useTranslation();
   const reading = usePlaceReading(null);
   const name = t('places.current');
   const summary = reading ? placeSummary(reading) : null;
+  // No reading: still locating without a fix, else the stations are loading (review M1).
+  const waiting = located
+    ? { detail: t('now.place.loading'), label: t('now.place.labelLoading', { name }) }
+    : { detail: t('places.finding'), label: t('places.labelFinding', { name }) };
   return (
     <PlaceListRow
       title={placeTitle(t, name, reading)}
-      detail={reading ? placeDetail(t, reading) : t('places.finding')}
+      detail={reading ? placeDetail(t, reading) : waiting.detail}
       aqi={summary?.aqi ?? null}
-      label={reading ? placeRowLabel(t, name, reading) : t('places.labelFinding', { name })}
+      label={reading ? placeRowLabel(t, name, reading) : waiting.label}
       selected={selected}
       onPress={onPress}
     />

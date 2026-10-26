@@ -75,9 +75,7 @@ export function PlaceRow({
     >
       <BandSquare aqi={aqi} />
       <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {name}
-        </Text>
+        <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text>
       </View>
       {trailing}
