@@ -1,8 +1,224 @@
 import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { Screen } from '../../src/components/Screen';
+import { TrendChart } from '../../src/components/TrendChart';
+import { useTrend, type TrendState } from '../../src/hooks/useTrend';
+import type { Tokens } from '../../src/theme/tokens';
+import { useTheme } from '../../src/theme/useTheme';
+import { aqiText, averageText, formatTime, windowCopy } from '../../src/trend/copy';
 
+/**
+ * The Trend tab (Task 17): the last 24 hours of the place selected in Now, with the best
+ * window and Peak, Low and Average. Pull to refresh refetches the history (#66).
+ */
 export default function TrendScreen() {
+  const trend = useTrend();
   const { t } = useTranslation();
-  return <Screen title={t('tabs.trend')} subtitle={t('screens.placeholder')} />;
+  const { colors } = useTheme();
+  const subtitle = trend.subject
+    ? t('trend.subtitle', {
+        place: trend.subject.place?.name ?? t('trend.yourLocation'),
+        station: trend.subject.station.name,
+      })
+    : undefined;
+  return (
+    <Screen title={t('tabs.trend')} subtitle={subtitle}>
+      <ScrollView
+        testID="trend-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            testID="trend-refresh"
+            refreshing={trend.refreshing}
+            onRefresh={trend.refresh}
+            tintColor={colors.muted}
+            colors={[colors.text]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
+      >
+        {trend.subject?.city ? (
+          <Text style={[styles.note, { color: colors.muted }]}>
+            {t('trend.cityNote', { city: trend.subject.city })}
+          </Text>
+        ) : null}
+        <View style={[styles.card, cardColors(colors)]}>
+          <TrendSegments colors={colors} />
+          <TrendBody trend={trend} colors={colors} />
+        </View>
+        {trend.status === 'ready' ? <TrendDetails trend={trend} colors={colors} /> : null}
+        {trend.offline ? (
+          <Text style={[styles.note, { color: colors.muted }]}>{t('trend.offline')}</Text>
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
 }
+
+const cardColors = (colors: Tokens) => ({
+  backgroundColor: colors.surface,
+  borderColor: colors.border,
+});
+
+/** `24 h` selected; `7 days` and `Month` disabled until 1.1 (D16). */
+function TrendSegments({ colors }: { colors: Tokens }) {
+  const { t } = useTranslation();
+  const soon = t('trend.segments.soon');
+  return (
+    <View style={styles.segments}>
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ selected: true }}
+        style={[styles.segment, { backgroundColor: colors.text, borderColor: colors.text }]}
+      >
+        <Text style={[styles.segmentText, { color: colors.bg }]}>{t('trend.segments.day')}</Text>
+      </View>
+      {[t('trend.segments.week'), t('trend.segments.month')].map((label) => (
+        <View
+          key={label}
+          accessible
+          accessibilityRole="button"
+          accessibilityState={{ disabled: true }}
+          accessibilityHint={soon}
+          style={[styles.segment, styles.disabled, { borderColor: colors.border }]}
+        >
+          <Text style={[styles.segmentText, { color: colors.muted }]}>{label}</Text>
+        </View>
+      ))}
+      <Text style={[styles.soon, { color: colors.muted }]} importantForAccessibility="no">
+        {soon}
+      </Text>
+    </View>
+  );
+}
+
+/** The chart, or why there is none (D10, D17). */
+function TrendBody({ trend, colors }: { trend: TrendState; colors: Tokens }) {
+  const { t } = useTranslation();
+  switch (trend.status) {
+    case 'loading':
+      return (
+        <ActivityIndicator
+          accessibilityLabel={t('trend.loading')}
+          color={colors.muted}
+          style={styles.state}
+        />
+      );
+    case 'error':
+      return <Text style={[styles.state, { color: colors.muted }]}>{t('trend.error')}</Text>;
+    case 'empty': {
+      const reason = trend.reason ?? 'no_history';
+      const copy = {
+        no_history: t('trend.empty.no_history'),
+        no_monitor: t('trend.empty.no_monitor'),
+        no_location: t('trend.empty.no_location'),
+      }[reason];
+      return <Text style={[styles.state, { color: colors.muted }]}>{copy}</Text>;
+    }
+    case 'ready':
+      return <TrendChart points={trend.points} window={trend.window} now={trend.now} />;
+  }
+}
+
+/** The best-window card (hidden without a window), the tiles and the partial note. */
+function TrendDetails({ trend, colors }: { trend: TrendState; colors: Tokens }) {
+  const { t } = useTranslation();
+  const { window, climb, summary, points, now } = trend;
+  const copy = window ? windowCopy(window, climb, now, t) : null;
+  const partial = points.some((p) => !p.complete);
+  return (
+    <>
+      {copy ? (
+        <View testID="trend-window-card" style={[styles.card, cardColors(colors)]}>
+          <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
+            {copy.title}
+          </Text>
+          <Text style={[styles.body, { color: colors.text }]}>
+            <Text style={styles.bold}>{copy.span}</Text>
+            {copy.rest}
+          </Text>
+        </View>
+      ) : null}
+      {summary ? (
+        <View style={styles.tiles}>
+          <TrendTile
+            id="peak"
+            label={t('trend.tiles.peak')}
+            value={t('trend.tiles.value', {
+              aqi: aqiText(summary.peak, t),
+              time: formatTime(summary.peak.t, t),
+            })}
+            colors={colors}
+          />
+          <TrendTile
+            id="low"
+            label={t('trend.tiles.low')}
+            value={t('trend.tiles.value', {
+              aqi: aqiText(summary.low, t),
+              time: formatTime(summary.low.t, t),
+            })}
+            colors={colors}
+          />
+          <TrendTile
+            id="average"
+            label={t('trend.tiles.average')}
+            value={averageText(points, summary.mean, t)}
+            colors={colors}
+          />
+        </View>
+      ) : null}
+      {partial ? (
+        <Text style={[styles.note, { color: colors.muted }]}>{t('trend.partial')}</Text>
+      ) : null}
+    </>
+  );
+}
+
+/** Trend's own tile; Task 14's shared Tiles can replace it once both have merged. */
+function TrendTile({
+  id,
+  label,
+  value,
+  colors,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  colors: Tokens;
+}) {
+  return (
+    <View testID={`trend-tile-${id}`} style={[styles.card, styles.tile, cardColors(colors)]}>
+      <Text style={[styles.tileLabel, { color: colors.muted }]}>{label}</Text>
+      <Text style={[styles.tileValue, { color: colors.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+// No fixed heights on text containers, so everything grows with the OS font size.
+const styles = StyleSheet.create({
+  content: { paddingTop: 12, paddingBottom: 24, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 12 },
+  segments: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  segment: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  segmentText: { fontSize: 13 },
+  disabled: { opacity: 0.4 },
+  soon: { fontSize: 12 },
+  state: { paddingVertical: 32, textAlign: 'center', fontSize: 15 },
+  cardTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  body: { fontSize: 14, lineHeight: 20 },
+  bold: { fontWeight: '700' },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: { flex: 1 },
+  tileLabel: { fontSize: 12 },
+  tileValue: { fontSize: 16, fontWeight: '700', marginTop: 2 },
+  note: { fontSize: 13 },
+});

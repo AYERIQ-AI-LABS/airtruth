@@ -1,0 +1,200 @@
+import '../src/i18n';
+
+import { pointsFromRows } from '@airtruth/aqi';
+import { render, screen, within } from '@testing-library/react-native';
+
+import TrendScreen from '../app/(tabs)/trend';
+import type { Last24h } from '../src/api/schemas';
+import {
+  deriveTrend,
+  useTrend,
+  type TrendState,
+  type TrendSubject,
+  type TrendSubjectResult,
+} from '../src/hooks/useTrend';
+import { cityPlace, HOME, pointPlace, station } from '../test/stations';
+import { DIP_NOW, dipDay, ist, last24h } from '../test/trendFixtures';
+
+jest.mock('../src/hooks/useTrend', () => ({
+  ...jest.requireActual('../src/hooks/useTrend'),
+  useTrend: jest.fn(),
+}));
+const mockedTrend = jest.mocked(useTrend);
+
+const crri = station({ id: '103', name: 'Lajpat Nagar' });
+const home: TrendSubject = { place: pointPlace(HOME, 'Home'), station: crri, city: null };
+
+function show(
+  subject: TrendSubjectResult,
+  data?: Last24h,
+  over: Partial<TrendState> = {},
+  status: 'pending' | 'error' | 'success' = data ? 'success' : 'pending',
+) {
+  const state: TrendState = {
+    ...deriveTrend(subject, { status, data }, DIP_NOW),
+    refreshing: false,
+    refresh: jest.fn(),
+    ...over,
+  };
+  mockedTrend.mockReturnValue(state);
+  return state;
+}
+const of = (s: TrendSubject): TrendSubjectResult => ({ kind: 'subject', subject: s });
+
+afterEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('Trend tab', () => {
+  test('segments: 24 h selected; 7 days and Month disabled, "Coming in 1.1"', async () => {
+    show(of(home), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByRole('button', { name: '24 h', selected: true })).toBeOnTheScreen();
+    for (const name of ['7 days', 'Month']) {
+      const segment = screen.getByRole('button', { name, disabled: true });
+      expect(segment.props.accessibilityHint).toBe('Coming in 1.1');
+    }
+    expect(screen.getByText('Coming in 1.1')).toBeOnTheScreen();
+  });
+
+  test('the subtitle names the place and the station', async () => {
+    show(of(home), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByRole('header', { name: 'Trend' })).toBeOnTheScreen();
+    expect(screen.getByText('Home · Lajpat Nagar · last 24 hours')).toBeOnTheScreen();
+  });
+
+  test('the current location is "Your location"', async () => {
+    show(of({ ...home, place: null }), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByText('Your location · Lajpat Nagar · last 24 hours')).toBeOnTheScreen();
+  });
+
+  test('the 96-point fixture: the chart, the best window card and the tiles', async () => {
+    show(of(home), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByTestId('trend-chart')).toBeOnTheScreen();
+    const card = screen.getByTestId('trend-window-card');
+    expect(within(card).getByRole('header', { name: 'Best window today' })).toBeOnTheScreen();
+    expect(
+      within(card).getByText(
+        '1 pm to 4 pm, when it dipped to Moderate. It climbs sharply after 4:15 pm. Plan outdoor time for early afternoon.',
+      ),
+    ).toBeOnTheScreen();
+    expect(within(card).getByText('1 pm to 4 pm')).toHaveStyle({ fontWeight: '700' });
+    const peak = screen.getByTestId('trend-tile-peak');
+    expect(within(peak).getByText('Peak')).toBeOnTheScreen();
+    expect(within(peak).getByText('350 · 12 am')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('trend-tile-low')).getByText('149 · 1 pm')).toBeOnTheScreen();
+    // (13 × 149 + 83 × 350) / 96 = 322.8
+    expect(within(screen.getByTestId('trend-tile-average')).getByText('323')).toBeOnTheScreen();
+  });
+
+  test('no window: the card is hidden, the chart and tiles stay', async () => {
+    const short = last24h([
+      [ist('22:00'), 75],
+      [ist('22:15'), 80],
+    ]);
+    show(of(home), short);
+    await render(<TrendScreen />);
+    expect(screen.queryByTestId('trend-window-card')).toBeNull();
+    expect(screen.getByTestId('trend-chart')).toBeOnTheScreen();
+    expect(screen.getByTestId('trend-tile-peak')).toBeOnTheScreen();
+  });
+
+  test('an empty feed: "No history for this monitor yet", no chart', async () => {
+    show(of(home), last24h([]));
+    await render(<TrendScreen />);
+    expect(screen.getByText('No history for this monitor yet')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trend-chart')).toBeNull();
+    expect(screen.queryByTestId('trend-window-card')).toBeNull();
+    // The subtitle still says which monitor has no history.
+    expect(screen.getByText('Home · Lajpat Nagar · last 24 hours')).toBeOnTheScreen();
+  });
+
+  test.each([
+    [
+      'no_monitor',
+      'No monitor is reporting for this place right now, so there is no trend to show.',
+    ],
+    ['no_location', 'Allow location on the Now tab, or pick a place, to see its trend.'],
+  ] as const)('empty with %s has its own copy', async (reason, copy) => {
+    show({ kind: 'empty', reason });
+    await render(<TrendScreen />);
+    expect(screen.getByText(copy)).toBeOnTheScreen();
+    expect(screen.queryByTestId('trend-chart')).toBeNull();
+  });
+
+  test('loading shows a labelled spinner', async () => {
+    show(of(home));
+    await render(<TrendScreen />);
+    expect(screen.getByLabelText('Loading the last 24 hours')).toBeOnTheScreen();
+  });
+
+  test('error says so and offers pull to refresh', async () => {
+    show(of(home), undefined, {}, 'error');
+    await render(<TrendScreen />);
+    expect(
+      screen.getByText('Could not load the last 24 hours. Pull down to try again.'),
+    ).toBeOnTheScreen();
+  });
+
+  test('a failed refresh beside cached data keeps the trend and says so', async () => {
+    show(of(home), dipDay(), {}, 'error');
+    await render(<TrendScreen />);
+    expect(
+      screen.getByText('Could not refresh. Showing the history loaded earlier.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('trend-chart')).toBeOnTheScreen();
+  });
+
+  test('a city place says the station is its highest', async () => {
+    show(of({ place: cityPlace('Delhi', HOME), station: crri, city: 'Delhi' }), dipDay());
+    await render(<TrendScreen />);
+    expect(screen.getByText('Delhi · Lajpat Nagar · last 24 hours')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Delhi has several monitors. This is the one with the highest AQI now.'),
+    ).toBeOnTheScreen();
+  });
+
+  test('partial readings are labelled; a full day has no note', async () => {
+    show(of(home), dipDay());
+    const view = await render(<TrendScreen />);
+    const note =
+      'Some readings are partial: the monitor did not report enough pollutants for a full AQI.';
+    // The fixture has PM2.5 only, so every reading is partial.
+    expect(screen.getByText(note)).toBeOnTheScreen();
+    const full: Last24h = {
+      ...dipDay(),
+      meta: { ...dipDay().meta, columns: ['timestamp_ist', 'pm25', 'pm10', 'no2'] },
+      data: dipDay().data.map(([ts, pm]) => [ts, pm, 50, 20] as [string, ...number[]]),
+    };
+    expect(pointsFromRows(full.meta.columns, full.data).every((p) => p.complete)).toBe(true);
+    show(of(home), full);
+    await view.rerender(<TrendScreen />);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  test('a capped peak reads "500+"', async () => {
+    const rows = dipDay().data.map(
+      ([ts, pm], i) => [ts, i === 28 ? 900 : pm] as [string, number | null],
+    );
+    show(of(home), { ...dipDay(), data: rows });
+    await render(<TrendScreen />);
+    expect(
+      within(screen.getByTestId('trend-tile-peak')).getByText('500+ · 7 am'),
+    ).toBeOnTheScreen();
+  });
+
+  test('pull to refresh calls refresh and shows its spinner', async () => {
+    const state = show(of(home), dipDay(), { refreshing: true });
+    await render(<TrendScreen />);
+    const scroll = screen.getByTestId('trend-scroll');
+    const control = scroll.props.refreshControl as {
+      props: { refreshing: boolean; onRefresh: () => void };
+    };
+    expect(control.props.refreshing).toBe(true);
+    control.props.onRefresh();
+    expect(state.refresh).toHaveBeenCalledTimes(1);
+  });
+});
