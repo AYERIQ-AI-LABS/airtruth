@@ -7,6 +7,11 @@ import en from '../src/i18n/en.json';
 import { BAND_COLORS } from '../src/theme/tokens';
 import { NOW, seen, station } from '../test/stations';
 
+// renderRouter('./app') loads every route and the Now screen on first use. Under
+// pnpm check, with the other workspaces testing in parallel, that cold start can
+// pass Jest's 5 s default, so this file allows 20 s (Task 14).
+jest.setTimeout(20_000);
+
 // Task 14, D17: the explainer, reached through the real router from Now's AQI block.
 jest.mock('../src/hooks/useNowReading', () => ({
   ...jest.requireActual('../src/hooks/useNowReading'),

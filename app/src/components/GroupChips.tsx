@@ -26,7 +26,7 @@ export function GroupChips({
             accessibilityLabel={label}
             accessibilityState={{ selected: on }}
             onPress={() => onSelect(g)}
-            hitSlop={6}
+            hitSlop={8}
             style={[
               styles.chip,
               on

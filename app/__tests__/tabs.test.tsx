@@ -5,6 +5,11 @@ import { StyleSheet } from 'react-native';
 
 import { TOKENS } from '../src/theme/tokens';
 
+// renderRouter('./app') loads every route and the Now screen on first use. Under
+// pnpm check, with the other workspaces testing in parallel, that cold start can
+// pass Jest's 5 s default, so this file allows 20 s (Task 14).
+jest.setTimeout(20_000);
+
 // The Now tab reads the stations query and the device location; keep both off the
 // network and the platform here (Task 14). now.test.tsx covers the screen itself.
 jest.mock('../src/hooks/useNowReading', () => ({
