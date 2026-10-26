@@ -24,6 +24,9 @@ test('tokens are exactly the mockup values', () => {
     warnBg: '#ff990022',
     warnBorder: '#ff990055',
     warnText: '#ffb84d',
+    // Places' swipe-to-delete button (Task 15, D3).
+    dangerBg: '#b42318',
+    dangerText: '#ffffff',
   });
   expect(TOKENS.light).toEqual({
     bg: '#f4f5f8',
@@ -38,6 +41,8 @@ test('tokens are exactly the mockup values', () => {
     warnBorder: '#ff990055',
     // Darker than the mockup's #c67600, which is about 3:1 on the tint (Task 14, D21).
     warnText: '#8a5200',
+    dangerBg: '#b42318',
+    dangerText: '#ffffff',
   });
 });
 

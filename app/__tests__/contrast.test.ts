@@ -105,3 +105,13 @@ test.each(['dark', 'light'] as ThemeName[])(
     }
   },
 );
+
+// Task 15, D3: the Delete button behind a swiped Places row.
+test.each(['dark', 'light'] as const)(
+  'delete text on the delete button meets 4.5:1 (%s)',
+  (name) => {
+    const t = TOKENS[name];
+    expect(contrastRatio(t.dangerText, t.dangerBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(t.dangerText, t.dangerBg)).toBeCloseTo(6.57, 2);
+  },
+);

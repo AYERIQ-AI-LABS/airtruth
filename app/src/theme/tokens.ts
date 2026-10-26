@@ -20,6 +20,9 @@ export interface Tokens {
   warnBg: string;
   warnBorder: string;
   warnText: string;
+  /** The Delete button behind a swiped Places row (Task 15, D3); contrast.test.ts checks it. */
+  dangerBg: string;
+  dangerText: string;
 }
 
 const dark: Tokens = Object.freeze({
@@ -34,6 +37,8 @@ const dark: Tokens = Object.freeze({
   warnBg: '#ff990022',
   warnBorder: '#ff990055',
   warnText: '#ffb84d',
+  dangerBg: '#b42318',
+  dangerText: '#ffffff',
 });
 
 const light: Tokens = Object.freeze({
@@ -49,6 +54,8 @@ const light: Tokens = Object.freeze({
   warnBorder: '#ff990055',
   // The mockup's #c67600 is 2.90:1 on the tint; this is 5.29:1 (Task 14, D21; contrast.test.ts).
   warnText: '#8a5200',
+  dangerBg: '#b42318',
+  dangerText: '#ffffff',
 });
 
 export const TOKENS: Readonly<Record<ThemeName, Tokens>> = Object.freeze({ dark, light });
