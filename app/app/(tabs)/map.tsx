@@ -108,6 +108,7 @@ export default function MapScreen() {
       <StationSheet
         station={station}
         network={network}
+        param={param}
         now={now}
         onClose={close}
         onSaved={onSaved}

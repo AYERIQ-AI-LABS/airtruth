@@ -1,11 +1,14 @@
 import {
   ageMinutes,
+  bandFor,
   computeAqi,
   concentrationsOf,
   isStale,
   kindOf,
   MAX_PLACES,
   POLLUTANTS,
+  STALE_MINUTES,
+  subIndex,
   type Station,
 } from '@airtruth/aqi';
 import { useMemo, useState } from 'react';
@@ -17,6 +20,7 @@ import { ageText, concentrationText, unbroken } from '../format';
 import { aqiNumber, bandName } from '../now/text';
 import { PlacesFullError, usePlaces } from '../store/places';
 import { SCRIM } from '../theme/tokens';
+import type { MapParam } from '../map/features';
 import { useTheme } from '../theme/useTheme';
 import { BandSquare } from './PlaceRow';
 
@@ -25,6 +29,8 @@ export interface StationSheetProps {
   station: Station | null;
   /** The network's display name (useProviders). */
   network: string;
+  /** The map's parameter, so the sheet can say what the marker shows (F3). */
+  param: MapParam;
   now: Date;
   onClose(): void;
   /** Called after "Save as place" saved and selected it. */
@@ -36,8 +42,21 @@ export interface StationSheetProps {
  * library. The full AQI from the screened values (not the map parameter's
  * sub-index), its age, every usable pollutant value, and "Save as place".
  */
-export function StationSheet({ station, network, now, onClose, onSaved }: StationSheetProps) {
+export function StationSheet({
+  station: open,
+  network,
+  param,
+  now,
+  onClose,
+  onSaved,
+}: StationSheetProps) {
   const { t } = useTranslation();
+  // The last station stays on the panel while it slides out, so the closing sheet is
+  // not an empty scrim (review pass 1, N5). Updated during render, as React's
+  // "storing information from previous renders" pattern.
+  const [last, setLast] = useState(open);
+  if (open !== null && open !== last) setLast(open);
+  const station = open ?? last;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   // A message belongs to the station it was for, so another station opens clean.
@@ -75,6 +94,23 @@ export function StationSheet({ station, network, now, onClose, onSaved }: Statio
 
   const age = station ? ageMinutes(station, now) : null;
   const future = age === Infinity;
+  // Only a readable, past time can be "over 2 hours"; an unreadable one is just
+  // "time unclear" (review pass 1, N1).
+  const staleLine = station !== null && age !== null && !future && isStale(station, now);
+
+  // What the marker shows: the map parameter's sub-index, which can differ from the
+  // full AQI above (F3; D4).
+  const raw = concentrations[param];
+  const marker = raw == null ? null : subIndex(param, raw);
+  const paramName = t(`pollutants.${param}.name`);
+  const onMap =
+    marker === null
+      ? t('map.sheet.onMapNone', { param: paramName })
+      : t('map.sheet.onMap', {
+          param: paramName,
+          value: marker,
+          band: t(`bands.${bandFor(marker)}.name`),
+        });
   const ageLong = ageText(t, age, 'long');
   const label = aqi
     ? (() => {
@@ -90,7 +126,7 @@ export function StationSheet({ station, network, now, onClose, onSaved }: Statio
   return (
     <Modal
       testID="station-sheet-modal"
-      visible={station !== null}
+      visible={open !== null}
       transparent
       animationType="slide"
       onRequestClose={onClose}
@@ -164,11 +200,12 @@ export function StationSheet({ station, network, now, onClose, onSaved }: Statio
                   {t('map.sheet.read', { age: ageText(t, age, 'short') })}
                 </Text>
               )}
-              {!future && isStale(station, now) ? (
+              {staleLine ? (
                 <Text style={[styles.detail, { color: colors.warnText }]}>
-                  {t('map.sheet.stale')}
+                  {t('map.sheet.stale', { hours: STALE_MINUTES / 60 })}
                 </Text>
               ) : null}
+              <Text style={[styles.detail, { color: colors.muted }]}>{onMap}</Text>
 
               <View style={styles.values}>
                 {POLLUTANTS.flatMap((p) => {

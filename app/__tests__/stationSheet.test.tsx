@@ -1,6 +1,8 @@
 import '../src/i18n';
 
-import { computeAqi, concentrationsOf, MAX_PLACES, type Station } from '@airtruth/aqi';
+import { computeAqi, concentrationsOf, MAX_PLACES, subIndex, type Station } from '@airtruth/aqi';
+
+import en from '../src/i18n/en.json';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -39,6 +41,7 @@ async function open(
       <StationSheet
         station={s}
         network="CPCB"
+        param="pm25"
         now={new Date(NOW)}
         onClose={onClose}
         onSaved={onSaved}
@@ -98,6 +101,7 @@ describe('StationSheet (Task 16, D12, D13)', () => {
         <StationSheet
           station={gurugram({ last_seen: seen(-30) })}
           network="CPCB"
+          param="pm25"
           now={new Date(NOW)}
           onClose={jest.fn()}
           onSaved={jest.fn()}
@@ -108,6 +112,39 @@ describe('StationSheet (Task 16, D12, D13)', () => {
       screen.getByText('This monitor reports a time in the future, so its reading may be wrong.'),
     ).toBeTruthy();
     expect(screen.queryByText(/min/)).toBeNull();
+  });
+
+  // F3 (device): the marker showed PM2.5's Satisfactory and the sheet PM10's
+  // Moderate; the sheet now says what the marker shows, band named in text.
+  test("names what the marker shows: the parameter's sub-index and band, or no reading", async () => {
+    await open(gurugram());
+    expect(screen.getByText(`On the map: PM2.5 ${subIndex('pm25', 148)} · Very Poor`)).toBeTruthy();
+    await screen.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <StationSheet
+          station={gurugram({ pm25: null })}
+          network="CPCB"
+          param="pm25"
+          now={new Date(NOW)}
+          onClose={jest.fn()}
+          onSaved={jest.fn()}
+        />
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText('On the map: PM2.5, no reading')).toBeTruthy();
+  });
+
+  // N1: an unreadable time said "Read time unclear" and the stale line both.
+  test('an unreadable time says only that the time is unclear', async () => {
+    await open(gurugram({ last_seen: 'yesterday' }));
+    expect(screen.getByText('Read time unclear')).toBeTruthy();
+    expect(screen.queryByText(/Not reporting/)).toBeNull();
+  });
+
+  // N2, N3: the stale line takes its hours from STALE_MINUTES; no unused copy.
+  test('the stale copy interpolates its hours, and the sheet has no unused key', () => {
+    expect(en.map.sheet.stale).toContain('{{hours}}');
+    expect(en.map.sheet).not.toHaveProperty('values');
   });
 
   test('every usable pollutant value, none implausible', async () => {
@@ -169,6 +206,7 @@ describe('StationSheet (Task 16, D12, D13)', () => {
         <StationSheet
           station={gurugram({ name: 'Another' })}
           network="CPCB"
+          param="pm25"
           now={new Date(NOW)}
           onClose={jest.fn()}
           onSaved={jest.fn()}

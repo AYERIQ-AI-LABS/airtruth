@@ -376,14 +376,15 @@
     "sheet": {
       "close": "Close",
       "read": "Read {{age}}",
-      "stale": "Not reporting for over 2 hours.",
-      "values": "Latest values",
+      "stale": "Not reporting for over {{hours}} hours.",
       "value": "{{name}} {{value}}",
       "save": "Save as place",
       "full": "You have {{max}} saved places. Remove one in Places to save this monitor.",
       "failed": "Could not save this monitor as a place.",
       "label": "AQI {{aqi}}, {{band}}, read {{age}}",
-      "labelNone": "No reading, read {{age}}"
+      "labelNone": "No reading, read {{age}}",
+      "onMap": "On the map: {{param}} {{value}} · {{band}}",
+      "onMapNone": "On the map: {{param}}, no reading"
     }
   }
 }
