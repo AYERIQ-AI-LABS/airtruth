@@ -9,6 +9,7 @@ import { UpdateRequiredScreen } from '../src/components/UpdateRequired';
 import { RemoteConfigProvider, useUpdateRequired } from '../src/config/useRemoteConfig';
 import { NavigationBar, navigationBarStyle } from '../src/platform/navigationBar';
 import { StatusBar } from '../src/platform/statusBar';
+import { useSettings } from '../src/store/settings';
 import { navigationTheme } from '../src/theme/navigationTheme';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -22,13 +23,25 @@ export const unstable_settings = { anchor: '(tabs)' };
 function Root() {
   const { name } = useTheme();
   const updateRequired = useUpdateRequired();
+  const onboarded = useSettings((s) => s.onboarded);
   return (
     <ThemeProvider value={navigationTheme(name)}>
       {updateRequired ? (
         <UpdateRequiredScreen />
       ) : (
         <Stack screenOptions={{ headerShown: false }}>
-          {/* Search opens over any tab and closes back to it (Task 15, D15). */}
+          {/* The first run until `onboarded`; any other URL lands on Welcome (Task 18, D1). */}
+          <Stack.Protected guard={onboarded} redirectTo="/onboarding/welcome">
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="explainer" />
+            <Stack.Screen name="share" />
+          </Stack.Protected>
+          <Stack.Protected guard={!onboarded} redirectTo="/">
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          {/* Outside both: the first run's "Pick a city instead" opens it too (D3).
+              It opens over any tab and closes back to it (Task 15, D15). */}
           <Stack.Screen name="search" options={{ presentation: 'modal', headerShown: true }} />
         </Stack>
       )}

@@ -4,6 +4,9 @@ import { renderRouter } from 'expo-router/testing-library';
 import { NavigationBar, navigationBarStyle } from '../src/platform/navigationBar';
 import { useSettings } from '../src/store/settings';
 
+// The tabs show only after the first run (Task 18, D1).
+beforeEach(() => useSettings.setState({ onboarded: true }));
+
 // Router screens load on first use; see layoutGate.test.tsx (Task 14).
 jest.setTimeout(20_000);
 

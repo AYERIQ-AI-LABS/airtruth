@@ -13,6 +13,10 @@ import type { LocationSnapshot } from '../src/store/location';
 import { usePlaces, type NewPlace, type Place } from '../src/store/places';
 import { BAND_COLORS } from '../src/theme/tokens';
 import { HOME, northOf, NOW, seen, snap, station } from '../test/stations';
+import { useSettings } from '../src/store/settings';
+
+// The tabs show only after the first run (Task 18, D1).
+beforeEach(() => useSettings.setState({ onboarded: true }));
 
 // Router screens load on first use; see layoutGate.test.tsx (Task 14).
 jest.setTimeout(20_000);

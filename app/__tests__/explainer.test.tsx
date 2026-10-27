@@ -7,6 +7,10 @@ import { useNowReading, type NowState } from '../src/hooks/useNowReading';
 import en from '../src/i18n/en.json';
 import { BAND_COLORS } from '../src/theme/tokens';
 import { NOW, seen, station } from '../test/stations';
+import { useSettings } from '../src/store/settings';
+
+// The tabs show only after the first run (Task 18, D1).
+beforeEach(() => useSettings.setState({ onboarded: true }));
 
 // renderRouter('./app') loads every route and the Now screen on first use. Under
 // pnpm check, with the other workspaces testing in parallel, that cold start can

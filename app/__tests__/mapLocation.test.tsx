@@ -7,6 +7,10 @@ import { renderRouter } from 'expo-router/testing-library';
 import { useStationsSnapshot } from '../src/hooks/useNearest';
 import { LocationManager } from '../test/maplibreMock';
 import { HOME, NOW, snap, station } from '../test/stations';
+import { useSettings } from '../src/store/settings';
+
+// The tabs show only after the first run (Task 18, D1).
+beforeEach(() => useSettings.setState({ onboarded: true }));
 
 // Router screens load on first use; see layoutGate.test.tsx (Task 14).
 jest.setTimeout(20_000);
