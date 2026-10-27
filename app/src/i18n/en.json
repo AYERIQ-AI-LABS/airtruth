@@ -419,6 +419,7 @@
     "home": "Home"
   },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "channelName": "Air quality alerts"
   }
 }
