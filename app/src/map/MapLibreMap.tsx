@@ -15,31 +15,45 @@ import { memo, useCallback, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import circleSdf from '../../assets/map/circle-sdf.png';
 import squareSdf from '../../assets/map/square-sdf.png';
 import { BAND_TEXT, TOKENS, USER_DOT } from '../theme/tokens';
 import { MAPLIBRE_FONT, MAPLIBRE_STYLES } from './maplibreStyle';
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from './MapProvider';
 
-// The sensor square: a white SDF image tinted per feature by icon-color (D7, P4).
-const IMAGES = { square: { source: squareSdf, sdf: true } };
+// White SDF images tinted per feature by icon-color: a circle for reference stations,
+// a square for sensors, the same 32 px across at MapLibre's SDF scale (D7, P4, F1).
+const IMAGES = {
+  circle: { source: circleSdf, sdf: true },
+  square: { source: squareSdf, sdf: true },
+};
 
 type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
 type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
 
 const CLUSTER: FilterSpecification = ['has', 'point_count'];
 const POINT: FilterSpecification = ['!', ['has', 'point_count']];
-// Where markers overlap, the worse sub-index draws on top; no value lowest (I1).
-const SORT_KEY: ['coalesce', ['get', 'value'], number] = ['coalesce', ['get', 'value'], -1];
-const ofKind = (kind: 'reference' | 'sensor'): FilterSpecification => [
-  'all',
-  POINT,
-  ['==', ['get', 'kind'], kind],
-];
+// Where markers overlap: fresh above stale, the worse sub-index above the better, no
+// value lowest (I1; round 2, A). One symbol per marker carries its shape and its
+// letter, so the order holds across both kinds and a letter stays on its own marker.
+const SORT_KEY = [
+  '-',
+  ['coalesce', ['get', 'value'], -1],
+  ['case', ['get', 'stale'], 1000, 0],
+] as unknown as SymbolLayout['symbol-sort-key'];
+const SHAPE = [
+  'match',
+  ['get', 'kind'],
+  'reference',
+  'circle',
+  'square',
+] as unknown as SymbolLayout['icon-image'];
 
 /**
  * The MapLibre engine (Task 16, ADR-2): OpenFreeMap tiles, MapLibre's own clustering,
- * circles for reference stations and squares for sensors in the feature's colour and
- * opacity, each with its band glyph, so it reads without colour (Q5). The "you are
+ * one symbol per marker (an SDF circle for reference stations, a square for sensors)
+ * in the feature's colour and opacity with its band glyph, so it reads without
+ * colour (Q5). The "you are
  * here" dot is the one-shot fix in `userLocation`; nothing here starts a location
  * feed: no UserLocation, LocationManager or trackUserLocation (#64, D8).
  */
@@ -137,44 +151,15 @@ export const MapLibreMap = memo(function MapLibreMap({
           paint={{ 'text-color': colors.text }}
         />
         <Layer
-          id="reference"
-          type="circle"
-          filter={ofKind('reference')}
-          layout={{ 'circle-sort-key': SORT_KEY }}
-          paint={{
-            'circle-color': ['get', 'color'],
-            'circle-opacity': ['get', 'opacity'],
-            'circle-radius': 9,
-            'circle-stroke-color': colors.bg,
-            'circle-stroke-width': 1.5,
-            'circle-stroke-opacity': ['get', 'opacity'],
-          }}
-        />
-        <Layer
-          id="sensor"
-          type="symbol"
-          filter={ofKind('sensor')}
-          layout={{
-            'icon-image': 'square',
-            'icon-size': 0.55,
-            'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-            'symbol-sort-key': SORT_KEY,
-          }}
-          paint={{
-            'icon-color': ['get', 'color'],
-            'icon-opacity': ['get', 'opacity'],
-            'icon-halo-color': colors.bg,
-            // An SDF halo is drawn under the whole fill, so a faded stale square would
-            // show it through and look dark (F1); stale squares fade without one.
-            'icon-halo-width': ['case', ['get', 'stale'], 0, 1.5],
-          }}
-        />
-        <Layer
-          id="glyphs"
+          id="markers"
           type="symbol"
           filter={POINT}
           layout={{
+            'icon-image': SHAPE,
+            // 32 px images at 0.55: about 18 px across, a circle and a square alike.
+            'icon-size': 0.55,
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
             'text-field': glyph,
             'text-font': MAPLIBRE_FONT,
             'text-size': 10,
@@ -182,14 +167,36 @@ export const MapLibreMap = memo(function MapLibreMap({
             'text-ignore-placement': true,
             'symbol-sort-key': SORT_KEY,
           }}
-          // A stale marker fades its fill only: the letter is the cue that does not rely
-          // on colour, so it stays at full strength, outlined in the band colour so it
-          // still reads over the map (review pass 1, M2).
-          paint={{ 'text-color': ink, 'text-halo-color': ['get', 'color'], 'text-halo-width': 1 }}
+          paint={{
+            'icon-color': ['get', 'color'],
+            'icon-opacity': ['get', 'opacity'],
+            'icon-halo-color': colors.bg,
+            // An SDF halo is drawn under the whole fill, so a faded stale marker would
+            // show it through and look dark (F1); stale markers fade without one.
+            'icon-halo-width': ['case', ['get', 'stale'], 0, 1.5],
+            'text-color': ink,
+            // A stale marker fades its fill only: the letter is the cue that does not
+            // rely on colour, so it stays at full strength, outlined in the band colour
+            // so it still reads over the map (review pass 1, M2).
+            'text-halo-color': ['get', 'color'],
+            'text-halo-width': 1,
+          }}
         />
       </GeoJSONSource>
     ),
     [data, onPress, colors, glyph, ink],
+  );
+
+  // The same object across renders, so Camera's memo holds and no new stop is sent
+  // mid-fling or mid-ease (round 2, N-a).
+  const initialViewState = useMemo(
+    () => ({
+      center: [initialCenter.lon, initialCenter.lat] as [number, number],
+      zoom: initialZoom,
+      bearing: 0,
+      pitch: 0,
+    }),
+    [initialCenter.lon, initialCenter.lat, initialZoom],
   );
 
   const lat = userLocation?.lat;
@@ -219,17 +226,7 @@ export const MapLibreMap = memo(function MapLibreMap({
         touchPitch={false}
         compass={false}
       >
-        <Camera
-          ref={camera}
-          initialViewState={{
-            center: [initialCenter.lon, initialCenter.lat],
-            zoom: initialZoom,
-            bearing: 0,
-            pitch: 0,
-          }}
-          bearing={0}
-          pitch={0}
-        />
+        <Camera ref={camera} initialViewState={initialViewState} bearing={0} pitch={0} />
         <Images images={IMAGES} />
         {stations}
         {me ? (

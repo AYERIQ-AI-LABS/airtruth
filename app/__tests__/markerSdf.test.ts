@@ -26,7 +26,8 @@ function decode(png: Uint8Array): { size: number; alpha(x: number, y: number): n
   return { size, alpha: (x, y) => raw[y * stride + 1 + x * 4 + 3]! };
 }
 
-const { size, alpha } = decode(readFileSync(`${__dirname}/../assets/map/square-sdf.png`));
+const image = (name: string) => decode(readFileSync(`${__dirname}/../assets/map/${name}`));
+const { size, alpha } = image('square-sdf.png');
 const mid = size / 2;
 
 test('a 48 px image whose square is solid inside', () => {
@@ -46,4 +47,25 @@ test('the field reaches 0 well inside the padding, so a halo stays a thin ring',
   expect(alpha(47, mid)).toBe(0);
   expect(alpha(0, 0)).toBe(0);
   expect(alpha(46, mid)).toBe(0);
+});
+
+// Round 2, A: reference stations draw as an SDF circle in the same symbol layer, so
+// the circle uses the same encoding and the same 32 px across as the square.
+describe('the circle', () => {
+  const circle = image('circle-sdf.png');
+
+  test('48 px, solid at the centre, edge at 192 with about 32 levels per pixel', () => {
+    expect(circle.size).toBe(48);
+    expect(circle.alpha(24, 24)).toBe(255);
+    expect(circle.alpha(39, 24)).toBeGreaterThan(192);
+    expect(circle.alpha(40, 24)).toBeLessThan(192);
+    expect(circle.alpha(39, 24) - circle.alpha(40, 24)).toBeGreaterThanOrEqual(28);
+  });
+
+  test("round, not square: the square's corner is outside it, and the field is 0 at the border", () => {
+    expect(alpha(37, 37)).toBeGreaterThan(192);
+    expect(circle.alpha(37, 37)).toBeLessThan(192);
+    expect(circle.alpha(47, 24)).toBe(0);
+    expect(circle.alpha(0, 0)).toBe(0);
+  });
 });

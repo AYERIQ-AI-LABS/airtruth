@@ -77,25 +77,45 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(source.clusterRadius).toBe(CLUSTER_RADIUS);
   });
 
-  test('where markers overlap, worse bands draw on top and no-value markers lowest', async () => {
+  // Round 2, A: one symbol per marker (fill and letter together), sorted across kinds:
+  // fresh above stale, worse above better, no value lowest. Separate circle, square and
+  // glyph layers stacked by layer, so a Good square could hide a Severe circle under
+  // the Severe circle's "X".
+  test('every marker is one symbol, sorted fresh over stale, worse over better, no value lowest', async () => {
     await render(<MapLibreMap {...props()} />);
-    const layer = (id: string) => screen.getByTestId(`maplibre-layer-${id}`).props;
-    const key = ['coalesce', ['get', 'value'], -1];
-    expect(layer('reference').layout['circle-sort-key']).toEqual(key);
-    expect(layer('sensor').layout['symbol-sort-key']).toEqual(key);
-    expect(layer('glyphs').layout['symbol-sort-key']).toEqual(key);
+    for (const id of ['reference', 'sensor', 'glyphs']) {
+      expect(screen.queryByTestId(`maplibre-layer-${id}`)).toBeNull();
+    }
+    const markers = screen.getByTestId('maplibre-layer-markers').props;
+    expect(markers.type).toBe('symbol');
+    expect(markers.filter).toEqual(['!', ['has', 'point_count']]);
+    const key = markers.layout['symbol-sort-key'];
+    expect(key).toEqual([
+      '-',
+      ['coalesce', ['get', 'value'], -1],
+      ['case', ['get', 'stale'], 1000, 0],
+    ]);
+    // The order the key gives, evaluated as MapLibre would.
+    const sortKey = (value: number | null, stale: boolean) => (value ?? -1) - (stale ? 1000 : 0);
+    const order = [
+      sortKey(450, false), // fresh Severe
+      sortKey(30, false), // fresh Good
+      sortKey(null, false), // fresh, no value
+      sortKey(450, true), // stale Severe
+      sortKey(30, true), // stale Good
+      sortKey(null, true), // stale, no value
+    ];
+    expect([...order].sort((a, b) => b - a)).toEqual(order);
   });
 
-  // F1 (device): a stale sensor drew as a small dark square. Its halo sat under the
-  // faded fill, so a stale square gets no halo and fades like a stale circle.
-  test('a stale sensor square has no halo under its faded fill', async () => {
+  // F1: an SDF halo sits under the whole fill, so a faded stale marker drops it.
+  test('a stale marker has no halo under its faded fill', async () => {
     await render(<MapLibreMap {...props()} />);
-    const sensor = screen.getByTestId('maplibre-layer-sensor').props;
-    expect(sensor.paint['icon-halo-width']).toEqual(['case', ['get', 'stale'], 0, 1.5]);
-    expect(sensor.paint['icon-opacity']).toEqual(['get', 'opacity']);
+    const markers = screen.getByTestId('maplibre-layer-markers').props;
+    expect(markers.paint['icon-halo-width']).toEqual(['case', ['get', 'stale'], 0, 1.5]);
+    expect(markers.paint['icon-opacity']).toEqual(['get', 'opacity']);
   });
 
-  // F4 (coordinator call): north-up only; a style reload had left a bearing.
   test('north up: no rotate or pitch gestures, no compass, bearing and pitch pinned at 0', async () => {
     await render(<MapLibreMap {...props()} />);
     const map = screen.getByTestId('maplibre-map').props;
@@ -108,30 +128,31 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(camera.initialViewState).toMatchObject({ bearing: 0, pitch: 0 });
   });
 
-  test('circles for reference stations, SDF squares for sensors, glyphs, neutral clusters with counts', async () => {
+  test('SDF circles for reference stations, SDF squares for sensors, glyphs, neutral clusters with counts', async () => {
     await render(<MapLibreMap {...props()} />);
     const layer = (id: string) => screen.getByTestId(`maplibre-layer-${id}`).props;
-    expect(layer('reference').type).toBe('circle');
-    expect(JSON.stringify(layer('reference').filter)).toContain('"reference"');
-    expect(layer('reference').paint['circle-color']).toEqual(['get', 'color']);
-    expect(layer('reference').paint['circle-opacity']).toEqual(['get', 'opacity']);
-    expect(layer('sensor').type).toBe('symbol');
-    expect(JSON.stringify(layer('sensor').filter)).toContain('"sensor"');
-    expect(layer('sensor').layout['icon-image']).toBe('square');
-    expect(layer('sensor').paint['icon-color']).toEqual(['get', 'color']);
-    expect(layer('sensor').paint['icon-opacity']).toEqual(['get', 'opacity']);
+    const markers = layer('markers');
+    expect(markers.layout['icon-image']).toEqual([
+      'match',
+      ['get', 'kind'],
+      'reference',
+      'circle',
+      'square',
+    ]);
+    expect(markers.layout['icon-size']).toBe(0.55);
+    expect(markers.layout['icon-allow-overlap']).toBe(true);
+    expect(markers.layout['text-allow-overlap']).toBe(true);
+    expect(markers.paint['icon-color']).toEqual(['get', 'color']);
     // The band glyph, so a marker reads without colour (Q5).
-    expect(JSON.stringify(layer('glyphs').layout['text-field'])).toContain('"very_poor","V"');
+    expect(JSON.stringify(markers.layout['text-field'])).toContain('"very_poor","V"');
     expect(layer('clusters').filter).toEqual(['has', 'point_count']);
     expect(JSON.stringify(layer('clusters').paint['circle-color'])).not.toContain('get');
     expect(layer('cluster-count').layout['text-field']).toEqual(['get', 'point_count_abbreviated']);
     const images = screen.getByTestId('maplibre-images').props.images;
     expect(images.square).toMatchObject({ sdf: true });
+    expect(images.circle).toMatchObject({ sdf: true });
   });
 
-  // Review pass 1, M1: MapLibre's source stringifies an object `data` on every render
-  // and the native side gets ~1,600 features again; a new theme, fix or language must
-  // send nothing, and only a new collection is serialised, once.
   test('the collection is serialised once per collection, not per re-render', async () => {
     const stringify = jest.spyOn(JSON, 'stringify');
     const ofFeatures = () => stringify.mock.calls.filter(([v]) => v === features).length;
@@ -156,10 +177,10 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
   // marker fades its fill but keeps its glyph at full strength, outlined in its colour.
   test('a stale marker keeps its glyph at full opacity, with a halo in its colour', async () => {
     await render(<MapLibreMap {...props()} />);
-    const glyphs = screen.getByTestId('maplibre-layer-glyphs').props;
-    expect(glyphs.paint['text-opacity']).toBeUndefined();
-    expect(glyphs.paint['text-halo-color']).toEqual(['get', 'color']);
-    expect(glyphs.paint['text-halo-width']).toBeGreaterThan(0);
+    const markers = screen.getByTestId('maplibre-layer-markers').props;
+    expect(markers.paint['text-opacity']).toBeUndefined();
+    expect(markers.paint['text-halo-color']).toEqual(['get', 'color']);
+    expect(markers.paint['text-halo-width']).toBeGreaterThan(0);
   });
 
   test('a press on a station opens it by its key', async () => {
@@ -196,6 +217,16 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
       pitch: 0,
     });
     expect(camera.trackUserLocation).toBeUndefined();
+  });
+
+  // Round 2, N-a: a new initialViewState object on each render would send a new camera
+  // stop and could cut short a fling or the cluster ease.
+  test('the camera props keep their identity across re-renders', async () => {
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation })} />);
+    const first = screen.getByTestId('maplibre-camera').props.initialViewState;
+    await screen.rerender(<MapLibreMap {...props({ onPressStation, theme: 'light' })} />);
+    expect(screen.getByTestId('maplibre-camera').props.initialViewState).toBe(first);
   });
 
   test('#64: the dot is the one-shot fix, and there is none without one', async () => {
