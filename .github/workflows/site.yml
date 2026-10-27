@@ -31,6 +31,14 @@ jobs:
         with:
           source: docs/site
           destination: _site
+      # Every link must stay on airtruth.ayeriq.com (final review I1).
+      - name: Check no link points at GitHub Pages
+        run: |
+          test -f _site/privacy-policy.html && test -f _site/licence.html
+          if grep -rlE 'github\.io|/airtruth/' _site; then
+            echo "::error::The site links to GitHub Pages paths; set url and baseurl in docs/site/_config.yml."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: site

@@ -12,7 +12,7 @@ AirTruth is a free air quality app for India, made by AYERIQ AI LABS. It has no 
 
 ## What stays on your phone
 
-- **Your location.** The app uses it to find the nearest air quality monitor. It is kept in memory only and is never written to storage. An approximate location is enough.
+- **Your location.** The app uses it to find the nearest air quality monitor, and an approximate location is enough. It is kept in memory only, with one exception: if you allow location during the first run, the app saves your position at that moment as a place called "Home", so the morning digest has somewhere to report on. You can rename or delete it in Places.
 - **Your saved places**: the names you give them and their positions or monitors.
 - **Your settings**, such as the advice group, theme and alert choices.
 - **Cached air quality data**, so the app can show the last readings when it cannot refresh.
@@ -27,18 +27,21 @@ You can clear the cached data in Settings → Clear cached data. Uninstalling th
 
 - OAQ's servers, including its session service on Google Cloud;
 - the AirTruth server on Cloudflare;
-- OpenFreeMap, for the map tiles of the area you look at.
+- OpenFreeMap, for the map tiles.
 
-Like any request on the internet, each one carries your phone's IP address. None of them carries your location.
+Like any request on the internet, each one carries your phone's IP address. None of them contains your coordinates. But the app asks for the readings of the monitor nearest you and for the map tiles around you, so these services can tell roughly which area you are in. The AirTruth server also uses your IP address to limit abuse, and Cloudflare keeps the server's request logs for a few days.
 
 **Only if you turn on alerts** (the morning digest or a place's alerts), the app sends these details to the AirTruth server:
 
 - the install id and your phone's push token, so that pushes reach this phone;
 - your time zone and digest time, and whether the digest is on;
 - the alert level you chose (Poor, Very Poor or Severe);
+- the time you turned alerts on, as the record of your consent;
 - for each saved place: the name you gave it (such as "Home" or "Riya's school"), whether its alerts are on, and either its position rounded to about 110 metres or the id of the monitor you saved.
 
 The place names appear in the pushes you receive. Turning alerts on is your consent to this. Nothing on this list is sent while alerts are off.
+
+To send the alerts, the server also keeps, for your installation, a hash of a secret that only your phone holds, the day it last sent your digest, and for each place the last level it saw and when it last sent a push, so that it does not repeat an alert. All of it is deleted with your registration.
 
 ## Why
 
@@ -51,7 +54,7 @@ A registration that the app has not updated for 90 days is deleted from the serv
 ## Your rights
 
 - **Erasure.** Settings → Delete my alert registration deletes your registration from the server at once and turns your alerts off.
-- **Access and correction.** Email [privacy@ayeriq.com](mailto:privacy@ayeriq.com) for a copy of what the server holds for your installation. You can change any of it in the app's Settings.
+- **Access and correction.** The server holds exactly the details listed above, and the app's Settings and Places show every one of them, where you can also change them. The server knows your installation only by its random install id, never by your name or email, so we cannot match an email to a registration. For any question about your data, email [privacy@ayeriq.com](mailto:privacy@ayeriq.com).
 
 ## Children
 
