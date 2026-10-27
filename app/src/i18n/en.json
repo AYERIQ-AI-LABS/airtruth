@@ -386,5 +386,109 @@
       "onMap": "On the map: {{param}} {{value}} · {{band}}",
       "onMapNone": "On the map: {{param}}, no reading"
     }
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Know the air before you step out.",
+      "body": "Real readings from monitors near you, with what they mean for your health and what to do today.",
+      "attribution": "Data by OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure.",
+      "continue": "Continue"
+    },
+    "location": {
+      "title": "Where are you?",
+      "body": "AirTruth uses your location only on this phone, to find the nearest monitor. It is never sent anywhere.",
+      "tip": "Tip: the number comes from the nearest monitor, not your exact street.",
+      "allow": "Allow location",
+      "pickCity": "Pick a city instead"
+    },
+    "alerts": {
+      "title": "A morning air report",
+      "body": "One notification each morning with the AQI for your places, and a push if any of them turns Very Poor or worse.",
+      "sendAt": "Send it at",
+      "turnOn": "Turn on",
+      "notNow": "Not now"
+    },
+    "group": {
+      "title": "Who is this advice for?",
+      "body": "We will tailor precautions. You can change this later.",
+      "start": "Start"
+    },
+    "skip": "Skip",
+    "step": "Step {{n}} of {{total}}",
+    "home": "Home"
+  },
+  "settings": {
+    "title": "Settings",
+    "channelName": "Air quality alerts",
+    "cancel": "Cancel",
+    "done": "Done",
+    "hours": "Hour",
+    "minutes": "Minutes",
+    "minute": ":{{mm}}",
+    "open": "Settings",
+    "sections": {
+      "advice": "Advice",
+      "alerts": "Alerts",
+      "appearance": "Appearance",
+      "data": "Data & privacy"
+    },
+    "group": {
+      "label": "Default group",
+      "note": "Used on Now and in alerts"
+    },
+    "digest": {
+      "label": "Morning digest",
+      "noPlaces": "Add a place to get it in your digest"
+    },
+    "digestTime": "Digest time",
+    "threshold": {
+      "label": "Threshold alerts",
+      "note": "When a place crosses into"
+    },
+    "perPlace": {
+      "label": "Alerts per place",
+      "count": "{{on}} of {{total}} on",
+      "none": "No saved places",
+      "title": "Alerts per place",
+      "intro": "A push when a place crosses into {{band}}.",
+      "empty": "No saved places yet"
+    },
+    "notificationsOff": "Notifications are off for AirTruth.",
+    "openSettings": "Open settings",
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "mapEngine": {
+      "label": "Map engine",
+      "google": "Google",
+      "maplibre": "OpenStreetMap"
+    },
+    "language": {
+      "label": "Language",
+      "value": "English",
+      "note": "More languages in a later version"
+    },
+    "scale": {
+      "label": "AQI scale",
+      "value": "Indian (CPCB)",
+      "note": "US EPA scale coming in 1.1"
+    },
+    "clear": {
+      "label": "Clear cached data",
+      "title": "Clear cached data?",
+      "message": "Your places and settings stay. Readings download again.",
+      "confirm": "Clear",
+      "done": "Cached data cleared"
+    },
+    "unregister": {
+      "label": "Delete my alert registration",
+      "title": "Delete your alert registration?",
+      "message": "Your morning digest and place alerts turn off.",
+      "confirm": "Delete",
+      "done": "Alert registration deleted"
+    }
   }
 }

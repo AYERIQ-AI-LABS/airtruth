@@ -4,6 +4,10 @@ import { renderRouter } from 'expo-router/testing-library';
 
 import { REMOTE_CONFIG_KEY } from '../src/config/remote';
 import { storage } from '../src/store/storage';
+import { useSettings } from '../src/store/settings';
+
+// The tabs show only after the first run (Task 18, D1).
+beforeEach(() => useSettings.setState({ onboarded: true }));
 
 // renderRouter('./app') loads every route and the Now screen on first use. Under
 // pnpm check, with the other workspaces testing in parallel, that cold start can

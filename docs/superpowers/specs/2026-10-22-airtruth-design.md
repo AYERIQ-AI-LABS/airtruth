@@ -162,16 +162,16 @@ Three screens, skippable after the first:
 
 Then a single question: "Who is this advice for?" with the group chips, defaulting to General.
 
-On finishing first run, the app saves one place automatically so the digest has something to report: the current location as "Home" if location was allowed (the user can rename or delete it), or the picked city otherwise. Without this, a user who turns on the digest but never saves a place would get nothing. Section 14 reflects that this saved place is what leaves the device if alerts are on.
+On finishing first run, the app saves one place automatically so the digest has something to report: the current location as "Home" if location was allowed (the user can rename or delete it), or the picked city otherwise. Without this, a user who turns on the digest but never saves a place would get nothing. Section 14 reflects that this saved place is what leaves the device if alerts are on. "Home" is saved only when no place is saved yet, so an install that already has places gets no duplicate; with no position yet it is not saved, and Settings then says the digest needs a place. Turning the digest on in first run also turns on threshold alerts for that first-run place, as the screen's sentence promises. Each step after the first has "Skip", which finishes with what was chosen so far (Task 18, D4–D6, D9).
 
 ### 7.8 Settings
 
 Reached from About or a gear in Places:
 
 - Advice group default.
-- Morning digest: on/off, time.
+- Morning digest: on/off, time (in quarter hours, since the worker sends within 15 minutes of the time; Task 18, D8).
 - Threshold alerts: on/off, threshold band (Poor, Very Poor, Severe; default Very Poor), per-place toggles.
-- Language: System, English, Hindi.
+- Language: System, English, Hindi. In 1.0 the row shows English and cannot be changed, until a second language ships (Task 18, D10).
 - Theme: System, Light, Dark.
 - Map engine: Google, OpenStreetMap. Shown only when the build has a Google Maps key; otherwise OpenStreetMap is used silently.
 - AQI scale: Indian (CPCB), US EPA. Indian is the default and the band names and advice always follow the Indian scale; the US toggle only changes the number and colour shown, with a label "US AQI".
@@ -292,7 +292,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 ## 14. Privacy
 
 - Location is used on device to find the nearest monitor. It is kept in memory only, never written to storage, and approximate location is enough: the app accepts an approximate grant on Android and iOS and never asks to upgrade it (Task 13, D11). It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
-- No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data.
+- No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data. 1.0 ships no crash reporter, so Settings has no such row until one ships (owner, 27 October; Task 18, D11; #40).
 - The privacy policy is a page in the repo, published on GitHub Pages, and linked from both store listings and the About screen.
 
 ## 15. Open source and repository

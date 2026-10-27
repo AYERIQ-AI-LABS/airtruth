@@ -115,3 +115,10 @@ test.each(['dark', 'light'] as const)(
     expect(contrastRatio(t.dangerText, t.dangerBg)).toBeCloseTo(6.57, 2);
   },
 );
+
+// Task 18: "Delete my alert registration" is red text on the screen background,
+// which still has to meet 4.5:1 in both themes.
+test.each<ThemeName>(['dark', 'light'])('dangerInk on bg meets 4.5:1 in %s', (name) => {
+  const { dangerInk, bg } = TOKENS[name];
+  expect(contrastRatio(dangerInk, bg)).toBeGreaterThanOrEqual(4.5);
+});

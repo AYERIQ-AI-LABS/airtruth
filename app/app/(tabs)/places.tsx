@@ -52,7 +52,15 @@ export default function PlacesScreen() {
   const pinned =
     location.status === 'granted' || (location.status === 'asking' && location.coords !== null);
   return (
-    <Screen title={t('places.title')}>
+    <Screen
+      title={t('places.title')}
+      // Settings is reached from here (spec §7.8; Task 18, D16).
+      action={{
+        icon: 'settings-outline',
+        label: t('settings.open'),
+        onPress: () => router.push('/settings'),
+      }}
+    >
       <Animated.ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         {snapshot === null && query.status === 'error' ? (
           <Banner

@@ -1,5 +1,13 @@
 import i18n from '../src/i18n';
-import { ageText, clockText, concentrationText, distanceText, listText } from '../src/format';
+import {
+  ageText,
+  clockText,
+  concentrationText,
+  digestTimeText,
+  distanceText,
+  hourMinuteText,
+  listText,
+} from '../src/format';
 
 const t = i18n.t.bind(i18n);
 /** The visible forms use no-break spaces (Task 15 device check, F5). */
@@ -93,4 +101,21 @@ test('short ages and distances hold together with no-break spaces', () => {
   expect(ageText(t, Infinity, 'short')).toBe(`time${NB}unclear`);
   expect(distanceText(t, 19.2)).toBe(`19${NB}km`);
   expect(ageText(t, 102, 'long')).toBe('1 hour 42 minutes ago');
+});
+
+// Task 18, D19: the digest time is the phone's own clock, as the registration's tz.
+test.each([
+  ['07:30', '7:30 am'],
+  ['12:00', '12:00 pm'],
+  ['00:15', '12:15 am'],
+  ['23:45', '11:45 pm'],
+  ['09:05', '9:05 am'],
+])('digestTimeText(%s) is %s', (hhmm, text) => {
+  expect(digestTimeText(t, hhmm)).toBe(text);
+});
+
+test('hourMinuteText is the clock text clockText shows', () => {
+  expect(hourMinuteText(t, 13, 0)).toBe('1:00 pm');
+  expect(hourMinuteText(t, 0, 0)).toBe('12:00 am');
+  expect(clockText(t, Date.parse('2026-10-23T13:00:00+05:30'))).toBe(hourMinuteText(t, 13, 0));
 });

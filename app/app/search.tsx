@@ -16,7 +16,7 @@ import { clockText } from '../src/format';
 import { bandName, placeLabel } from '../src/now/text';
 import type { CityResult, StationResult } from '../src/search/index';
 import { PlacesFullError, usePlaces, type NewPlace } from '../src/store/places';
-import type { LocationSnapshot } from '../src/store/location';
+import { locationAllowed, type LocationSnapshot } from '../src/store/location';
 import { useTheme } from '../src/theme/useTheme';
 
 /**
@@ -70,9 +70,7 @@ export default function SearchScreen() {
     if (location.status !== 'granted') {
       const answer = await location.request();
       if (!mounted.current) return;
-      const granted =
-        answer.status === 'granted' || (answer.status === 'unavailable' && answer.servicesEnabled);
-      if (!granted) {
+      if (!locationAllowed(answer)) {
         setMessage(whyNot(answer));
         setBlocked(answer.status === 'denied' && !answer.canAskAgain);
         return;

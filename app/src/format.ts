@@ -61,8 +61,19 @@ export function distanceText(t: TFunction, km: number): string {
  */
 export function clockText(t: TFunction, ms: number): string {
   const { hour, minute } = istClock(new Date(ms));
+  return hourMinuteText(t, hour, minute);
+}
+
+/** "7:30 am" for a 24-hour hour and minute; 12 for noon and midnight. */
+export function hourMinuteText(t: TFunction, hour: number, minute: number): string {
   const time = `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')}`;
   return hour < 12 ? t('format.am', { time }) : t('format.pm', { time });
+}
+
+/** The digest time "HH:MM" in the phone's own clock, as the registration's tz (Task 18, D19). */
+export function digestTimeText(t: TFunction, hhmm: string): string {
+  const [hour = 0, minute = 0] = hhmm.split(':').map(Number);
+  return hourMinuteText(t, hour, minute);
 }
 
 /** "296 µg/m³"; CO, in mg/m³, keeps one decimal. */

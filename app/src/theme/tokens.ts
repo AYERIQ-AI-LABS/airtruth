@@ -23,6 +23,8 @@ export interface Tokens {
   /** The Delete button behind a swiped Places row (Task 15, D3); contrast.test.ts checks it. */
   dangerBg: string;
   dangerText: string;
+  /** Destructive text on the screen background, 4.5:1 or more (Task 18; contrast.test.ts). */
+  dangerInk: string;
 }
 
 const dark: Tokens = Object.freeze({
@@ -39,6 +41,7 @@ const dark: Tokens = Object.freeze({
   warnText: '#ffb84d',
   dangerBg: '#b42318',
   dangerText: '#ffffff',
+  dangerInk: '#ff6b6b',
 });
 
 const light: Tokens = Object.freeze({
@@ -56,6 +59,7 @@ const light: Tokens = Object.freeze({
   warnText: '#8a5200',
   dangerBg: '#b42318',
   dangerText: '#ffffff',
+  dangerInk: '#b42318',
 });
 
 export const TOKENS: Readonly<Record<ThemeName, Tokens>> = Object.freeze({ dark, light });
