@@ -39,14 +39,9 @@ test('copyText puts the text on the clipboard', async () => {
   expect(clipboard.setStringAsync).toHaveBeenCalledWith('hi');
 });
 
-test('captureView captures a PNG file at the given pixel size (D8)', async () => {
+test('captureView captures a PNG file at the phone resolution', async () => {
   jest.mocked(captureRef).mockResolvedValue('file:///card.png');
   const ref = { current: null };
-  await expect(captureView(ref, { width: 640, height: 480 })).resolves.toBe('file:///card.png');
-  expect(captureRef).toHaveBeenCalledWith(ref, {
-    format: 'png',
-    result: 'tmpfile',
-    width: 640,
-    height: 480,
-  });
+  await expect(captureView(ref)).resolves.toBe('file:///card.png');
+  expect(captureRef).toHaveBeenCalledWith(ref, { format: 'png', result: 'tmpfile' });
 });

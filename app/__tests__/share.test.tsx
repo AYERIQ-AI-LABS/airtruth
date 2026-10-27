@@ -1,11 +1,12 @@
 import type { AqiResult } from '@airtruth/aqi';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { useNowReading, type NowState } from '../src/hooks/useNowReading';
 import { captureView, copyText, shareImage } from '../src/platform/share';
 import { useSettings } from '../src/store/settings';
+import { TOKENS } from '../src/theme/tokens';
 import { HOME, station } from '../test/stations';
 
 // Task 20: the share screen through the real router, with Now's reading and the
@@ -81,15 +82,6 @@ async function open(state: NowState = reading()) {
   await renderRouter('./app', { initialUrl: '/share' });
 }
 
-/** The card reports its size, as onLayout does on a device. */
-async function layOut() {
-  await act(async () => {
-    fireEvent(screen.getByTestId('share-card'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
-    });
-  });
-}
-
 afterEach(() => {
   jest.clearAllMocks();
 });
@@ -110,16 +102,26 @@ test('a partial reading is labelled on the card', async () => {
   expect(screen.getByText('Partial reading')).toBeOnTheScreen();
 });
 
-test('Share image captures the card at 2x and opens the share sheet', async () => {
+// At the phone's own density, with no size: a fixed 640 px width blurred a phone
+// below 2x and did nothing before layout (final review, Minors 1-2).
+test('Share image captures the card at the phone resolution and opens the share sheet', async () => {
   jest.mocked(captureView).mockResolvedValue('file:///card.png');
   jest.mocked(shareImage).mockResolvedValue(undefined);
   await open();
-  await layOut();
   await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
   await waitFor(() =>
     expect(shareImage).toHaveBeenCalledWith('file:///card.png', 'Share this reading'),
   );
-  expect(jest.mocked(captureView).mock.calls[0]?.[1]).toEqual({ width: 640, height: 480 });
+  expect(jest.mocked(captureView).mock.calls[0]).toHaveLength(1);
+});
+
+// WhatsApp re-encodes a photo as JPEG, which turns transparent corners black (final
+// review I1): the captured view is square and opaque, with the rounded card inside.
+test('the captured image has square, opaque corners', async () => {
+  await open();
+  const image = screen.getByTestId('share-card');
+  expect(image).toHaveStyle({ backgroundColor: TOKENS.light.bg });
+  expect(StyleSheet.flatten(image.props.style).borderRadius ?? 0).toBe(0);
 });
 
 test('a second tap while sharing does nothing', async () => {
@@ -127,7 +129,6 @@ test('a second tap while sharing does nothing', async () => {
   jest.mocked(captureView).mockReturnValue(new Promise((resolve) => (finish = resolve)));
   jest.mocked(shareImage).mockResolvedValue(undefined);
   await open();
-  await layOut();
   const button = screen.getByRole('button', { name: 'Share image' });
   await fireEvent.press(button);
   await fireEvent.press(button);
@@ -139,12 +140,21 @@ test('a second tap while sharing does nothing', async () => {
 test('a failed share says so', async () => {
   jest.mocked(captureView).mockResolvedValue('file:///card.png');
   jest.mocked(shareImage).mockRejectedValue(new Error('no sheet'));
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   await open();
-  await layOut();
   await fireEvent.press(screen.getByRole('button', { name: 'Share image' }));
-  await waitFor(() =>
-    expect(screen.getByText('Could not share the image. Try Copy text instead.')).toBeOnTheScreen(),
-  );
+  const message = 'Could not share the image. Try Copy text instead.';
+  await waitFor(() => expect(screen.getByText(message)).toBeOnTheScreen());
+  // Announced, since iOS ignores live regions (final review, Minor 4).
+  expect(announce).toHaveBeenCalledWith(message);
+});
+
+test('a failed copy says the copy failed', async () => {
+  jest.mocked(copyText).mockRejectedValue(new Error('no clipboard'));
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Copy text' }));
+  await waitFor(() => expect(screen.getByText('Could not copy the text.')).toBeOnTheScreen());
+  expect(screen.queryByText('Could not share the image. Try Copy text instead.')).toBeNull();
 });
 
 test('Copy text copies the summary and says so', async () => {

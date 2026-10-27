@@ -1,14 +1,6 @@
 import { Stack } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import {
-  AccessibilityInfo,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,8 +11,12 @@ import { shareContent } from '../src/share/content';
 import { ShareCard } from '../src/share/ShareCard';
 import { useTheme } from '../src/theme/useTheme';
 
-/** The share card is captured at twice its layout size (D8). */
-const SCALE = 2;
+type Status = 'copied' | 'shareFailed' | 'copyFailed';
+const STATUS_TEXT = {
+  copied: 'share.copied',
+  shareFailed: 'share.failed',
+  copyFailed: 'share.copyFailed',
+} as const;
 
 /**
  * Share (spec §7.1; Task 20): the Now reading as an image for the share sheet, or as
@@ -34,14 +30,15 @@ export default function ShareScreen() {
   const { providers } = useProviders();
   const content = shareContent(t, state, providers);
   const card = useRef<ComponentRef<typeof ShareCard>>(null);
-  const size = useRef<{ width: number; height: number } | null>(null);
   // One action at a time: a second tap while the sheet opens does nothing (D10).
   const busy = useRef(false);
-  const [status, setStatus] = useState<'failed' | 'copied' | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
 
-  const onLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    size.current = { width, height };
+  // Shown and announced: iOS ignores live regions, and both would make TalkBack
+  // say it twice (final review, Minor 4).
+  const report = (next: Status) => {
+    setStatus(next);
+    AccessibilityInfo.announceForAccessibility(t(STATUS_TEXT[next]));
   };
 
   const run = async (action: () => Promise<void>) => {
@@ -57,17 +54,12 @@ export default function ShareScreen() {
 
   const onShare = () =>
     void run(async () => {
-      const laid = size.current;
-      if (laid === null) return;
       try {
-        const uri = await captureView(card, {
-          width: Math.round(laid.width * SCALE),
-          height: Math.round(laid.height * SCALE),
-        });
+        const uri = await captureView(card);
         // A dismissed sheet resolves too, and says nothing.
         await shareImage(uri, t('share.dialogTitle'));
       } catch {
-        setStatus('failed');
+        report('shareFailed');
       }
     });
 
@@ -76,10 +68,9 @@ export default function ShareScreen() {
       if (content === null) return;
       try {
         await copyText(content.text);
-        setStatus('copied');
-        AccessibilityInfo.announceForAccessibility(t('share.copied'));
+        report('copied');
       } catch {
-        setStatus('failed');
+        report('copyFailed');
       }
     });
 
@@ -94,16 +85,11 @@ export default function ShareScreen() {
           <Text style={[styles.message, { color: colors.text }]}>{t('share.nothing')}</Text>
         ) : (
           <>
-            <ShareCard ref={card} content={content} onLayout={onLayout} />
+            <ShareCard ref={card} content={content} />
             <Button label={t('share.shareImage')} onPress={onShare} strong />
             <Button label={t('share.copyText')} onPress={onCopy} />
             {status ? (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[styles.message, { color: colors.text }]}
-              >
-                {status === 'copied' ? t('share.copied') : t('share.failed')}
-              </Text>
+              <Text style={[styles.message, { color: colors.text }]}>{t(STATUS_TEXT[status])}</Text>
             ) : null}
           </>
         )}

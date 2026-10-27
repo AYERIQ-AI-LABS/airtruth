@@ -373,6 +373,7 @@
     "copyText": "Copy text",
     "copied": "Copied",
     "failed": "Could not share the image. Try Copy text instead.",
+    "copyFailed": "Could not copy the text.",
     "nothing": "Nothing to share yet. Open a place with a current reading."
   },
   "placeholders": {

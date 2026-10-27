@@ -13,12 +13,13 @@ export class ShareUnavailableError extends Error {}
 /** A ref to a host View (RN 0.88's View is a function component, so not `View`). */
 export type ViewRef = RefObject<ComponentRef<typeof View> | null>;
 
-/** A PNG file of the view at `size` pixels (D8: twice the card's layout size). */
-export function captureView(
-  ref: ViewRef,
-  size: { width: number; height: number },
-): Promise<string> {
-  return captureRef(ref, { format: 'png', result: 'tmpfile', ...size });
+/**
+ * A PNG file of the view at the phone's own resolution, 2x or more on current phones.
+ * A fixed pixel size meant different things on Android (pixels, rescaled) and iOS
+ * (points), and blurred a phone below 2x (final review, Minor 1).
+ */
+export function captureView(ref: ViewRef): Promise<string> {
+  return captureRef(ref, { format: 'png', result: 'tmpfile' });
 }
 
 /** Opens the share sheet for a PNG file; resolves whether the user shared or dismissed it. */
