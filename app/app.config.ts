@@ -23,11 +23,12 @@ const config: ExpoConfig = {
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    // On for 1.0 (owner decision, 26 October; Task 16 plan, D16; #20): Expo writes
-    // android:enableOnBackInvokedCallback="true". With targetSdk 36, ReactActivity and
-    // RN's Modal take back through OnBackPressedDispatcher, so JS back handling, the
-    // modals and the sheet keep working.
-    predictiveBackGestureEnabled: true,
+    // Off for 1.0 (owner decision, 27 October; Task 16 plan, D16; #20), revisit at
+    // 1.1. Tried on: with enableOnBackInvokedCallback="true", RN 0.88's ReactActivity
+    // registers its OnBackPressedCallback (which routes back to JS) only on Android 16+
+    // (AndroidVersion.isAtLeastTargetSdk36), so on Android 13 Back on the tabs and in
+    // Search left the app instead of navigating.
+    predictiveBackGestureEnabled: false,
   },
   plugins: [
     'expo-router',

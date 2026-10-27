@@ -39,10 +39,11 @@ test('the Google engine is off and the MapLibre plugin is configured', () => {
   expect(appConfig.plugins).toContain('@maplibre/maplibre-react-native');
 });
 
-// #20: predictive back is on for 1.0 (owner decision, 26 October; Task 16 plan, D16).
-// Expo writes it as android:enableOnBackInvokedCallback="true" in the manifest.
-test('the Android predictive back gesture is on', () => {
-  expect(appConfig.android?.predictiveBackGestureEnabled).toBe(true);
+// #20: predictive back is off for 1.0 (owner decision, 27 October; Task 16 plan, D16).
+// Turned on for a day: on Android 13, Back on the tabs and in Search left the app,
+// because RN 0.88 routes back to JS under enableOnBackInvokedCallback only on Android 16+.
+test('the Android predictive back gesture is off', () => {
+  expect(appConfig.android?.predictiveBackGestureEnabled).toBe(false);
 });
 
 // F2 (device, #20): with Android's contrast scrim on (the default), the three-button
