@@ -43,5 +43,12 @@ test('captureView captures a PNG file at the phone resolution', async () => {
   jest.mocked(captureRef).mockResolvedValue('file:///card.png');
   const ref = { current: null };
   await expect(captureView(ref)).resolves.toBe('file:///card.png');
-  expect(captureRef).toHaveBeenCalledWith(ref, { format: 'png', result: 'tmpfile' });
+  // The recipient sees the file name, so it is ours, not view-shot's
+  // "ReactNative-snapshot-image…" (owner, device check 27 October). Android only;
+  // iOS names the file with a random UUID.
+  expect(captureRef).toHaveBeenCalledWith(ref, {
+    format: 'png',
+    result: 'tmpfile',
+    fileName: 'AirTruth-AQI-',
+  });
 });

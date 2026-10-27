@@ -19,7 +19,9 @@ export type ViewRef = RefObject<ComponentRef<typeof View> | null>;
  * (points), and blurred a phone below 2x (final review, Minor 1).
  */
 export function captureView(ref: ViewRef): Promise<string> {
-  return captureRef(ref, { format: 'png', result: 'tmpfile' });
+  // The recipient sees the file name: "AirTruth-AQI-<digits>.png" on Android, where
+  // view-shot would name it "ReactNative-snapshot-image…"; iOS uses a random UUID.
+  return captureRef(ref, { format: 'png', result: 'tmpfile', fileName: 'AirTruth-AQI-' });
 }
 
 /** Opens the share sheet for a PNG file; resolves whether the user shared or dismissed it. */
