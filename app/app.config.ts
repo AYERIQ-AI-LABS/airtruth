@@ -46,6 +46,11 @@ const config: ExpoConfig = {
     'expo-status-bar',
     // MapLibre's Gradle properties and iOS Podfile setup (Task 16, D2).
     '@maplibre/maplibre-react-native',
+    // Android draws no contrast scrim behind the three-button bar, so the bar shows the
+    // app's own background and its buttons take the style the root layout sets on
+    // every theme change. With the scrim on (the default) the bar kept the launch
+    // theme's scrim through a live switch (#20; Task 16 plan, D17, F2).
+    ['expo-navigation-bar', { enforceContrast: false }],
   ],
   experiments: {
     typedRoutes: true,

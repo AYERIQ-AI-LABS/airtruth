@@ -44,3 +44,10 @@ test('the Google engine is off and the MapLibre plugin is configured', () => {
 test('the Android predictive back gesture is on', () => {
   expect(appConfig.android?.predictiveBackGestureEnabled).toBe(true);
 });
+
+// F2 (device, #20): with Android's contrast scrim on (the default), the three-button
+// bar kept the launch theme's scrim through a live theme change; expo-navigation-bar's
+// style takes effect only with enforceContrast off (its NavigationBarProps docs).
+test('the navigation bar plugin turns the contrast scrim off', () => {
+  expect(appConfig.plugins).toContainEqual(['expo-navigation-bar', { enforceContrast: false }]);
+});
