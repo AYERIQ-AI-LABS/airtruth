@@ -1,9 +1,23 @@
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { Screen } from '../../src/components/Screen';
+import { Logo } from '../../src/onboarding/Logo';
+import { StepLayout } from '../../src/onboarding/StepLayout';
 
-// A placeholder until Task 18's Task 4 builds the step.
+/** Step 1 (spec §7.7): what AirTruth is, with the OAQ attribution from the start. */
 export default function WelcomeStep() {
   const { t } = useTranslation();
-  return <Screen title={t('onboarding.welcome.title')} />;
+  const router = useRouter();
+  return (
+    <StepLayout
+      step={1}
+      art={<Logo />}
+      title={t('onboarding.welcome.title')}
+      body={[t('onboarding.welcome.body'), t('onboarding.welcome.attribution')]}
+      primary={{
+        label: t('onboarding.welcome.continue'),
+        onPress: () => router.push('/onboarding/location'),
+      }}
+    />
+  );
 }

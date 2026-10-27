@@ -406,8 +406,7 @@
       "body": "One notification each morning with the AQI for your places, and a push if any of them turns Very Poor or worse.",
       "sendAt": "Send it at",
       "turnOn": "Turn on",
-      "notNow": "Not now",
-      "denied": "Notifications are off for AirTruth. You can turn them on later in Settings."
+      "notNow": "Not now"
     },
     "group": {
       "title": "Who is this advice for?",
