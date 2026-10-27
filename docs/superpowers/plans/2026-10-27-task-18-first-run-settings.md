@@ -102,7 +102,12 @@ The owner asked for all four findings to be fixed:
 | 3 | The system confirmation dialog followed the phone's theme, not the app's | `ConfirmSheet`, an in-app `Sheet` in the app's theme, replaces `Alert.alert`. `Sheet` takes an `action` (label, onPress, destructive) in place of `onDone` |
 | 4 | Android drew no red button for the delete | The registration delete's confirm button is `dangerBg` with `dangerText`. Clear cached data deletes nothing of the user's, so its button is not red |
 
-The largest-font check needs the owner to change the font size, and is still open.
+**Largest font (27 October).** The owner set the font scale to 1.35, the largest. Everything fits with no clipping:
+- The four first-run steps, with the dots and buttons in view.
+- Places with the gear.
+- Settings: rows wrap and the screen scrolls.
+- The time picker shows the whole grid, with "10 pm" and "12 am" still on one line.
+- The confirmation sheet.
 
 ## Global Constraints
 
