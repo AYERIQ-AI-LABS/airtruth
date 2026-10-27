@@ -50,6 +50,19 @@ Rows marked **(owner)** were the owner's calls. On 27 October the owner took the
 | D18 | Choice and theme rows | `ChoiceSheet<T>({ title, options: { value: T; label: string }[], value, onSelect, onClose })` is a `Modal` of radio rows that closes on a pick. It is used for the group, theme (System, Light, Dark; `useTheme` follows live), threshold band and map engine. The map-engine row (Task 16b) shows only when `availableEngines().length > 1`. Its value is `resolveEngine(settings.mapEngine)`, with the options Google and OpenStreetMap, and it writes `settings.mapEngine`. AQI scale is a row that cannot be pressed, "Indian (CPCB)", with "US EPA scale coming in 1.1". |
 | D19 | Digest time text | "7:30 am" for `'07:30'` in the device's clock, because the digest is sent in the registered `tz`. The am/pm part of `clockText` moves into `hourMinuteText(t, hour, minute)` in `app/src/format.ts`, with `clockText` unchanged, and `digestTimeText(t, hhmm)` uses it. |
 
+## Implementation notes (27 October)
+
+Built natively and test-first in this worktree. Where the build differed from the text above, or added to it:
+
+- **The gate (D1) works as planned, with `redirectTo="/"` on the first-run group.** When `onboarded` flips, the guard swaps the first run for the tabs. Under Jest the flip settles only inside an async `act`. The eight existing router tests set `onboarded: true` in their setup; no assertion changed.
+- **`expo-notifications` sits behind `app/src/platform/notifications.ts`** (`ensureChannel`, `getPermission`, `requestPermission`), because the lint rule allows `expo-*` imports only under `src/platform/`. `requestNotificationPermission` takes it as an optional dependency and resolves `false` on a native failure.
+- **Shared sheet.** `ChoiceSheet` and `TimePicker` share `Sheet` (title, Cancel, an optional Done) and `RadioRow`. The time picker commits on Done and remounts on every open, so a cancelled draft never comes back.
+- **`dangerInk`** is a new token for the red "Delete my alert registration" text: `#ff6b6b` dark, `#b42318` light, both 4.5:1 on the background (`contrast.test.ts`). The mockup's `#e02424` is under 4.5:1 on the dark background.
+- **The Location step** reads the location store live when it gets focus back, since a grant made in Search can land while the step is hidden. "Allow location" moves on after any answer. "Not now" also turns off a digest that was turned on earlier, if the user came back with Android back.
+- **Shared alert switch.** `useAlertSwitch` (ask before on, never before off) and `NotificationsOff` (the reason and "Open settings") serve the digest switch and the per-place screen.
+- **Exported keys.** `QUERY_CACHE_KEY` (`persister.ts`) and `SESSION_KEY` (`session.ts`) are exported for `clearCachedData`.
+- **Art.** The logo is an svg gradient tile with a white "A" (`src/onboarding/Logo.tsx`) until Task 22 draws the icon. Ionicons replace the mockup's emoji.
+
 ## Global Constraints
 
 As the master plan's. The ones that matter here: every user-visible string goes in `en.json`, under new `onboarding` and `settings` blocks; no `Platform.OS` branch; colour never carries meaning alone (band names in the threshold sheet); 44 pt minimum touch targets; readable at the largest OS font; no analytics or tracking SDK; `pnpm check` green; every commit ends with the `Co-Authored-By:` trailer for this session's model.
@@ -133,14 +146,14 @@ The first-run place for D5 is Home when Home was added, and otherwise `pickedKey
 
 ### Task 1: The first-run gate and routes
 
-- [ ] **Step 1: Failing test** `firstRunGate.test.tsx` (`renderRouter('./app')`, as in `layoutGate.test.tsx`): a fresh store (`onboarded: false`) shows "Know the air before you step out."; a deep link to `/settings` and to `/explainer` shows Welcome too; `onboarded: true` shows the five tabs and no Welcome; `/search` opens in both states; setting `onboarded` to true while Welcome is open shows the tabs.
-- [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/firstRunGate.test.tsx` → FAIL: Welcome not found.
-- [ ] **Step 3: Implement** D1 and D15: the `Stack.Protected` groups, `onboarding/_layout.tsx`, and the four step routes and `settings/index.tsx` as titled placeholders. If the anchor blocks the redirect (P3), use the D1 fallback and note it in this plan.
-- [ ] **Step 4: Run** → PASS, and `layoutGate.test.tsx` still passes. Commit `feat(app): first-run gate in the root stack`.
+- [x] **Step 1: Failing test** `firstRunGate.test.tsx` (`renderRouter('./app')`, as in `layoutGate.test.tsx`): a fresh store (`onboarded: false`) shows "Know the air before you step out."; a deep link to `/settings` and to `/explainer` shows Welcome too; `onboarded: true` shows the five tabs and no Welcome; `/search` opens in both states; setting `onboarded` to true while Welcome is open shows the tabs.
+- [x] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/firstRunGate.test.tsx` → FAIL: Welcome not found.
+- [x] **Step 3: Implement** D1 and D15: the `Stack.Protected` groups, `onboarding/_layout.tsx`, and the four step routes and `settings/index.tsx` as titled placeholders. If the anchor blocks the redirect (P3), use the D1 fallback and note it in this plan.
+- [x] **Step 4: Run** → PASS, and `layoutGate.test.tsx` still passes. Commit `feat(app): first-run gate in the root stack`.
 
 ### Task 2: `finishOnboarding`, notification permission, local unregister
 
-- [ ] **Step 1: Failing tests.** `onboardingFinish.test.ts` with `createPlacesStore` and `createSettingsStore` over an in-memory store:
+- [x] **Step 1: Failing tests.** `onboardingFinish.test.ts` with `createPlacesStore` and `createSettingsStore` over an in-memory store:
   - granted with coords and no places → one `point` "Home" at those coords, `onboarded` true, `selectedKey` unchanged;
   - granted with null coords → no place, `onboarded` true;
   - denied → no place;
@@ -155,13 +168,13 @@ The first-run place for D5 is Home when Home was added, and otherwise `pickedKey
   - denied with `canAskAgain: false` → `false` with no request.
 
   In `onboardingFinish.test.ts`, `unregisterAlerts` turns off `digestEnabled` and every place's `alerts`.
-- [ ] **Step 2: Run** → FAIL on assertions.
-- [ ] **Step 3: Implement** `finish.ts`, `permissions.ts` and `register.ts` (D4–D7, D13).
-- [ ] **Step 4: Run** → PASS. Commit `feat(app): finish the first run and ask for notifications`.
+- [x] **Step 2: Run** → FAIL on assertions.
+- [x] **Step 3: Implement** `finish.ts`, `permissions.ts` and `register.ts` (D4–D7, D13).
+- [x] **Step 4: Run** → PASS. Commit `feat(app): finish the first run and ask for notifications`.
 
 ### Task 3: Shared settings components and time text
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `format.test.ts`: `digestTimeText` gives "7:30 am" for `'07:30'`, "12:00 pm" for `'12:00'`, "12:15 am" for `'00:15'` and "11:45 pm" for `'23:45'`, and `clockText` is unchanged.
   - `settingsComponents.test.tsx`:
     - `Row` is a button only when `onPress` is set, says `disabled` in its accessibility state, and reads the label, value and note;
@@ -169,11 +182,11 @@ The first-run place for D5 is Home when Home was added, and otherwise `pickedKey
     - `ChoiceSheet` marks the current option selected and calls `onSelect` and then `onClose` on a pick;
     - `TimePicker` with `'07:30'` selects hour 7 and `:30`, picking hour 8 then `:15` gives `'08:15'`, and `'07:40'` selects hour 7 and no minute chip;
     - each of these has a touch target of at least 44.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** D8, D18 and D19. **Step 4: Run** → PASS. Commit `feat(app): settings rows, switch, choice sheet and time picker`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** D8, D18 and D19. **Step 4: Run** → PASS. Commit `feat(app): settings rows, switch, choice sheet and time picker`.
 
 ### Task 4: The first-run screens
 
-- [ ] **Step 1: Failing tests** in `onboarding.test.tsx`, with `renderRouter`, `useLocation` and `requestNotificationPermission` mocked:
+- [x] **Step 1: Failing tests** in `onboarding.test.tsx`, with `renderRouter`, `useLocation` and `requestNotificationPermission` mocked:
   - Welcome shows the headline and the OAQ line, and Continue goes to Location;
   - "Allow location" calls `request()` and goes on to Alerts;
   - "Pick a city instead" opens Search; closing Search with nothing picked stays on Location, and picking a city (`addAndSelect`) goes to Alerts with `picked=1`;
@@ -184,11 +197,11 @@ The first-run place for D5 is Home when Home was added, and otherwise `pickedKey
   - the full flow with location granted saves "Home", and the city path saves no Home;
   - Skip on steps 2–4 finishes;
   - the dots read "Step 2 of 4".
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** the four screens with `StepLayout` (D3, D9, D17), with the mockup's copy in `onboarding.*`. **Step 4: Run** → PASS. Commit `feat(app): first-run flow`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** the four screens with `StepLayout` (D3, D9, D17), with the mockup's copy in `onboarding.*`. **Step 4: Run** → PASS. Commit `feat(app): first-run flow`.
 
 ### Task 5: Settings, place alerts, clear cache, the gear
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `settings.test.tsx`:
     - section headers Advice, Alerts, Appearance and Data & privacy, in that order;
     - the default group sheet writes `group`;
@@ -206,11 +219,11 @@ The first-run place for D5 is Home when Home was added, and otherwise `pickedKey
   - `placeAlerts.test.tsx`: one switch per place; turning one on asks for permission, and when denied it stays off; turning one off asks nothing; with no places it shows "No saved places yet".
   - `cache.test.ts`: after `clearCachedData`, the client has no data for an inactive query, an active query has refetched, `queryCache` and `session` are gone from the KV, and `settings` and `places` are still there.
   - `places.test.tsx` (extend): the gear button "Settings" pushes `/settings`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** D10–D16 and D18. **Step 4: Run** → PASS. Commit `feat(app): settings screen`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** D10–D16 and D18. **Step 4: Run** → PASS. Commit `feat(app): settings screen`.
 
 ### Task 6: Docs, check and device check
 
-- [ ] **Step 1: Docs.**
+- [x] **Step 1: Docs.**
   - Master plan § Task 18: the interfaces as built, D1, D4, D5 and D8.
   - Master plan § Task 19: `permissions.ts` exists and keeps its signature; `register.ts` already has the local part of `unregisterAlerts`; the "no places" note (D6).
   - Master plan § Task 21: the About → Settings link, and the privacy policy must not claim crash reports (D11).
