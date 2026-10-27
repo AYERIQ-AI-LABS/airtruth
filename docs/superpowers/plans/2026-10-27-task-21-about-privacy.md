@@ -189,4 +189,4 @@ Run on the owner's OnePlus (Android 13) with the current development build, relo
 - MIT licence, Privacy and Host a monitor open Chrome. The site does not resolve until the owner's Cloudflare actions are done.
 - See the scale opens the explainer, and the gear opens Settings.
 - One finding: "OAQ Bengaluru: OAQ Bengaluru", fixed in M12.
-- The largest-font check needs the owner, because the OnePlus refuses `font_scale` over adb.
+- Largest-font check: done by the owner on the phone on 27 October, and About passes.
