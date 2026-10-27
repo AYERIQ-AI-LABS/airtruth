@@ -1,0 +1,77 @@
+---
+title: Privacy policy
+---
+
+# AirTruth privacy policy
+
+Last updated: 27 October 2026
+
+## Who we are
+
+AirTruth is a free air quality app for India, made by AYERIQ AI LABS. It has no accounts, no ads and no analytics. This policy explains what the app keeps on your phone, what it sends and when, and what you can do about it.
+
+## What stays on your phone
+
+- **Your location.** The app uses it to find the nearest air quality monitor. It is kept in memory only and is never written to storage. An approximate location is enough.
+- **Your saved places**: the names you give them and their positions or monitors.
+- **Your settings**, such as the advice group, theme and alert choices.
+- **Cached air quality data**, so the app can show the last readings when it cannot refresh.
+- **An install id**: a random number that identifies this installation of the app, not you.
+- **The app's signed configuration**, which the app downloads.
+
+You can clear the cached data in Settings → Clear cached data. Uninstalling the app removes everything on this list.
+
+## What leaves your phone and when
+
+**Every time the app refreshes**, it downloads public air quality data and the app's configuration. These requests go to:
+
+- OAQ's servers, including its session service on Google Cloud;
+- the AirTruth server on Cloudflare;
+- OpenFreeMap, for the map tiles of the area you look at.
+
+Like any request on the internet, each one carries your phone's IP address. None of them carries your location.
+
+**Only if you turn on alerts** (the morning digest or a place's alerts), the app sends these details to the AirTruth server:
+
+- the install id and your phone's push token, so that pushes reach this phone;
+- your time zone and digest time, and whether the digest is on;
+- the alert level you chose (Poor, Very Poor or Severe);
+- for each saved place: the name you gave it (such as "Home" or "Riya's school"), whether its alerts are on, and either its position rounded to about 110 metres or the id of the monitor you saved.
+
+The place names appear in the pushes you receive. Turning alerts on is your consent to this. Nothing on this list is sent while alerts are off.
+
+## Why
+
+The details above are used only to send you the alerts you asked for: which places to check, how bad the air must get before we tell you, and when to send the digest. They are not used for anything else, not sold and not shared, except with the push services listed under Third parties, which deliver the pushes.
+
+## Retention
+
+A registration that the app has not updated for 90 days is deleted from the server automatically.
+
+## Your rights
+
+- **Erasure.** Settings → Delete my alert registration deletes your registration from the server at once and turns your alerts off.
+- **Access and correction.** Email [privacy@ayeriq.com](mailto:privacy@ayeriq.com) for a copy of what the server holds for your installation. You can change any of it in the app's Settings.
+
+## Children
+
+AirTruth is not directed at children under 18, and it collects no information about age.
+
+## Third parties
+
+- **[OAQ](https://oaq.notf.in/)** provides the air quality data, and its session service runs on [Google Cloud](https://cloud.google.com/terms/cloud-privacy-notice).
+- **[Cloudflare](https://www.cloudflare.com/privacypolicy/)** hosts the AirTruth server and this site.
+- **[OpenFreeMap](https://openfreemap.org/)** serves the map tiles.
+- **Push delivery.** When alerts are on, the AirTruth server hands each push, including its text, to [Expo's push service](https://expo.dev/privacy). Expo delivers it through [Google's Firebase Cloud Messaging](https://firebase.google.com/support/privacy) on Android, and through [Apple's push service](https://www.apple.com/legal/privacy/) on iOS.
+
+## Crash reports
+
+This version of AirTruth sends no crash reports. If a later version adds them, they will be off unless you turn them on, will contain no personal data, and this policy will be updated first.
+
+## Grievance and contact
+
+For any question or complaint about your data, write to our grievance contact at [privacy@ayeriq.com](mailto:privacy@ayeriq.com). We acknowledge every message within 72 hours. This policy is written to follow India's Digital Personal Data Protection Act, 2023. For anything else about the app, write to [airtruth@ayeriq.com](mailto:airtruth@ayeriq.com).
+
+## Changes to this policy
+
+When this policy changes, the date at the top changes with it. A change to what the app sends is made here before the version of the app that makes it is released.

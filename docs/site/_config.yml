@@ -1,0 +1,5 @@
+# The public AirTruth site at https://airtruth.ayeriq.com (Task 21, D1 and D3).
+# Only this folder is published; .github/workflows/site.yml builds and deploys it.
+title: AirTruth
+description: Free, open-source air quality for India. No ads, no tracking.
+theme: jekyll-theme-primer
