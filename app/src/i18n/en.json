@@ -183,7 +183,32 @@
     "listMore": "{{rest}} and {{last}}",
     "listSeparator": ", ",
     "am": "{{time}} am",
-    "pm": "{{time}} pm"
+    "pm": "{{time}} pm",
+    "date": "{{weekday}} {{day}} {{month}}",
+    "dateTime": "{{date}}, {{time}}",
+    "weekdays": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    }
   },
   "now": {
     "currentLocation": "Current location",
@@ -333,6 +358,23 @@
     "loading": "Loading monitors…",
     "full": "You have {{max}} saved places. Remove one in Places to add another.",
     "failed": "Could not save this place."
+  },
+  "share": {
+    "title": "Share",
+    "dialogTitle": "Share this reading",
+    "cityName": "{{city}} (city average)",
+    "subject": "{{name}} · {{when}}",
+    "partial": "Partial reading",
+    "bandPartial": "{{band}}, partial reading",
+    "text": "{{name}}: AQI {{aqi}} ({{band}}) at {{when}}. {{headline}} Shared via AirTruth, data by OAQ.",
+    "footer": "AirTruth · free on Google Play",
+    "data": "Data: {{networks}}",
+    "shareImage": "Share image",
+    "copyText": "Copy text",
+    "copied": "Copied",
+    "failed": "Could not share the image. Try Copy text instead.",
+    "copyFailed": "Could not copy the text.",
+    "nothing": "Nothing to share yet. Open a place with a current reading."
   },
   "about": {
     "subtitle": "AirTruth {{version}} · open source",

@@ -92,3 +92,38 @@ export function listText(t: TFunction, items: readonly string[]): string {
     last,
   });
 }
+
+const DAY_MS = 86_400_000;
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+const MONTHS = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+] as const;
+
+/** "Wed 16 Dec": the IST calendar day, as clockText gives the IST clock (Task 20, D3). No Intl. */
+export function dateText(t: TFunction, ms: number): string {
+  const { day } = istClock(new Date(ms));
+  // istClock's day counts IST days since 1 January 1970, which was a Thursday.
+  const weekday = WEEKDAYS[(((day + 4) % 7) + 7) % 7] ?? 'sun';
+  const date = new Date(day * DAY_MS);
+  return t('format.date', {
+    weekday: t(`format.weekdays.${weekday}`),
+    day: date.getUTCDate(),
+    month: t(`format.months.${MONTHS[date.getUTCMonth()] ?? 'jan'}`),
+  });
+}
+
+/** "Wed 16 Dec, 7:40 am" in IST: the share card's reading time. */
+export function dateTimeText(t: TFunction, ms: number): string {
+  return t('format.dateTime', { date: dateText(t, ms), time: clockText(t, ms) });
+}
