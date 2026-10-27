@@ -1,8 +1,100 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useProviders } from '../../src/api/queries';
+import { Card } from '../../src/components/Card';
+import { LinkChip, openLink } from '../../src/components/LinkChip';
 import { Screen } from '../../src/components/Screen';
+import {
+  DATA_LICENCE_URL,
+  HOST_URL,
+  LICENCE_URL,
+  PRIVACY_URL,
+  reportProblemUrl,
+} from '../../src/links';
+import { APP_VERSION } from '../../src/platform/constants';
+import { useTheme } from '../../src/theme/useTheme';
 
+/**
+ * About (spec §7.6, Task 21): attribution first, then how the number is made, then
+ * who made the app. The networks come live from OAQ, with the bundled list as the
+ * fallback (Task 11).
+ */
 export default function AboutScreen() {
   const { t } = useTranslation();
-  return <Screen title={t('tabs.about')} subtitle={t('screens.placeholder')} />;
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { providers } = useProviders();
+  const [linkFailed, setLinkFailed] = useState(false);
+  const open = (url: string) => () => {
+    setLinkFailed(false);
+    openLink(url, () => setLinkFailed(true));
+  };
+  const body = [styles.body, { color: colors.text }];
+  return (
+    <Screen
+      title={t('tabs.about')}
+      subtitle={
+        APP_VERSION ? t('about.subtitle', { version: APP_VERSION }) : t('about.subtitleNoVersion')
+      }
+      // Settings is reached from About too (spec §7.8; Task 21, D7).
+      action={{
+        icon: 'settings-outline',
+        label: t('settings.open'),
+        onPress: () => router.push('/settings'),
+      }}
+    >
+      <ScrollView contentContainerStyle={styles.content}>
+        {linkFailed ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.text }]}>
+            {t('about.linkFailed')}
+          </Text>
+        ) : null}
+        <Card title={t('about.dataTitle')}>
+          <Text style={body}>{t('about.dataBody')}</Text>
+          {providers.map((p) => (
+            <Text key={p.id} style={body}>
+              {t('about.provider', { name: p.name, attribution: p.attribution })}
+            </Text>
+          ))}
+          <View style={styles.chips}>
+            <LinkChip label={t('about.dataLicence')} onPress={open(DATA_LICENCE_URL)} />
+          </View>
+        </Card>
+        <Card title={t('about.sensorsTitle')}>
+          <Text style={body}>{t('about.sensorsBody')}</Text>
+        </Card>
+        <Card title={t('about.numberTitle')}>
+          <Text style={body}>{t('about.numberBody')}</Text>
+          <Text style={body}>{t('about.adviceSources')}</Text>
+          <View style={styles.chips}>
+            <LinkChip label={t('about.scale')} onPress={() => router.push('/explainer')} />
+          </View>
+        </Card>
+        <Card title={t('about.madeTitle')}>
+          <Text style={body}>{t('about.madeBody')}</Text>
+          <View style={styles.chips}>
+            <LinkChip label={t('about.mit')} onPress={open(LICENCE_URL)} />
+            <LinkChip label={t('about.privacy')} onPress={open(PRIVACY_URL)} />
+            <LinkChip label={t('about.report')} onPress={open(reportProblemUrl(APP_VERSION))} />
+          </View>
+        </Card>
+        <Card title={t('about.helpTitle')}>
+          <Text style={body}>{t('about.helpBody')}</Text>
+          <View style={styles.chips}>
+            <LinkChip label={t('about.host')} onPress={open(HOST_URL)} />
+          </View>
+        </Card>
+      </ScrollView>
+    </Screen>
+  );
 }
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: 24 },
+  body: { fontSize: 15, lineHeight: 21 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  error: { fontSize: 14, marginTop: 12 },
+});
