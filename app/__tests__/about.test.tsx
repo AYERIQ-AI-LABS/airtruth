@@ -43,7 +43,7 @@ async function show(list: ProviderInfo[], status: 'success' | 'error' = 'success
 
 beforeEach(() => {
   mockVersion = '1.0.0';
-  open.mockResolvedValue(true);
+  open.mockResolvedValue(undefined);
 });
 afterEach(() => {
   jest.clearAllMocks();
