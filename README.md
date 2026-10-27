@@ -52,8 +52,12 @@ worker/         Cloudflare Worker (Hono + D1): OAQ handshake proxy, alert
 app/            Expo Router app (TypeScript, TanStack Query, Zustand, MMKV,
                 Google Maps or MapLibre behind one abstraction).
 docs/           Design spec, technology ADRs, production-readiness review,
-                implementation plan, mockups, privacy policy, OAQ request.
+                implementation plan, mockups, OAQ request.
+docs/site/      The public site: privacy policy and licences, published at
+                https://airtruth.ayeriq.com by .github/workflows/site.yml.
 ```
+
+The privacy policy is at <https://airtruth.ayeriq.com/privacy-policy>.
 
 ## Running it
 

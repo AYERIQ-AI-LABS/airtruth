@@ -376,6 +376,29 @@
     "copyFailed": "Could not copy the text.",
     "nothing": "Nothing to share yet. Open a place with a current reading."
   },
+  "about": {
+    "subtitle": "AirTruth {{version}} · open source",
+    "subtitleNoVersion": "AirTruth · open source",
+    "dataTitle": "Where the data comes from",
+    "dataBody": "OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure. Its networks:",
+    "provider": "{{name}}: {{attribution}}",
+    "dataLicence": "CC BY-NC-SA 4.0",
+    "sensorsTitle": "Sensors vs reference stations",
+    "sensorsBody": "Reference stations are regulatory-grade. Community sensors are closer to you but less precise. We always tell you which one you are reading.",
+    "numberTitle": "How the number is made",
+    "numberBody": "Indian National AQI (CPCB), computed in the app from the latest 15-minute readings, not CPCB's 24-hour average.",
+    "adviceSources": "Health advice follows CPCB's health statements and the MoHFW air pollution advisory (2024).",
+    "scale": "See the scale",
+    "madeTitle": "Made by AYERIQ AI LABS",
+    "madeBody": "Free. No ads, no tracking. Open source.",
+    "mit": "MIT licence",
+    "privacy": "Privacy",
+    "report": "Report a problem",
+    "helpTitle": "Help the network",
+    "helpBody": "More monitors mean better readings for everyone nearby.",
+    "host": "Host a monitor in your area",
+    "linkFailed": "Could not open the link."
+  },
   "placeholders": {
     "share": "Share"
   },

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Card } from '../src/components/Card';
 import { BAND_COLORS, BAND_TEXT } from '../src/theme/tokens';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -64,26 +65,16 @@ export default function ExplainerScreen() {
             </View>
           );
         })}
-        <View
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
-            {t('explainer.pm25Title')}
-          </Text>
+        <Card title={t('explainer.pm25Title')}>
           <Text style={[styles.body, { color: colors.text }]}>{t('explainer.pm25Body')}</Text>
-        </View>
-        <View
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
-            {t('explainer.othersTitle')}
-          </Text>
+        </Card>
+        <Card title={t('explainer.othersTitle')}>
           {OTHERS.map((p) => (
             <Text key={p} style={[styles.body, { color: colors.text }]}>
               {t(`explainer.pollutants.${p}`)}
             </Text>
           ))}
-        </View>
+        </Card>
         <Text style={[styles.note, { color: colors.muted }]}>{t('explainer.note')}</Text>
         <Text style={[styles.note, { color: colors.muted }]}>{t('explainer.capped')}</Text>
       </ScrollView>
@@ -114,8 +105,6 @@ const styles = StyleSheet.create({
   band: { fontSize: 16, fontWeight: '700' },
   range: { fontSize: 14 },
   meaning: { fontSize: 14, marginTop: 2 },
-  card: { borderRadius: 14, borderWidth: 1, padding: 14, marginTop: 12, gap: 6 },
-  cardTitle: { fontSize: 16, fontWeight: '700' },
   body: { fontSize: 15, lineHeight: 21 },
   note: { fontSize: 13, marginTop: 12 },
 });

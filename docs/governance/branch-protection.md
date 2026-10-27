@@ -125,8 +125,17 @@ and EAS secrets for that deployment. `production` has a required reviewer
 
 ## Settings → Pages
 
-Source: GitHub Actions, serving the privacy policy (written at Task 21) as the
-published URL used in the store listing.
+Not used. GitHub Pages cannot serve this repository while it is private on
+the free plan, so the public site (`docs/site/`: privacy policy and licences)
+is deployed to the Cloudflare Pages project `airtruth-site` by
+`.github/workflows/site.yml` and served at `https://airtruth.ayeriq.com`
+(Task 21, D1). That needs, once:
+
+- the Pages project `airtruth-site` (production branch `main`) and an API token
+  with _Account → Cloudflare Pages → Edit_;
+- the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
+- the custom domain `airtruth.ayeriq.com` on the project, and the CNAME
+  `airtruth` → `airtruth-site.pages.dev` in ayeriq.com's DNS.
 
 ## Checklist for the owner
 

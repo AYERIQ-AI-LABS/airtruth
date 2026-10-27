@@ -27,6 +27,7 @@ import { Skeleton } from '../components/Skeleton';
 import { Tile, Tiles } from '../components/Tiles';
 import { ageText, clockText, distanceText, listText } from '../format';
 import { useLocation } from '../hooks/useLocation';
+import { HOST_URL } from '../links';
 import { useStaleAlternative, useStationsSnapshot } from '../hooks/useNearest';
 import { useNow } from '../hooks/useNow';
 import {
@@ -53,9 +54,6 @@ import {
   stationLabel,
   stationLine,
 } from './text';
-
-/** OAQ's page for hosting a monitor (spec §7.6). */
-export const HOST_URL = 'https://oaq.notf.in/own';
 
 type DataState = PlaceReading & NowCommon;
 type DeniedState = Extract<NowState, { kind: 'denied' }>;

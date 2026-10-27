@@ -1,0 +1,15 @@
+# The public AirTruth site at https://airtruth.ayeriq.com (Task 21, D1 and D3).
+# Only this folder is published; .github/workflows/site.yml builds and deploys it.
+# No theme: GitHub Pages themes read site.github, which calls the GitHub Pages
+# API, and this repository has no Pages site. _layouts/default.html stands in.
+# url and baseurl are set so the github-metadata plugin does not fill them from
+# the GitHub Pages API (403 here, and it would point links at github.io).
+url: https://airtruth.ayeriq.com
+baseurl: ''
+title: AirTruth
+description: Free, open-source air quality for India. No ads, no tracking.
+defaults:
+  - scope:
+      path: ''
+    values:
+      layout: default
