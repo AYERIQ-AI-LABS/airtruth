@@ -46,15 +46,26 @@ beforeAll(async () => {
 });
 
 let idle: ReturnType<typeof fakeIdleCallbacks>;
-let appStateHandler: ((s: AppStateStatus) => void) | undefined;
+// Every 'change' handler registered, each removable, so an app-state change reaches
+// all of them, not only the last one registered (Task 16 round 3, item 4).
+let appStateHandlers: Set<(s: AppStateStatus) => void>;
+const setAppState = (s: AppStateStatus) => {
+  for (const h of [...appStateHandlers]) h(s);
+};
 beforeEach(() => {
   idle = fakeIdleCallbacks();
-  appStateHandler = undefined;
-  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, h) => {
-    appStateHandler = h as (s: AppStateStatus) => void;
-    return { remove: () => undefined };
+  appStateHandlers = new Set();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((type, h) => {
+    const handler = h as (s: AppStateStatus) => void;
+    if (type === 'change') appStateHandlers.add(handler);
+    return { remove: () => appStateHandlers.delete(handler) };
   });
 });
+
+// Each phase runs pure-JS Ed25519 signing and verifying and the fake fetches; under
+// pnpm check's parallel load that outlasts waitFor's 1 s default (Task 16 round 3,
+// item 4), so the waits allow 5 s. The assertions are unchanged.
+const LOADED = { timeout: 5000 };
 afterEach(() => {
   idle.restore();
   jest.restoreAllMocks();
@@ -106,13 +117,13 @@ test('a signed config switch moves the stations query to the new path, proxy and
   const { result, unmount } = await renderHook(() => useAllStations(), { wrapper });
   try {
     // The bundled default is direct: the first read is the five OAQ feeds.
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), LOADED);
     expect(result.current.data?.stations[0]?.id).toBe('direct-cpcb');
 
     // The first check finds the signed proxy config.
     let before = calledUrls(deps.fetch).length;
     await act(async () => idle.run());
-    await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('proxy-cpcb'));
+    await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('proxy-cpcb'), LOADED);
     let after = calledUrls(deps.fetch).slice(before);
     expect(after).toContain(PROXY_URL);
     expect(after.filter(isOaq)).toEqual([]);
@@ -121,8 +132,8 @@ test('a signed config switch moves the stations query to the new path, proxy and
     setConfig({ dataPath: 'direct' });
     now += HOUR;
     before = calledUrls(deps.fetch).length;
-    await act(async () => appStateHandler?.('active'));
-    await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('direct-cpcb'));
+    await act(async () => setAppState('active'));
+    await waitFor(() => expect(result.current.data?.stations[0]?.id).toBe('direct-cpcb'), LOADED);
     after = calledUrls(deps.fetch).slice(before);
     expect(after.filter((u) => u.startsWith(OAQ_BASE))).toHaveLength(5);
     expect(after).not.toContain(PROXY_URL);
