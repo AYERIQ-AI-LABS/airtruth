@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 
 import i18n from '../src/i18n';
-import { ageText, distanceText } from '../src/format';
+import { ageText, dateText, distanceText } from '../src/format';
 
 const t = i18n.t.bind(i18n);
 const style = fc.constantFrom<'short' | 'long'>('short', 'long');
@@ -43,5 +43,24 @@ test('property: a distance reads as a positive number of km close to the input',
       const shown = Number(m[1]);
       return shown > 0 && Math.abs(shown - km) <= Math.max(0.1, 0.5);
     }),
+  );
+});
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+test('property: dateText is the IST weekday, day and month of any instant (Task 20, D3)', () => {
+  fc.assert(
+    fc.property(
+      fc.integer({
+        min: Date.parse('2020-01-01T00:00:00Z'),
+        max: Date.parse('2035-12-31T23:59:59Z'),
+      }),
+      (ms) => {
+        const ist = new Date(ms + 330 * 60_000);
+        const want = `${WEEKDAYS[ist.getUTCDay()]} ${ist.getUTCDate()} ${MONTHS[ist.getUTCMonth()]}`;
+        return dateText(t, ms) === want;
+      },
+    ),
   );
 });

@@ -183,7 +183,32 @@
     "listMore": "{{rest}} and {{last}}",
     "listSeparator": ", ",
     "am": "{{time}} am",
-    "pm": "{{time}} pm"
+    "pm": "{{time}} pm",
+    "date": "{{weekday}} {{day}} {{month}}",
+    "dateTime": "{{date}}, {{time}}",
+    "weekdays": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    }
   },
   "now": {
     "currentLocation": "Current location",

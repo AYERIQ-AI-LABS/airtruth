@@ -3,6 +3,8 @@ import {
   ageText,
   clockText,
   concentrationText,
+  dateText,
+  dateTimeText,
   digestTimeText,
   distanceText,
   hourMinuteText,
@@ -118,4 +120,18 @@ test('hourMinuteText is the clock text clockText shows', () => {
   expect(hourMinuteText(t, 13, 0)).toBe('1:00 pm');
   expect(hourMinuteText(t, 0, 0)).toBe('12:00 am');
   expect(clockText(t, Date.parse('2026-10-23T13:00:00+05:30'))).toBe(hourMinuteText(t, 13, 0));
+});
+
+// The share card's date line, in IST whatever zone the phone is in (Task 20, D3).
+test.each([
+  ['2026-12-16T02:10:00Z', 'Wed 16 Dec, 7:40 am'],
+  ['2026-10-27T18:29:00Z', 'Tue 27 Oct, 11:59 pm'],
+  ['2026-10-27T18:30:00Z', 'Wed 28 Oct, 12:00 am'],
+  ['2027-01-01T00:00:00Z', 'Fri 1 Jan, 5:30 am'],
+])('dateTimeText(%s) is %s in IST', (iso, text) => {
+  expect(dateTimeText(t, Date.parse(iso))).toBe(text);
+});
+
+test('dateText is the date part alone', () => {
+  expect(dateText(t, Date.parse('2026-12-16T02:10:00Z'))).toBe('Wed 16 Dec');
 });
