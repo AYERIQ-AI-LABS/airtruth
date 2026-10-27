@@ -5,6 +5,7 @@ import * as Location from 'expo-location';
 
 import { toFeatureCollection } from '../src/map/features';
 import { MapLibreMap } from '../src/map/MapLibreMap';
+import { SORT_KEY_EXPRESSION } from '../src/map/markerOrder';
 import { CITY_ZOOM, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from '../src/map/MapProvider';
 import { cameraRef, LocationManager, sourceRef } from '../test/maplibreMock';
 import { HOME, NOW, station } from '../test/stations';
@@ -34,10 +35,10 @@ function props(over: Partial<MapProps> = {}): MapProps {
   };
 }
 
-const press = (features: unknown[]) =>
+const press = (features: unknown[], lngLat: [number, number] = [HOME.lon, HOME.lat]) =>
   act(async () => {
     (screen.getByTestId('maplibre-source-stations').props.onPress as (e: unknown) => void)({
-      nativeEvent: { features },
+      nativeEvent: { features, lngLat },
       stopPropagation: jest.fn(),
     });
   });
@@ -89,23 +90,9 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     const markers = screen.getByTestId('maplibre-layer-markers').props;
     expect(markers.type).toBe('symbol');
     expect(markers.filter).toEqual(['!', ['has', 'point_count']]);
-    const key = markers.layout['symbol-sort-key'];
-    expect(key).toEqual([
-      '-',
-      ['coalesce', ['get', 'value'], -1],
-      ['case', ['get', 'stale'], 1000, 0],
-    ]);
-    // The order the key gives, evaluated as MapLibre would.
-    const sortKey = (value: number | null, stale: boolean) => (value ?? -1) - (stale ? 1000 : 0);
-    const order = [
-      sortKey(450, false), // fresh Severe
-      sortKey(30, false), // fresh Good
-      sortKey(null, false), // fresh, no value
-      sortKey(450, true), // stale Severe
-      sortKey(30, true), // stale Good
-      sortKey(null, true), // stale, no value
-    ];
-    expect([...order].sort((a, b) => b - a)).toEqual(order);
+    // The shared expression; markerOrder.test.ts evaluates it with MapLibre's style
+    // spec against the JS order a tap uses (round 3, 2).
+    expect(markers.layout['symbol-sort-key']).toEqual(SORT_KEY_EXPRESSION);
   });
 
   // F1: an SDF halo sits under the whole fill, so a faded stale marker drops it.
@@ -188,6 +175,28 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     await render(<MapLibreMap {...props({ onPressStation })} />);
     await press([features.features[1]]);
     expect(onPressStation).toHaveBeenCalledWith('airnet:s1');
+  });
+
+  // Round 3, 1: MapLibre lists the hitbox's features in no drawing order, so a tap
+  // takes the station nearest it, and of markers at one spot the one drawn on top.
+  test('a press opens the station nearest the tap, not the first MapLibre lists', async () => {
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation })} />);
+    const at = (id: string, lon: number, value: number) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, HOME.lat] },
+      properties: { id, value, stale: false },
+    });
+    await press(
+      [at('cpcb:neighbour', HOME.lon + 0.0003, 450), at('cpcb:tapped', HOME.lon, 90)],
+      [HOME.lon, HOME.lat],
+    );
+    expect(onPressStation).toHaveBeenLastCalledWith('cpcb:tapped');
+    await press(
+      [at('airnet:good', HOME.lon, 30), at('cpcb:severe', HOME.lon, 450)],
+      [HOME.lon, HOME.lat],
+    );
+    expect(onPressStation).toHaveBeenLastCalledWith('cpcb:severe');
   });
 
   test('a press on a cluster eases the camera to its expansion zoom', async () => {

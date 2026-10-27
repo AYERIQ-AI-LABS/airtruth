@@ -20,6 +20,7 @@ import squareSdf from '../../assets/map/square-sdf.png';
 import { BAND_TEXT, TOKENS, USER_DOT } from '../theme/tokens';
 import { MAPLIBRE_FONT, MAPLIBRE_STYLES } from './maplibreStyle';
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from './MapProvider';
+import { pickStation, SORT_KEY_EXPRESSION } from './markerOrder';
 
 // White SDF images tinted per feature by icon-color: a circle for reference stations,
 // a square for sensors, the same 32 px across at MapLibre's SDF scale (D7, P4, F1).
@@ -36,11 +37,7 @@ const POINT: FilterSpecification = ['!', ['has', 'point_count']];
 // Where markers overlap: fresh above stale, the worse sub-index above the better, no
 // value lowest (I1; round 2, A). One symbol per marker carries its shape and its
 // letter, so the order holds across both kinds and a letter stays on its own marker.
-const SORT_KEY = [
-  '-',
-  ['coalesce', ['get', 'value'], -1],
-  ['case', ['get', 'stale'], 1000, 0],
-] as unknown as SymbolLayout['symbol-sort-key'];
+const SORT_KEY = SORT_KEY_EXPRESSION as unknown as SymbolLayout['symbol-sort-key'];
 const SHAPE = [
   'match',
   ['get', 'kind'],
@@ -92,10 +89,15 @@ export const MapLibreMap = memo(function MapLibreMap({
 
   const onPress = useCallback(
     (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
-      const feature = event.nativeEvent.features[0];
-      if (!feature) return;
-      const p = feature.properties ?? {};
-      if (typeof p.point_count === 'number' && typeof p.cluster_id === 'number') {
+      const { features: pressed, lngLat } = event.nativeEvent;
+      // A cluster under the tap opens first, as before.
+      const feature = pressed.find(
+        (f) =>
+          typeof f.properties?.point_count === 'number' &&
+          typeof f.properties?.cluster_id === 'number',
+      );
+      const p = feature?.properties ?? {};
+      if (feature && typeof p.cluster_id === 'number') {
         // A cluster opens one zoom step at a time to where it splits.
         void source.current?.getClusterExpansionZoom(p.cluster_id).then((zoom) => {
           if (feature.geometry.type !== 'Point') return;
@@ -104,7 +106,11 @@ export const MapLibreMap = memo(function MapLibreMap({
         });
         return;
       }
-      if (typeof p.id === 'string') onPressStation(p.id);
+      // MapLibre lists the hitbox's features in no drawing order: take the station
+      // nearest the tap, and of markers at one spot the one drawn on top (round 3, 1).
+      const station = pickStation(pressed, lngLat);
+      const id = station?.properties?.id;
+      if (typeof id === 'string') onPressStation(id);
     },
     [onPressStation],
   );

@@ -124,7 +124,10 @@ const pressFeature = (index: number) =>
   act(async () => {
     const data = sourceData();
     (source().props.onPress as (e: unknown) => void)({
-      nativeEvent: { features: [data.features[index]] },
+      nativeEvent: {
+        features: [data.features[index]],
+        lngLat: data.features[index]!.geometry.coordinates,
+      },
       stopPropagation: jest.fn(),
     });
   });
