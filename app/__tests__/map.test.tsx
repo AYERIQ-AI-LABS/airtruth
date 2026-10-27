@@ -9,6 +9,7 @@ import { useLocation } from '../src/hooks/useLocation';
 import { useStationsSnapshot } from '../src/hooks/useNearest';
 import { useNow } from '../src/hooks/useNow';
 import * as features from '../src/map/features';
+import { resolveEngine } from '../src/map/MapProvider';
 import type { LocationSnapshot } from '../src/store/location';
 import { usePlaces } from '../src/store/places';
 import { useSettings } from '../src/store/settings';
@@ -23,6 +24,19 @@ jest.setTimeout(20_000);
 jest.mock('../src/map/features', () => {
   const actual = jest.requireActual('../src/map/features');
   return { ...actual, toFeatureCollection: jest.fn(actual.toFeatureCollection) };
+});
+// Review pass 1, M4: a stand-in Google engine and a spy on resolveEngine, so the tests
+// see the tab choose its engine through resolveEngine, not a fallback.
+const mockGoogle = jest.fn((_props: unknown) => null);
+jest.mock('../src/map/engines', () => ({
+  ENGINES: {
+    ...jest.requireActual('../src/map/engines').ENGINES,
+    google: (props: unknown) => mockGoogle(props),
+  },
+}));
+jest.mock('../src/map/MapProvider', () => {
+  const actual = jest.requireActual('../src/map/MapProvider');
+  return { ...actual, resolveEngine: jest.fn(actual.resolveEngine) };
 });
 jest.mock('../src/hooks/useNearest', () => ({
   ...jest.requireActual('../src/hooks/useNearest'),
@@ -91,6 +105,7 @@ function remote(defaultMapEngine: 'google' | 'maplibre' = 'google') {
 
 beforeEach(() => {
   build.mockClear();
+  mockGoogle.mockClear();
   mockNavigate.mockClear();
   refetch.mockClear();
   usePlaces.setState({ places: [], selectedKey: null });
@@ -123,12 +138,35 @@ describe('Map tab (Task 16)', () => {
     );
   });
 
-  test("the remote default 'google' and a 'google' setting still draw MapLibre in this build (D10)", async () => {
+  test('the tab picks its engine through resolveEngine: the setting, else the remote default (D10)', async () => {
+    const resolve = jest.mocked(resolveEngine);
+    resolve.mockClear();
     await open();
+    expect(resolve).toHaveBeenLastCalledWith('google');
+    // Without the build flag, 'google' resolves to MapLibre.
     expect(screen.getByTestId('maplibre-map')).toBeTruthy();
-    useSettings.getState().set('mapEngine', 'google');
+    expect(mockGoogle).not.toHaveBeenCalled();
+    useSettings.getState().set('mapEngine', 'maplibre');
     await open();
-    expect(screen.getByTestId('maplibre-map')).toBeTruthy();
+    expect(resolve).toHaveBeenLastCalledWith('maplibre');
+  });
+
+  test('the engine resolveEngine names is the one drawn, with the map props', async () => {
+    jest.mocked(resolveEngine).mockReturnValue('google');
+    await open();
+    expect(screen.queryByTestId('maplibre-map')).toBeNull();
+    expect(mockGoogle).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        theme: expect.any(String),
+        userLocation: HOME,
+        initialZoom: 10,
+        features: expect.objectContaining({ type: 'FeatureCollection' }),
+        onPressStation: expect.any(Function),
+      }),
+    );
+    jest
+      .mocked(resolveEngine)
+      .mockImplementation(jest.requireActual('../src/map/MapProvider').resolveEngine);
   });
 
   test('a parameter chip recolours: the engine gets the PM10 collection', async () => {
@@ -178,6 +216,21 @@ describe('Map tab (Task 16)', () => {
     ]);
     expect(sent()).toBe(first);
     stringify.mockRestore();
+    useSettings.getState().set('theme', 'system');
+  });
+
+  // Review pass 1, N4: a station that leaves the feed closes its sheet for good;
+  // it must not reopen by itself when the station comes back.
+  test('a sheet whose station leaves the feed closes and stays closed', async () => {
+    await open();
+    await pressFeature(0);
+    expect(screen.getByTestId('station-sheet')).toBeTruthy();
+    stations([sensor, far]);
+    await act(async () => useSettings.getState().set('theme', 'light'));
+    expect(screen.queryByTestId('station-sheet')).toBeNull();
+    stations([crri, sensor, far]);
+    await act(async () => useSettings.getState().set('theme', 'dark'));
+    expect(screen.queryByTestId('station-sheet')).toBeNull();
     useSettings.getState().set('theme', 'system');
   });
 

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState, type ComponentType } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useProviders } from '../../src/api/queries';
@@ -15,14 +15,12 @@ import { useNow } from '../../src/hooks/useNow';
 import { initialCamera } from '../../src/map/camera';
 import type { MapParam } from '../../src/map/features';
 import { MapLibreMap } from '../../src/map/MapLibreMap';
-import { resolveEngine, type MapEngine, type MapProps } from '../../src/map/MapProvider';
+import { ENGINES } from '../../src/map/engines';
+import { resolveEngine } from '../../src/map/MapProvider';
 import { useMapFeatures } from '../../src/map/useMapFeatures';
 import { usePlaces } from '../../src/store/places';
 import { useSettings } from '../../src/store/settings';
 import { useTheme } from '../../src/theme/useTheme';
-
-/** The engines this build ships; Task 16b adds Google (Task 16, D10). */
-const ENGINES: Partial<Record<MapEngine, ComponentType<MapProps>>> = { maplibre: MapLibreMap };
 
 /**
  * The Map tab (spec §7.4, Task 16): every located monitor coloured by the chosen
@@ -57,6 +55,10 @@ export default function MapScreen() {
   }, [router]);
 
   const station = openId === null ? null : (snapshot?.byId.get(openId) ?? null);
+  // A station that left the feed closes its sheet for good, so it cannot reopen by
+  // itself when it comes back (review pass 1, N4). Set during render, as React's
+  // "adjusting state when a prop changes" pattern.
+  if (openId !== null && snapshot !== null && station === null) setOpenId(null);
   const network = station
     ? (providers.find((p) => p.id === station.provider)?.name ?? station.provider)
     : '';
