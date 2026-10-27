@@ -1,6 +1,5 @@
 import {
   ageMinutes,
-  bandFor,
   computeAqi,
   concentrationsOf,
   isStale,
@@ -8,7 +7,6 @@ import {
   MAX_PLACES,
   POLLUTANTS,
   STALE_MINUTES,
-  subIndex,
   type Station,
 } from '@airtruth/aqi';
 import { useMemo, useState } from 'react';
@@ -101,15 +99,17 @@ export function StationSheet({
   // What the marker shows: the map parameter's sub-index, which can differ from the
   // full AQI above (F3; D4).
   const raw = concentrations[param];
-  const marker = raw == null ? null : subIndex(param, raw);
+  // The parameter alone through computeAqi: its sub-index, band and capped flag, so a
+  // capped reading reads 500+ as in the AQI block (round 2, B).
+  const marker = raw == null ? null : computeAqi({ [param]: raw });
   const paramName = t(`pollutants.${param}.name`);
   const onMap =
     marker === null
       ? t('map.sheet.onMapNone', { param: paramName })
       : t('map.sheet.onMap', {
           param: paramName,
-          value: marker,
-          band: t(`bands.${bandFor(marker)}.name`),
+          value: aqiNumber(t, marker),
+          band: bandName(t, marker),
         });
   const ageLong = ageText(t, age, 'long');
   const label = aqi

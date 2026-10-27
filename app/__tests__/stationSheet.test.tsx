@@ -134,6 +134,12 @@ describe('StationSheet (Task 16, D12, D13)', () => {
     expect(screen.getByText('On the map: PM2.5, no reading')).toBeTruthy();
   });
 
+  // Round 2, B: a capped reading shows as 500+ on the line as in the AQI block.
+  test('the "On the map" line shows 500+ for a capped reading', async () => {
+    await open(gurugram({ pm25: 900 }));
+    expect(screen.getByText('On the map: PM2.5 500+ · Severe')).toBeTruthy();
+  });
+
   // N1: an unreadable time said "Read time unclear" and the stale line both.
   test('an unreadable time says only that the time is unclear', async () => {
     await open(gurugram({ last_seen: 'yesterday' }));
