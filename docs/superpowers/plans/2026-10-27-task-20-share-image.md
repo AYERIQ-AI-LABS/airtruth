@@ -32,14 +32,15 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 | D2  | The name on the card and in the copied text **(owner)** | The monitor and its city, never the user's own label. For a station reading: `{station.name}, {station.city}`, or the name alone when the city is empty or the name already contains it (case-insensitive). For a city place: `{city} (city average)`. This holds for the current location and for saved places alike. |
 | D3  | The time | The reading's time, not the fetch time: `readAt(station)`, or for a city the earliest finite `last_seen` among `group.stations`, which matches the age Now shows (Task 13, D14). The format is `Tue 16 Dec, 7:40 am` in IST, through a new `dateText(t, ms)` beside `clockText`. A stale reading gets no extra line, because the date and time are always on the card. With no readable time, `shareContent` returns `null`. |
 | D4  | The headline | The first sentence of `getAdvice(band, 'general').outdoors` (P3): the text up to and including the first `.` that is followed by a space or ends the string. It always uses the general group, since the image is for a group of people. |
-| D5  | The copied text | `{name}: AQI {aqi} ({band}) at {when}. {headline} Shared via AirTruth, data by OAQ.` The master plan has `… {headline} via AirTruth …`, which puts a lowercase "via" after the headline's full stop. A partial reading's band reads `Severe, partial reading`. For example: `CRRI Mathura Road, Delhi: AQI 412 (Severe) at Tue 16 Dec, 7:40 am. Avoid outdoor physical activities. Shared via AirTruth, data by OAQ.` |
-| D6  | The networks | The station's provider `name` from `useProviders()`. For a city, every distinct provider among `group.stations`, in `providers` order. They are joined with `format.listSeparator`, so the result reads `Data: OAQ, CPCB, Aurassure`. |
+| D5  | The copied text | `{name}: AQI {aqi} ({band}) at {when}. {headline} Shared via AirTruth, data by OAQ.` The master plan has `… {headline} via AirTruth …`, which puts a lowercase "via" after the headline's full stop. A partial reading's band reads `Severe, partial reading`. For example: `CRRI Mathura Road, Delhi: AQI 412 (Severe) at Wed 16 Dec, 7:40 am. Avoid outdoor physical activities. Shared via AirTruth, data by OAQ.` |
+| D6  | The networks | The station's provider `name` from `useProviders()`. For a city, every distinct provider among the stations in the average, in `providers` order. These are the `group.stations` whose `computeAqi(concentrationsOf(s))` is not null, the same filter `cityAverage` uses, so a silent monitor's network is not credited. They are joined with `format.listSeparator`, so the result reads `Data: OAQ, CPCB, Aurassure`. |
 | D7  | The card | A fixed width of 320 dp and rounded corners of 16. The top is `BAND_COLORS[band]` with `BAND_TEXT[band]` and holds the name and time line (13), the AQI (48, weight 800), the band name (18, weight 700), "Partial reading" when the reading is partial, and the headline (13). The footer uses the **light** theme's `surface` and `muted` tokens whatever the app theme, so a shared image looks the same from any phone. Card text has `maxFontSizeMultiplier={1.3}`, so the image keeps its layout at the largest font. The buttons below it scale freely. The card is one accessible element labelled with the copied text. |
 | D8  | The capture | `captureRef(ref, { format: 'png', result: 'tmpfile', width: 2 * w, height: 2 * h })`, with `w` and `h` from the card's `onLayout`: the 2x of the master plan. Then `shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle })`. When `isAvailableAsync()` is false, the screen shows the error from D10. |
-| D9  | The route | `share` gets `presentation: 'modal'` and the stack header, titled "Share", as Search is. The root layout's `Stack.Screen name="share"` gains these options; the title is set inside `share.tsx` through `<Stack.Screen options>`. |
+| D9  | The route | As `explainer.tsx` does it: `share.tsx` renders `<Stack.Screen options={{ headerShown: true, presentation: 'modal', title: t('share.title') }} />`. The root layout does not change. |
 | D10 | Busy and errors | One busy ref per action (Task 18's double-tap fix). A failed capture or share shows "Could not share the image. Try Copy text instead." A dismissed share sheet shows nothing. After Copy text, the screen shows "Copied" and announces it (`AccessibilityInfo.announceForAccessibility`). |
 | D11 | Nothing to share | A deep link, or a reading that is gone by the time the screen opens: "Nothing to share yet. Open a place with a current reading.", with no card and no buttons. |
-| D12 | The platform wrapper | `app/src/platform/share.ts`: `captureView(ref: RefObject<View | null>, size: { width: number; height: number }): Promise<string>`, `shareImage(uri: string, dialogTitle: string): Promise<void>` (it throws `ShareUnavailableError` when sharing is unavailable) and `copyText(text: string): Promise<void>`. There is no `Platform` branch: the three modules support iOS. |
+| D12 | The platform wrapper | `app/src/platform/share.ts`: `captureView(ref: RefObject<View \| null>, size: { width: number; height: number }): Promise<string>`, `shareImage(uri: string, dialogTitle: string): Promise<void>` (it throws `ShareUnavailableError` when sharing is unavailable) and `copyText(text: string): Promise<void>`. There is no `Platform` branch: the three modules support iOS. |
+| D13 | One rule for when sharing is possible | `canShare(state: NowState): boolean` in `content.ts` is `shareContent`'s first gate. Now's `headerFor` uses it in place of its own `shareable` rules. So Now never shows a Share button that opens D11's message. Today it would, for a `reading` whose age is `Infinity`. |
 
 ## Review Focus
 
@@ -84,6 +85,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
     name: string; when: string; aqi: string; band: Band; bandName: string;
     partial: boolean; headline: string; networks: string; text: string;
   }
+  export function canShare(state: NowState): boolean;
   export function shareContent(t: TFunction, state: NowState, providers: readonly ProviderInfo[]): ShareContent | null;
   export function firstSentence(s: string): string;
   ```
@@ -94,7 +96,8 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   - `capped`: `aqi.capped` gives `aqi: '500+'`, and the text contains `AQI 500+`.
   - `partial`: `complete: false` gives `partial: true`, and the text contains `(Severe, partial reading)`.
   - `city`: a city state for Delhi whose group has cpcb and aurassure stations read at two times gives `name: 'Delhi (city average)'`, `networks: 'OAQ, CPCB, Aurassure'`, and the earlier time in `when`.
-  - `nothing honest to share`: `loading`, `denied`, `error`, `no_reading`, `no_monitor`, a `city` with `average: null`, and a `reading` whose `ageMinutes` is `Infinity` each give `null`.
+  - `city networks`: a group with a cpcb station that has a reading and a silent aurassure station (`silent()`) gives `networks: 'OAQ, CPCB'`.
+  - `nothing honest to share`: `loading`, `denied`, `error`, `no_reading`, `no_monitor`, a `city` with `average: null`, and a `reading` whose `ageMinutes` is `Infinity` each give `null`, and `canShare` is false for each. For the station and city states above, `canShare` is true.
   - `firstSentence`: `'Avoid outdoor physical exertion. Stay indoors where you can.'` gives `'Avoid outdoor physical exertion.'`; `'No special precautions.'` stays as it is; `'PM2.5 is high. Stay in.'` gives `'PM2.5 is high.'`, because the full stop in `2.5` is not followed by a space.
   - The property test: for any band, any AQI from 0 to 500, `capped` and `complete` (fast-check), the text starts with the name, contains `aqiNumber` and the band name, and ends with `Shared via AirTruth, data by OAQ.`; the headline ends with `.` and contains no `. `.
 - [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/shareContent`. Expected: FAIL, because the module is missing.
@@ -105,21 +108,29 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 ### Task 3: Native modules and the platform wrapper
 
 **Files:**
-- Modify: `app/package.json`, `pnpm-lock.yaml`, `app/jest.setup.js` (only if importing view-shot throws under Jest)
+- Modify: `app/package.json`, `pnpm-lock.yaml`, `app/jest.setup.js` (a `react-native-view-shot` mock, if Step 3 shows that its import throws)
 - Create: `app/src/platform/share.ts`
+- Test: `app/__tests__/platformShare.test.ts`
+
+`renderRouter('./app')` loads every route, so once `share.tsx` imports the wrapper, every router test imports the three native modules. This task finds out now whether they load under Jest, not in Task 4.
 
 - [ ] **Step 1: Install** with `EXPO_OFFLINE=1 pnpm --filter @airtruth/app exec expo install react-native-view-shot expo-sharing expo-clipboard`. Expected: 6.1.1, ~58.0.20 and ~58.0.4. Check that `pnpm-workspace.yaml` has no new `minimumReleaseAgeExclude` entry (CLAUDE.md). Then run `EXPO_OFFLINE=1 pnpm --filter @airtruth/app exec expo install --check`. Expected: no mismatches.
-- [ ] **Step 2: Write the wrapper** with D12's signatures. `copyText` calls `Clipboard.setStringAsync`, and `shareImage` checks `Sharing.isAvailableAsync()` first.
-- [ ] **Step 3: Start the EAS development build** (`eas build --profile development --platform android`) in the background. Task 5 needs it, and Task 4 does not.
-- [ ] **Step 4: Run** `pnpm --filter @airtruth/app typecheck` and `pnpm lint`. Expected: PASS.
-- [ ] **Step 5: Commit** `build(app): view-shot, sharing and clipboard`.
+- [ ] **Step 2: Write the failing test.** It imports `src/platform/share` unmocked, after `jest.mock('expo-sharing')` and `jest.mock('expo-clipboard')` with jest functions.
+  - `shareImage('file:///x.png', 'Share')` rejects with `ShareUnavailableError` when `isAvailableAsync` resolves false.
+  - When `isAvailableAsync` resolves true, `shareAsync` is called with `('file:///x.png', { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share' })`.
+  - `copyText('hi')` calls `setStringAsync('hi')`.
+- [ ] **Step 3: Run** `pnpm --filter @airtruth/app exec jest __tests__/platformShare.test.ts`. Expected: FAIL, because the module is missing. If it then fails on importing `react-native-view-shot`, add a mock to `jest.setup.js` with `captureRef: jest.fn()`, as the setup does for nitro modules.
+- [ ] **Step 4: Write the wrapper** with D12's signatures, then run the test again. Expected: PASS.
+- [ ] **Step 5: Start the EAS development build** (`eas build --profile development --platform android`) in the background. Task 5 needs it, and Task 4 does not.
+- [ ] **Step 6: Run** `pnpm --filter @airtruth/app typecheck` and `pnpm lint`. Expected: PASS.
+- [ ] **Step 7: Commit** `build(app): view-shot, sharing and clipboard`.
 
 ### Task 4: Share screen and card
 
 **Files:**
 - Create: `app/src/share/ShareCard.tsx`
-- Modify: `app/app/share.tsx`, `app/app/_layout.tsx` (the `share` options, D9)
-- Test: `app/__tests__/share.test.tsx`
+- Modify: `app/app/share.tsx`, `app/src/now/NowContent.tsx` (`headerFor` uses `canShare`, D13)
+- Test: `app/__tests__/share.test.tsx`, `app/__tests__/now.test.tsx`
 
 **Interfaces:**
 - Consumes: `useNowReading`, `useProviders`, `shareContent` (Task 2), `src/platform/share.ts` (Task 3, mocked in the test), and `useTheme` only for the screen around the card.
@@ -133,8 +144,9 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   - `failure`: when `shareImage` rejects, "Could not share the image. Try Copy text instead." appears.
   - `copy`: "Copy text" calls `copyText` with `shareContent(...).text`; "Copied" then appears and `announceForAccessibility` is called with it.
   - `nothing to share`: with `{ kind: 'loading' }`, the D11 message shows, and there is no "Share image" button.
+  - In `now.test.tsx`: `no share button for a reading with no readable time`. A `reading` state with `ageMinutes: Infinity` shows no "Share this reading" button. The existing share-button tests keep passing.
 - [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/share.test.tsx`. Expected: FAIL on the missing text.
-- [ ] **Step 3: Implement** `ShareCard` (D7) and the screen: a `ScrollView` holding the card, the primary "Share image" button and the secondary "Copy text" button (48 pt, styled like the first run's buttons), then the status line. Add the D9 options in `_layout.tsx`.
+- [ ] **Step 3: Implement** `ShareCard` (D7) and the screen: a `ScrollView` holding the card, the primary "Share image" button and the secondary "Copy text" button (48 pt, styled like the first run's buttons), then the status line, with D9's `Stack.Screen` options. In `headerFor`, replace the `shareable` literals with `canShare(state)`.
 - [ ] **Step 4: Run** the share test, `__tests__/layoutGate.test.tsx`, `__tests__/firstRunGate.test.tsx` and `__tests__/now.test.tsx`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(app): share image and text`.
 
