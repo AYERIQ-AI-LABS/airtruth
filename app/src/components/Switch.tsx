@@ -25,8 +25,8 @@ export function Switch({
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityHint={note}
+      // The note is in the name, as a Row's is: a hint can be off or read late (final review M3).
+      accessibilityLabel={note ? `${label}, ${note}` : label}
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       style={[styles.row, { borderBottomColor: colors.border }]}

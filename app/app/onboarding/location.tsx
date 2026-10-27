@@ -6,14 +6,28 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from '../../src/hooks/useLocation';
 import { StepLayout } from '../../src/onboarding/StepLayout';
 import { useFinish } from '../../src/onboarding/useFinish';
-import { useLocationStore } from '../../src/store/location';
+import { locationAllowed, useLocationStore } from '../../src/store/location';
 import { usePlaces } from '../../src/store/places';
+import { useSettings } from '../../src/store/settings';
 import { useTheme } from '../../src/theme/useTheme';
+
+/** What Search could change, read as "Pick a city instead" opens it. */
+interface BeforeSearch {
+  selectedKey: string | null;
+  allowed: boolean;
+}
+
+const nowState = (): BeforeSearch => ({
+  selectedKey: usePlaces.getState().selectedKey,
+  allowed: locationAllowed(useLocationStore.getState()),
+});
 
 /**
  * Step 2 (spec §7.7): why location is needed, Allow, or a city from Search.
- * Coming back from Search moves on only when a place was picked or location
- * was granted there; closing Search with nothing changes nothing (D3).
+ * Coming back from Search moves on only when Search changed something: a new
+ * place selected (passed on as picked=1), or the current location chosen. An
+ * upgrading install already has a selection or a grant, so closing Search
+ * with nothing changes nothing (D3; final review I1).
  */
 export default function LocationStep() {
   const { t } = useTranslation();
@@ -21,29 +35,44 @@ export default function LocationStep() {
   const router = useRouter();
   const location = useLocation();
   const finish = useFinish();
-  const searching = useRef(false);
+  const before = useRef<BeforeSearch | null>(null);
+  // A second tap while the prompt is open pushes nothing more (final review M1).
+  const busy = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      if (!searching.current) return;
-      searching.current = false;
-      // Read live: the grant may have landed while this screen was under Search.
-      if (usePlaces.getState().selectedKey !== null) {
+      const was = before.current;
+      if (was === null) return;
+      before.current = null;
+      // Read live: the change may have landed while this screen was under Search.
+      const now = nowState();
+      if (now.selectedKey !== null && now.selectedKey !== was.selectedKey) {
         router.push({ pathname: '/onboarding/alerts', params: { picked: '1' } });
-      } else if (useLocationStore.getState().status === 'granted') {
+      } else if (
+        now.selectedKey === null &&
+        now.allowed &&
+        (was.selectedKey !== null || !was.allowed)
+      ) {
         router.push('/onboarding/alerts');
       }
     }, [router]),
   );
 
   const allow = async () => {
-    // A denial or a late fix still moves on: Now explains a denied location, and
-    // finishing saves Home only with a position (D6).
-    await location.request();
-    router.push('/onboarding/alerts');
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      // A denial or a late fix still moves on: Now explains a denied location, and
+      // finishing saves Home only with a position (D6).
+      await location.request();
+      // Skip may have finished the first run meanwhile.
+      if (!useSettings.getState().onboarded) router.push('/onboarding/alerts');
+    } finally {
+      busy.current = false;
+    }
   };
   const pickCity = () => {
-    searching.current = true;
+    before.current = nowState();
     router.push('/search');
   };
 

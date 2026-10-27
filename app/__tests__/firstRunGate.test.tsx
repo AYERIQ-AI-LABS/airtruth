@@ -27,7 +27,7 @@ test('a fresh install opens on Welcome, not the tabs', async () => {
   expect(tabButtons()).toHaveLength(0);
 });
 
-test.each(['/settings', '/explainer', '/places'])(
+test.each(['/settings', '/settings/place-alerts', '/explainer', '/places'])(
   'a deep link to %s before the first run lands on Welcome',
   async (url) => {
     useSettings.setState({ onboarded: false });

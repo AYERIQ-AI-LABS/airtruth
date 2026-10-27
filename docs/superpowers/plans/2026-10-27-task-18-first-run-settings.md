@@ -63,6 +63,20 @@ Built natively and test-first in this worktree. Where the build differed from th
 - **Exported keys.** `QUERY_CACHE_KEY` (`persister.ts`) and `SESSION_KEY` (`session.ts`) are exported for `clearCachedData`.
 - **Art.** The logo is an svg gradient tile with a white "A" (`src/onboarding/Logo.tsx`) until Task 22 draws the icon. Ionicons replace the mockup's emoji.
 
+## Final review (27 October)
+
+A fresh reviewer read the whole branch and found no Critical issues. The Important findings, and two Minor ones re-graded to Important by their effect on users, were each fixed test-first in one commit:
+
+| Item | Finding | Outcome |
+| ---- | ------- | ------- |
+| I1 | An upgrading install with a selection or a grant moved on when Search was closed with nothing picked; with the digest on, a leftover place got alerts | The Location step records the selection and the grant when Search opens, and moves on only when Search changed one of them. A new selection is passed on as `picked=1`. Four regression tests cover this |
+| I2 | `/settings/place-alerts` was outside the first-run guard (`app/settings` has no layout) | Both `settings/index` and `settings/place-alerts` are listed in the guarded group, and the deep-link test covers it |
+| I3 | "Use my current location" in Search with a late first fix left the user on the step | `locationAllowed` in `store/location.ts` is now shared by Search and the step |
+| M1 → Important | A double tap on Allow location or Turn on pushed two steps; Skip during the prompt was followed by a push | A busy ref per async handler, and no push once `onboarded` is set |
+| M3 → Important | A switch's note was only an accessibility hint | The note is part of the switch's name, as a Row's is |
+
+Deferred minors: M2 (the AQI scale row is not greyed as in the mockup) and M4 (the "Notifications are off" line stays after the user allows notifications in the phone settings, until the next switch tap).
+
 ## Global Constraints
 
 As the master plan's. The ones that matter here: every user-visible string goes in `en.json`, under new `onboarding` and `settings` blocks; no `Platform.OS` branch; colour never carries meaning alone (band names in the threshold sheet); 44 pt minimum touch targets; readable at the largest OS font; no analytics or tracking SDK; `pnpm check` green; every commit ends with the `Co-Authored-By:` trailer for this session's model.

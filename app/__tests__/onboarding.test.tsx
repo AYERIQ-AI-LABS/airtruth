@@ -159,6 +159,73 @@ describe('Location', () => {
     expect(path()).toBe('/onboarding/alerts');
     expect(routerScreen.getSearchParams().picked).toBeUndefined();
   });
+
+  // Final review I3: Search counts a grant whose first fix is late as granted.
+  test('a grant from Search whose fix is late still goes on', async () => {
+    await open('/onboarding/location');
+    await press('Pick a city instead');
+    useLocationStore.setState({ status: 'unavailable', coords: null, servicesEnabled: true });
+    await act(async () => router.back());
+    expect(path()).toBe('/onboarding/alerts');
+  });
+
+  // Final review I1: an upgrading install (P2) already has a selection or a grant.
+  describe('an install that already had a selection or a grant', () => {
+    test('closing Search with nothing picked stays, with a place already selected', async () => {
+      const office = usePlaces.getState().addAndSelect({ ...DELHI, name: 'Office' });
+      await open('/onboarding/location');
+      await press('Pick a city instead');
+      await act(async () => router.back());
+      expect(path()).toBe('/onboarding/location');
+      expect(usePlaces.getState().selectedKey).toBe(office.key);
+    });
+
+    test('closing Search with nothing picked stays, with location already granted', async () => {
+      useLocationStore.setState({ status: 'granted', coords: HOME });
+      await open('/onboarding/location');
+      await press('Pick a city instead');
+      await act(async () => router.back());
+      expect(path()).toBe('/onboarding/location');
+    });
+
+    test('picking another city goes on with picked=1', async () => {
+      usePlaces.getState().addAndSelect({ ...DELHI, name: 'Office', city: 'Office' });
+      await open('/onboarding/location');
+      await press('Pick a city instead');
+      await act(async () => {
+        usePlaces.getState().addAndSelect(DELHI);
+        router.back();
+      });
+      expect(path()).toBe('/onboarding/alerts');
+      expect(routerScreen.getSearchParams()).toMatchObject({ picked: '1' });
+    });
+
+    test('a leftover selection never gets alerts turned on (D5)', async () => {
+      const office = usePlaces.getState().addAndSelect({ ...DELHI, name: 'Office' });
+      jest.mocked(requestNotificationPermission).mockResolvedValue(true);
+      await open('/onboarding/location');
+      await press('Pick a city instead');
+      await act(async () => router.back());
+      await press('Allow location');
+      await press('Turn on');
+      await press('Start');
+      expect(usePlaces.getState().places.find((p) => p.key === office.key)?.alerts).toBe(false);
+    });
+  });
+
+  // Final review M1: a second tap while the prompt is open pushes nothing more.
+  test('a double tap on Allow location opens Alerts once', async () => {
+    let answer: (s: LocationSnapshot) => void = () => undefined;
+    request.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await open('/onboarding/location');
+    await press('Allow location');
+    await press('Allow location');
+    await act(async () => answer(granted));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(path()).toBe('/onboarding/alerts');
+    await act(async () => router.back());
+    expect(path()).toBe('/onboarding/location');
+  });
 });
 
 describe('Alerts', () => {
@@ -194,6 +261,36 @@ describe('Alerts', () => {
     await press('Turn on');
     expect(useSettings.getState().digestEnabled).toBe(false);
     expect(path()).toBe('/onboarding/group');
+  });
+
+  // Final review M1.
+  test('a double tap on Turn on asks once and opens Group once', async () => {
+    let answer: (granted: boolean) => void = () => undefined;
+    jest
+      .mocked(requestNotificationPermission)
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await open('/onboarding/alerts');
+    await press('Turn on');
+    await press('Turn on');
+    await act(async () => answer(true));
+    expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
+    expect(path()).toBe('/onboarding/group');
+    await act(async () => router.back());
+    expect(path()).toBe('/onboarding/alerts');
+  });
+
+  test('Skip while the prompt is open finishes, and the answer navigates nowhere', async () => {
+    let answer: (granted: boolean) => void = () => undefined;
+    jest
+      .mocked(requestNotificationPermission)
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await open('/onboarding/alerts');
+    await press('Turn on');
+    await press('Skip');
+    await act(async () => answer(true));
+    expect(useSettings.getState().onboarded).toBe(true);
+    expect(path()).toBe('/');
+    expect(tabButtons()).toHaveLength(5);
   });
 
   test('Not now asks for nothing and leaves the digest off', async () => {

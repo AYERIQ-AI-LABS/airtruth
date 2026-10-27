@@ -33,7 +33,9 @@ function Root() {
           {/* The first run until `onboarded`; any other URL lands on Welcome (Task 18, D1). */}
           <Stack.Protected guard={onboarded} redirectTo="/onboarding/welcome">
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="settings" />
+            {/* app/settings has no layout, so each of its routes is listed (final review I2). */}
+            <Stack.Screen name="settings/index" />
+            <Stack.Screen name="settings/place-alerts" />
             <Stack.Screen name="explainer" />
             <Stack.Screen name="share" />
           </Stack.Protected>

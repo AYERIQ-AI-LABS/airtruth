@@ -64,6 +64,14 @@ const INITIAL: LocationSnapshot = {
   servicesEnabled: true,
 };
 
+/**
+ * Permission is on, with or without a first fix yet: a late fix still counts,
+ * since Now waits for it (Task 14, D10). Search and the first run share it.
+ */
+export function locationAllowed(s: Pick<LocationSnapshot, 'status' | 'servicesEnabled'>): boolean {
+  return s.status === 'granted' || (s.status === 'unavailable' && s.servicesEnabled);
+}
+
 function toSnapshot(s: LocationSnapshot): LocationSnapshot {
   const { status, coords, canAskAgain, locating, servicesEnabled } = s;
   return { status, coords, canAskAgain, locating, servicesEnabled };

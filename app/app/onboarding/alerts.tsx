@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { requestNotificationPermission } from '../../src/alerts/permissions';
@@ -25,14 +25,23 @@ export default function AlertsStep() {
   const finish = useFinish();
   const digestTime = useSettings((s) => s.digestTime);
   const [picking, setPicking] = useState(false);
+  // A second tap while the prompt is open asks nothing more (final review M1).
+  const busy = useRef(false);
 
   // A Search pick rides along to Group, which hands it to finishOnboarding (D5).
   const next = () =>
     router.push({ pathname: '/onboarding/group', params: picked === undefined ? {} : { picked } });
   const turnOn = async () => {
-    const granted = await requestNotificationPermission();
-    useSettings.getState().set('digestEnabled', granted);
-    next();
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const granted = await requestNotificationPermission();
+      useSettings.getState().set('digestEnabled', granted);
+      // Skip may have finished the first run meanwhile.
+      if (!useSettings.getState().onboarded) next();
+    } finally {
+      busy.current = false;
+    }
   };
   const notNow = () => {
     useSettings.getState().set('digestEnabled', false);

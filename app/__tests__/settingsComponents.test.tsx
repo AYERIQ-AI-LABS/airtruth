@@ -210,3 +210,18 @@ describe('TimePicker (D8: quarter hours)', () => {
     expect(selected('9 am')).toBe(false);
   });
 });
+
+// Final review M3: a hint can be switched off or read late, so the note is in the label.
+test('a switch reads its note in its name, as a Row does', async () => {
+  await render(
+    <Switch
+      label="Morning digest"
+      note="Add a place to get it in your digest"
+      value
+      onChange={jest.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('switch', { name: 'Morning digest, Add a place to get it in your digest' }),
+  ).toBeTruthy();
+});

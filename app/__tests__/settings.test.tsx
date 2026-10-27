@@ -88,7 +88,8 @@ test('the default group sheet writes the group', async () => {
 });
 
 describe('Morning digest', () => {
-  const digest = () => screen.getByRole('switch', { name: 'Morning digest' });
+  // With the digest on and no place saved, the name also carries the D6 note.
+  const digest = () => screen.getByRole('switch', { name: /^Morning digest/ });
 
   test('on with permission granted turns the digest on', async () => {
     jest.mocked(requestNotificationPermission).mockResolvedValue(true);
@@ -236,4 +237,12 @@ describe('Data & privacy', () => {
     await press('Delete my alert registration');
     expect(unregisterAlerts).not.toHaveBeenCalled();
   });
+});
+
+test('the digest switch reads the no-places note in its name (final review M3)', async () => {
+  useSettings.setState({ digestEnabled: true });
+  await open();
+  expect(
+    screen.getByRole('switch', { name: 'Morning digest, Add a place to get it in your digest' }),
+  ).toBeTruthy();
 });
