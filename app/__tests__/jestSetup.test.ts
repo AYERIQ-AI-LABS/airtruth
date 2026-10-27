@@ -5,12 +5,13 @@ import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { createMMKV } from 'react-native-mmkv';
 
-import appJson from '../app.json';
+import appConfig from '../app.config';
 import { WORKER_URL } from '../src/api/config';
 import { CONFIG_PUBLIC_KEY } from '../src/config/remote';
 import { verifyConfigSignature } from '../src/config/verify';
 import { APP_VERSION, extra } from '../src/platform/constants';
 import { newConfigKeyPair, SEEDED_BODY } from '../test/configFakes';
+import type * as maplibreMock from '../test/maplibreMock';
 
 // jest.setup.js stubs only what @expo/vector-icons needs; the rest of expo-font
 // must stay real, or later code using it fails with "is not a function".
@@ -40,10 +41,10 @@ test('the expo-crypto mock fills random bytes and keeps the other exports', () =
 
 // jest-expo's expo-constants mock has an empty expoConfig, so the app version
 // and the config public key were missing in every test (Task 11b, P10).
-// jest.setup.js puts app.json's expo object there, as a device build has it.
-test('expoConfig under Jest is app.json: version 1.0.0, the real public key, no worker URL', () => {
+// jest.setup.js puts app.config.ts's object there, as a device build has it.
+test('expoConfig under Jest is app.config.ts: version 1.0.0, the real public key, no worker URL', () => {
   expect(APP_VERSION).toBe('1.0.0');
-  expect(extra.configPublicKey).toBe(appJson.expo.extra.configPublicKey);
+  expect(extra.configPublicKey).toBe(appConfig.extra?.configPublicKey);
   expect(WORKER_URL).toBeNull();
 });
 
@@ -59,7 +60,7 @@ test('expo-constants inherits from the real default object and adds only expoCon
   const actual = jest.requireActual<{ default: typeof Constants }>('expo-constants').default;
   expect(Object.getPrototypeOf(Constants)).toBe(actual);
   expect(Object.getOwnPropertyNames(Constants)).toEqual(['expoConfig']);
-  expect(Object.getOwnPropertyDescriptor(Constants, 'expoConfig')?.value).toBe(appJson.expo);
+  expect(Object.getOwnPropertyDescriptor(Constants, 'expoConfig')?.value).toBe(appConfig);
 });
 
 // First code review, M9: under Jest the provider's default public key is the
@@ -75,9 +76,21 @@ test('a test-signed config does not verify under the default public key', async 
   expect(verifyConfigSignature(SEEDED_BODY, await key.sign(SEEDED_BODY), key.publicKey)).toBe(true);
 });
 
-// Second code review, N13: jest.setup.js mocks expo-constants with app.json.
-// Task 16 replaces app.json with app.config.ts; this fails once that file
-// exists, so the mock is updated with it instead of silently going stale.
-test('there is no app.config file yet, so app.json is the config the mock must read', () => {
-  expect(() => jest.requireActual('../app.config')).toThrow(/Cannot find module/);
+// Second code review, N13, as Task 16 resolved it: app.json is gone and the
+// mock reads app.config.ts, so the two cannot drift apart.
+test('app.json is gone, and the expo-constants mock serves app.config.ts', () => {
+  expect(() => jest.requireActual('../app.json')).toThrow(/Cannot find module/);
+  expect(Constants.expoConfig).toBe(appConfig);
+});
+
+// Task 16, D23: MapLibre and NetInfo import under Jest through their mocks.
+test('MapLibre and NetInfo import under Jest, mocked', () => {
+  const maplibre = jest.requireMock<typeof maplibreMock>('@maplibre/maplibre-react-native');
+  expect(typeof maplibre.Map).toBe('function');
+  expect(typeof maplibre.GeoJSONSource).toBe('function');
+  expect(jest.isMockFunction(maplibre.LocationManager.start)).toBe(true);
+  const netinfo = jest.requireMock<{ addEventListener: unknown }>(
+    '@react-native-community/netinfo',
+  );
+  expect(jest.isMockFunction(netinfo.addEventListener)).toBe(true);
 });

@@ -5,6 +5,7 @@ import {
   CONFIG_MAX_BYTES,
   DEFAULT_REMOTE_CONFIG,
   isUpdateRequired,
+  MAP_ENGINES,
   MAX_FLAGS,
   RemoteConfigSchema,
 } from '../src/index';
@@ -195,5 +196,17 @@ describe('compareVersions and isUpdateRequired (Task 11b D10)', () => {
         expect(isUpdateRequired(bad, str(a))).toBe(false);
       }),
     );
+  });
+});
+
+// Task 16, D10: the app's engine setting and the remote config share one list.
+describe('MAP_ENGINES', () => {
+  test('lists google and maplibre, and the config accepts exactly those', () => {
+    expect(MAP_ENGINES).toEqual(['google', 'maplibre']);
+    for (const engine of MAP_ENGINES) {
+      expect(RemoteConfigSchema.safeParse({ ...DEFAULT, defaultMapEngine: engine }).success).toBe(
+        true,
+      );
+    }
   });
 });

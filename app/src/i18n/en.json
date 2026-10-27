@@ -356,5 +356,35 @@
     },
     "note": "AirTruth computes the AQI from the latest 15-minute reading. CPCB's official AQI uses 24-hour averages (8 hours for CO and ozone), so the two can differ.",
     "capped": "Readings above the top of the scale show as 500+."
+  },
+  "map": {
+    "attribution": "© OpenStreetMap contributors",
+    "count": "{{n}} monitors",
+    "countOne": "1 monitor",
+    "withValue": "{{n}} with a {{param}} reading",
+    "loading": "Loading monitors…",
+    "label": "Map of {{n}} air quality monitors",
+    "hint": "Search or Places list them by name",
+    "params": "Colour the map by",
+    "legend": {
+      "noReading": "No reading",
+      "reference": "● reference station",
+      "sensor": "■ community sensor"
+    },
+    "offline": "Could not refresh. Showing data loaded at {{time}}.",
+    "retry": "Try again",
+    "sheet": {
+      "close": "Close",
+      "read": "Read {{age}}",
+      "stale": "Not reporting for over {{hours}} hours.",
+      "value": "{{name}} {{value}}",
+      "save": "Save as place",
+      "full": "You have {{max}} saved places. Remove one in Places to save this monitor.",
+      "failed": "Could not save this monitor as a place.",
+      "label": "AQI {{aqi}}, {{band}}, read {{age}}",
+      "labelNone": "No reading, read {{age}}",
+      "onMap": "On the map: {{param}} {{value}} · {{band}}",
+      "onMapNone": "On the map: {{param}}, no reading"
+    }
   }
 }

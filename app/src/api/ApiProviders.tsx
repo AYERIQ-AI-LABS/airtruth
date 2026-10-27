@@ -8,7 +8,7 @@ import { WORKER_URL } from './config';
 import { ApiDepsContext } from './context';
 import type { ApiDeps } from './deps';
 import { createQueryPersister, PERSIST_BUSTER, PERSIST_MAX_AGE_MS } from './persister';
-import { createQueryClient, watchAppFocus } from './queryClient';
+import { createQueryClient, watchAppFocus, watchNetwork } from './queryClient';
 
 /**
  * The query client and the API's outside world, built once per app. The root
@@ -43,6 +43,8 @@ export function ApiProviders({ children }: { children: ReactNode }) {
     };
   });
   useEffect(() => watchAppFocus(), []);
+  // Offline and back: a reconnect refetches what failed or went stale (Task 16, D20).
+  useEffect(() => watchNetwork(), []);
   return (
     <PersistQueryClientProvider client={client} persistOptions={persistOptions}>
       <ApiDepsContext.Provider value={deps}>{children}</ApiDepsContext.Provider>

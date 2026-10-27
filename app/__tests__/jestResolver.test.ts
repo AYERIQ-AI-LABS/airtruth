@@ -83,3 +83,15 @@ test('the resolver passes the native extensions through unless the rule drops th
   expect(seen('../ReanimatedModule', linux.reanimatedRoot)).toBe('.native.js,.android.js,.js');
   expect(seen('./NativeWorklets', linux.worklets)).toBe('.android.js,.js');
 });
+
+// Task 16, D23: MapLibre and NetInfo keep their native builds; Jest mocks them
+// instead (jest.setup.js), so the resolver must not route them to a web build.
+test('MapLibre and NetInfo keep their native extensions, on Linux paths too', () => {
+  const maplibre = `${LINUX}/@maplibre+maplibre-react-native@11.5.0_@types+geojson@7946.0.16_@types+react@19.3.0_expo@58.0.17_react-native-worklets@0.13.0/node_modules/@maplibre/maplibre-react-native/lib/module/components/map`;
+  const netinfo = `${LINUX}/@react-native-community+netinfo@12.0.1_react-native@0.88.0_react@19.3.0/node_modules/@react-native-community/netinfo/lib/module/internal`;
+  expect(resolver.ownerPackage(maplibre)).toBe('@maplibre/maplibre-react-native');
+  expect(resolver.dropsNative('./MapNativeComponent', maplibre)).toBe(false);
+  expect(resolver.dropsNative('@maplibre/maplibre-react-native', linux.sortables)).toBe(false);
+  expect(resolver.ownerPackage(netinfo)).toBe('@react-native-community/netinfo');
+  expect(resolver.dropsNative('./nativeModule', netinfo)).toBe(false);
+});

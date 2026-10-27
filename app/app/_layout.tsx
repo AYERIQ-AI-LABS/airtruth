@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ApiProviders } from '../src/api/ApiProviders';
 import { UpdateRequiredScreen } from '../src/components/UpdateRequired';
 import { RemoteConfigProvider, useUpdateRequired } from '../src/config/useRemoteConfig';
+import { NavigationBar, navigationBarStyle } from '../src/platform/navigationBar';
 import { StatusBar } from '../src/platform/statusBar';
 import { navigationTheme } from '../src/theme/navigationTheme';
 import { useTheme } from '../src/theme/useTheme';
@@ -32,6 +33,8 @@ function Root() {
         </Stack>
       )}
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
+      {/* Re-rendered on every theme change, so the Android bar follows a live switch (#20). */}
+      <NavigationBar style={navigationBarStyle(name)} />
     </ThemeProvider>
   );
 }

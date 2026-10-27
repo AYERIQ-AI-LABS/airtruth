@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 
-import appJson from '../app.json';
+import appConfig from '../app.config';
 import { base64UrlBytes, verifyConfigSignature } from '../src/config/verify';
 import {
   fromBase64Url,
@@ -104,8 +104,8 @@ describe('base64UrlBytes', () => {
     expect(base64UrlBytes(change(key.publicKey), 32)).toBeNull();
   });
 
-  test('app.json configPublicKey decodes to 32 bytes', () => {
-    expect(base64UrlBytes(appJson.expo.extra.configPublicKey, 32)).not.toBeNull();
+  test('app.config.ts configPublicKey decodes to 32 bytes', () => {
+    expect(base64UrlBytes(appConfig.extra?.configPublicKey, 32)).not.toBeNull();
   });
 });
 

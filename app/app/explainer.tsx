@@ -2,6 +2,7 @@ import { BANDS, getAdvice, POLLUTANTS } from '@airtruth/aqi';
 import { Stack } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BAND_COLORS, BAND_TEXT } from '../src/theme/tokens';
 import { useTheme } from '../src/theme/useTheme';
@@ -16,6 +17,7 @@ const OTHERS = POLLUTANTS.filter((p) => p !== 'pm25');
 export default function ExplainerScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const last = BANDS.length - 1;
   return (
     // The stack header handles the top inset, so no SafeAreaView here.
@@ -23,7 +25,11 @@ export default function ExplainerScreen() {
       <Stack.Screen
         options={{ headerShown: true, presentation: 'modal', title: t('explainer.title') }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="explainer-scroll"
+        // Clear of the navigation bar, which shows the screen under it since Task 16 F2.
+        contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+      >
         <Text style={[styles.subtitle, { color: colors.muted }]}>{t('explainer.subtitle')}</Text>
         {BANDS.map((b, i) => {
           const name = t(`bands.${b.band}.name`);
@@ -87,7 +93,6 @@ export default function ExplainerScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16 },
-  content: { paddingBottom: 24 },
   subtitle: { fontSize: 14, marginTop: 8, marginBottom: 4 },
   row: {
     flexDirection: 'row',

@@ -74,10 +74,11 @@ export {
   CONFIG_MAX_BYTES,
   DEFAULT_REMOTE_CONFIG,
   isUpdateRequired,
+  MAP_ENGINES,
   MAX_FLAGS,
   RemoteConfigSchema,
 } from './config';
-export type { RemoteConfig } from './config';
+export type { MapEngine, RemoteConfig } from './config';
 export {
   DigestTimeSchema,
   InstallIdSchema,

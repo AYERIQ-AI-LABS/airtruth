@@ -21,21 +21,17 @@ jest.mock('expo-crypto', () => ({
 }));
 
 // jest-expo's expo-constants mock has an empty expoConfig ({}), so the app
-// version and app.json's extra (the config public key) were missing in every
-// test. Give it app.json's expo object, as a device build has (Task 11b, P10).
-// extra.workerUrl stays absent, so WORKER_URL stays null.
+// version and the config's extra (the config public key) were missing in every
+// test. Give it app.config.ts's object, as a device build has (Task 11b, P10;
+// app.json until Task 16). extra.workerUrl stays absent, so WORKER_URL stays null.
 // The real object's getters are non-configurable, so expoConfig cannot be
 // redefined on it. The mock is an object whose prototype is the real one: its
 // other getters (manifest, manifest2, expoGoConfig, easConfig) stay lazy and are
 // never evaluated or copied (first code review, M9).
-// It reads app.json because that is the app's config today. When Task 16 moves
-// it to app.config.ts, this mock must read that instead; a jestSetup test fails
-// as soon as an app.config file exists, so the switch cannot be missed
-// (second code review, N13).
 jest.mock('expo-constants', () => {
   const actual = jest.requireActual('expo-constants');
   const constants = Object.create(actual.default, {
-    expoConfig: { value: require('./app.json').expo, enumerable: true },
+    expoConfig: { value: require('./app.config').default, enumerable: true },
   });
   return { ...actual, __esModule: true, default: constants };
 });
@@ -52,3 +48,14 @@ jest.mock('react-native-worklets', () => ({
   ...jest.requireActual('react-native-worklets'),
   getUIRuntimeHolder: () => ({}),
 }));
+
+// MapLibre looks up its native components at import; Jest has none. The stand-ins
+// render Views that carry their props, and expose the ref methods as jest.fns
+// (Task 16, D23).
+jest.mock('@maplibre/maplibre-react-native', () => require('./test/maplibreMock'));
+
+// NetInfo's own Jest mock (online, cellular); tests that need another state
+// replace addEventListener (Task 16, D20).
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);

@@ -98,6 +98,30 @@ describe('settings', () => {
     expect(s.installId).toBe(id);
   });
 
+  // Task 16, D10: no engine is chosen until the user picks one (Task 16b's row), so
+  // the remote config's default applies.
+  test('mapEngine defaults to undefined and persists across re-creation', () => {
+    const store = createSettingsStore(kv, { newId: counter('A') });
+    expect(store.getState().mapEngine).toBeUndefined();
+    store.getState().set('mapEngine', 'maplibre');
+    expect(createSettingsStore(kv, { newId: counter('B') }).getState().mapEngine).toBe('maplibre');
+    expect(stored('settings').state.mapEngine).toBe('maplibre');
+  });
+
+  test('an unknown stored mapEngine falls back to undefined and keeps the rest', () => {
+    kv.set(
+      'settings',
+      JSON.stringify({
+        state: { installId: 'D'.repeat(32), theme: 'dark', mapEngine: 'bing' },
+        version: 1,
+      }),
+    );
+    const s = createSettingsStore(kv, { newId: counter('A') }).getState();
+    expect(s.mapEngine).toBeUndefined();
+    expect(s.theme).toBe('dark');
+    expect(stored('settings').state).not.toHaveProperty('mapEngine');
+  });
+
   test('a corrupt settings blob still ends hydrated', () => {
     kv.set('settings', 'not json');
     expect(createSettingsStore(kv, { newId: counter('A') }).persist.hasHydrated()).toBe(true);

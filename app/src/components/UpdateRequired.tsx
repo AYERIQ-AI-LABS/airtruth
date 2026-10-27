@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme/useTheme';
 import { Screen } from './Screen';
 
-/** `expo.android.package` in app.json. */
+/** `android.package` in app.config.ts. */
 const ANDROID_APP_ID = 'in.ayeriq.airtruth';
 /** Opens the Play Store app straight at the listing. */
 export const PLAY_MARKET_URL = `market://details?id=${ANDROID_APP_ID}`;
