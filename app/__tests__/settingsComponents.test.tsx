@@ -1,14 +1,16 @@
 import '../src/i18n';
 
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ChoiceSheet } from '../src/components/ChoiceSheet';
+import { ConfirmSheet } from '../src/components/ConfirmSheet';
 import { Row } from '../src/components/Row';
 import { Switch } from '../src/components/Switch';
 import { TimePicker } from '../src/components/TimePicker';
+import { TOKENS } from '../src/theme/tokens';
 
 // Task 18, D8 and D18: the Settings building blocks. Spec §12: 44 pt targets.
 const metrics = {
@@ -168,6 +170,21 @@ describe('TimePicker (D8: quarter hours)', () => {
     for (const r of radios) expect(minHeight(r)).toBeGreaterThanOrEqual(44);
   });
 
+  // Phone check item 1: a list opened at 12 am hid evening hours; a grid of
+  // six rows of four shows the whole day at once.
+  test('the hours are a grid of six rows of four, in time order', async () => {
+    await open('18:30');
+    const rows = [0, 1, 2, 3, 4, 5].map((i) =>
+      within(screen.getByTestId(`hours-row-${i}`))
+        .getAllByRole('radio')
+        .map((r) => r.props.accessibilityLabel as string),
+    );
+    expect(rows[0]).toEqual(['12 am', '1 am', '2 am', '3 am']);
+    expect(rows[4]).toEqual(['4 pm', '5 pm', '6 pm', '7 pm']);
+    expect(rows.flat()).toHaveLength(24);
+    expect(selected('6 pm')).toBe(true);
+  });
+
   test('picking 8 am then :15 and Done gives 08:15 and closes', async () => {
     const { onSelect, onClose } = await open('07:30');
     await fireEvent.press(screen.getByRole('radio', { name: '8 am' }));
@@ -224,4 +241,49 @@ test('a switch reads its note in its name, as a Row does', async () => {
   expect(
     screen.getByRole('switch', { name: 'Morning digest, Add a place to get it in your digest' }),
   ).toBeTruthy();
+});
+
+describe('ConfirmSheet (phone check items 3 and 4)', () => {
+  const props = {
+    visible: true,
+    title: 'Delete your alert registration?',
+    message: 'Your morning digest and place alerts turn off.',
+    confirmLabel: 'Delete',
+  };
+
+  test('shows the question and the message, and confirm runs then closes', async () => {
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    await render(<ConfirmSheet {...props} onConfirm={onConfirm} onClose={onClose} />, {
+      wrapper,
+    });
+    expect(screen.getByRole('header', { name: props.title })).toBeTruthy();
+    expect(screen.getByText(props.message)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('a destructive confirm is red with its own text colour', async () => {
+    await render(
+      <ConfirmSheet {...props} destructive onConfirm={jest.fn()} onClose={jest.fn()} />,
+      { wrapper },
+    );
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    expect(StyleSheet.flatten(confirm.props.style).backgroundColor).toBe(TOKENS.dark.dangerBg);
+    expect(StyleSheet.flatten(within(confirm).getByText('Delete').props.style).color).toBe(
+      TOKENS.dark.dangerText,
+    );
+  });
+
+  test('Cancel closes without confirming', async () => {
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    await render(<ConfirmSheet {...props} onConfirm={onConfirm} onClose={onClose} />, {
+      wrapper,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

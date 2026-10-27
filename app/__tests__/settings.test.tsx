@@ -2,7 +2,7 @@ import '../src/i18n';
 
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { Alert, Linking, StyleSheet, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
 
 import { requestNotificationPermission } from '../src/alerts/permissions';
 import { unregisterAlerts } from '../src/alerts/register';
@@ -37,8 +37,6 @@ const place = (name: string, alerts: boolean): NewPlace => ({
   alerts,
 });
 
-/** Presses the button whose text is `label` in the next Alert.alert, if any. */
-let answer: string | null = null;
 beforeEach(() => {
   useSettings.setState({
     onboarded: true,
@@ -54,10 +52,10 @@ beforeEach(() => {
   jest.mocked(clearCachedData).mockClear();
   jest.mocked(unregisterAlerts).mockClear();
   jest.mocked(availableEngines).mockReturnValue(['maplibre']);
-  answer = null;
-  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
-    buttons?.find((b) => b.text === answer)?.onPress?.();
-  });
+  // Phone check: a system dialog follows the phone's theme, not the app's, and
+  // Android draws no red button, so the confirmations are in-app sheets.
+  jest.spyOn(Alert, 'alert');
+  jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
   jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
 });
 afterEach(() => jest.restoreAllMocks());
@@ -205,36 +203,69 @@ test('there is no crash-reports row until a reporter ships (D11)', async () => {
 });
 
 describe('Data & privacy', () => {
-  test('Clear cached data asks, clears, then says so', async () => {
-    answer = 'Clear';
+  // Phone check items 2–4: an in-app sheet in the app's theme with a red
+  // confirm button, and the result on the row that was tapped, announced.
+  test('Clear cached data asks in an in-app sheet, clears, then says so on its row', async () => {
     await open();
     await press('Clear cached data');
-    expect(Alert.alert).toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: 'Clear cached data?' })).toBeTruthy();
+    expect(
+      screen.getByText('Your places and settings stay. Readings download again.'),
+    ).toBeTruthy();
+    // Clearing deletes nothing of the user's, so its button is not red.
+    expect(
+      StyleSheet.flatten(screen.getByRole('button', { name: 'Clear' }).props.style).backgroundColor,
+    ).toBe(TOKENS.dark.text);
+    await press('Clear');
     expect(clearCachedData).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('Cached data cleared')).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Clear cached data, Cached data cleared' }),
+    ).toBeTruthy();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Cached data cleared');
   });
 
   test('Clear cached data cancelled clears nothing', async () => {
-    answer = 'Cancel';
     await open();
     await press('Clear cached data');
+    await press('Cancel');
     expect(clearCachedData).not.toHaveBeenCalled();
+    expect(screen.queryByRole('header', { name: 'Clear cached data?' })).toBeNull();
   });
 
-  test('Delete my alert registration asks, deletes, then confirms', async () => {
-    answer = 'Delete';
+  test('Delete my alert registration asks with a red button, deletes, then confirms', async () => {
     await open();
     const row = screen.getByRole('button', { name: 'Delete my alert registration' });
     expect(within(row).getByText('Delete my alert registration')).toBeTruthy();
     await press('Delete my alert registration');
+    expect(screen.getByRole('header', { name: 'Delete your alert registration?' })).toBeTruthy();
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    expect(StyleSheet.flatten(confirm.props.style).backgroundColor).toBe(TOKENS.dark.dangerBg);
+    await fireEvent.press(confirm);
     expect(unregisterAlerts).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('Alert registration deleted')).toBeTruthy();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Delete my alert registration, Alert registration deleted',
+      }),
+    ).toBeTruthy();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+      'Alert registration deleted',
+    );
+  });
+
+  test('the confirmation sheet follows the app theme, not the phone', async () => {
+    useSettings.setState({ theme: 'light' });
+    await open();
+    await press('Delete my alert registration');
+    expect(StyleSheet.flatten(screen.getByTestId('sheet').props.style).backgroundColor).toBe(
+      TOKENS.light.surface,
+    );
   });
 
   test('Delete cancelled deletes nothing', async () => {
-    answer = 'Cancel';
     await open();
     await press('Delete my alert registration');
+    await press('Cancel');
     expect(unregisterAlerts).not.toHaveBeenCalled();
   });
 });

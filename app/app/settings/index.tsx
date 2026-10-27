@@ -2,7 +2,7 @@ import { GROUPS, THRESHOLD_BANDS, type Group } from '@airtruth/aqi';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { unregisterAlerts } from '../../src/alerts/register';
 import { useAlertSwitch } from '../../src/alerts/useAlertSwitch';
 import { clearCachedData } from '../../src/api/cache';
 import { ChoiceSheet } from '../../src/components/ChoiceSheet';
+import { ConfirmSheet } from '../../src/components/ConfirmSheet';
 import { NotificationsOff } from '../../src/components/NotificationsOff';
 import { Row } from '../../src/components/Row';
 import { Switch } from '../../src/components/Switch';
@@ -23,6 +24,8 @@ import type { ThemeSetting } from '../../src/theme/tokens';
 import { useTheme } from '../../src/theme/useTheme';
 
 type Sheet = 'group' | 'time' | 'threshold' | 'theme' | 'engine' | null;
+/** The two Data & privacy rows that ask first (D12, D13). */
+type DataAction = 'clear' | 'unregister';
 
 const THEMES = ['system', 'light', 'dark'] as const satisfies readonly ThemeSetting[];
 const ENGINES = ['google', 'maplibre'] as const satisfies readonly MapEngine[];
@@ -42,24 +45,27 @@ export default function SettingsScreen() {
   const places = usePlaces((s) => s.places);
   const digest = useAlertSwitch();
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<DataAction | null>(null);
+  const [done, setDone] = useState<DataAction | null>(null);
   const close = () => setSheet(null);
 
   const engines = availableEngines();
   const engine = resolveEngine(settings.mapEngine, engines);
   const alertsOn = places.filter((p) => p.alerts).length;
 
-  const confirm = (key: 'clear' | 'unregister', action: () => Promise<void>) =>
-    Alert.alert(t(`settings.${key}.title`), t(`settings.${key}.message`), [
-      { text: t('settings.cancel'), style: 'cancel' },
-      {
-        text: t(`settings.${key}.confirm`),
-        style: 'destructive',
-        onPress: () => {
-          void action().then(() => setDone(t(`settings.${key}.done`)));
-        },
-      },
-    ]);
+  const actions: Record<DataAction, () => Promise<void>> = {
+    clear: () => clearCachedData(client, storage),
+    unregister: () => unregisterAlerts(),
+  };
+  // The result shows on the row that was tapped, where the eye already is, and
+  // is announced for screen readers (phone check).
+  const run = (key: DataAction) => {
+    void actions[key]().then(() => {
+      setDone(key);
+      AccessibilityInfo.announceForAccessibility(t(`settings.${key}.done`));
+    });
+  };
+  const doneNote = (key: DataAction) => (done === key ? t(`settings.${key}.done`) : undefined);
 
   return (
     // The stack header handles the top inset, so no SafeAreaView here.
@@ -138,24 +144,31 @@ export default function SettingsScreen() {
         <Section title={t('settings.sections.data')}>
           <Row
             label={t('settings.clear.label')}
-            onPress={() => confirm('clear', () => clearCachedData(client, storage))}
+            note={doneNote('clear')}
+            onPress={() => setConfirming('clear')}
           />
           <Row
             label={t('settings.unregister.label')}
+            note={doneNote('unregister')}
             destructive
-            onPress={() => confirm('unregister', () => unregisterAlerts())}
+            onPress={() => setConfirming('unregister')}
           />
-          {done ? (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={[styles.done, { color: colors.muted }]}
-            >
-              {done}
-            </Text>
-          ) : null}
         </Section>
       </ScrollView>
+
+      {/* In the app's theme, red only for the delete; a system dialog follows the
+          phone's theme and draws no red button on Android (phone check). */}
+      <ConfirmSheet
+        visible={confirming !== null}
+        title={confirming ? t(`settings.${confirming}.title`) : ''}
+        message={confirming ? t(`settings.${confirming}.message`) : ''}
+        confirmLabel={confirming ? t(`settings.${confirming}.confirm`) : ''}
+        destructive={confirming === 'unregister'}
+        onConfirm={() => {
+          if (confirming) run(confirming);
+        }}
+        onClose={() => setConfirming(null)}
+      />
 
       <ChoiceSheet<Group>
         visible={sheet === 'group'}
@@ -220,5 +233,4 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
   section: { marginTop: 16 },
   heading: { fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 },
-  done: { fontSize: 14, marginTop: 8 },
 });

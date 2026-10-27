@@ -77,6 +77,33 @@ A fresh reviewer read the whole branch and found no Critical issues. The Importa
 
 Deferred minors: M2 (the AQI scale row is not greyed as in the mockup) and M4 (the "Notifications are off" line stays after the user allows notifications in the phone settings, until the next switch tap).
 
+## Device check 1 (27 October)
+
+Run on the owner's OnePlus (Android 13) with the current development build, reloaded through Metro; no new build was needed. The owner's app data was backed up first and restored afterwards.
+
+**What passed:**
+- The whole first run with the owner's real data (places saved, location granted, `onboarded` false). No duplicate Home was saved.
+- Closing Search with nothing picked stays on Location, which confirms the I1 fix.
+- Android back from Group returns to Alerts.
+- "Turn on" shows Android 13's notification prompt (the channel-first order works), and Allow turns the digest on.
+- The first run in dark mode, and Skip on step 2.
+- Settings from the Places gear:
+  - the live theme switch;
+  - the per-place switches;
+  - Clear cached data, after which Now fetched again;
+  - Delete my alert registration, which turned the digest off.
+
+The owner asked for all four findings to be fixed:
+
+| Item | Finding | Outcome |
+| ---- | ------- | ------- |
+| 1 | The hour list opened at 12 am, so an evening time was off-screen | Hours are a grid of six rows of four, so the whole day shows at once (`hours-row-*`) |
+| 2 | "Cached data cleared" and "Alert registration deleted" appeared below the last row, out of view | The result is the note of the row that was tapped, and is announced with `announceForAccessibility` |
+| 3 | The system confirmation dialog followed the phone's theme, not the app's | `ConfirmSheet`, an in-app `Sheet` in the app's theme, replaces `Alert.alert`. `Sheet` takes an `action` (label, onPress, destructive) in place of `onDone` |
+| 4 | Android drew no red button for the delete | The registration delete's confirm button is `dangerBg` with `dangerText`. Clear cached data deletes nothing of the user's, so its button is not red |
+
+The largest-font check needs the owner to change the font size, and is still open.
+
 ## Global Constraints
 
 As the master plan's. The ones that matter here: every user-visible string goes in `en.json`, under new `onboarding` and `settings` blocks; no `Platform.OS` branch; colour never carries meaning alone (band names in the threshold sheet); 44 pt minimum touch targets; readable at the largest OS font; no analytics or tracking SDK; `pnpm check` green; every commit ends with the `Co-Authored-By:` trailer for this session's model.

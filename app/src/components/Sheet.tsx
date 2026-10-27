@@ -8,21 +8,30 @@ import { useTheme } from '../theme/useTheme';
 // Dims the screen behind the sheet in both themes.
 const SCRIM = '#00000088';
 
+/** The sheet's main button beside Cancel; destructive draws it red. */
+export interface SheetAction {
+  label: string;
+  onPress(): void;
+  destructive?: boolean;
+}
+
 /**
- * A bottom sheet with a title, scrolling content and Cancel (plus Done when
- * given). Android back and a tap on the dimmed area close it (Task 18, D18).
+ * A bottom sheet in the app's own theme with a title, scrolling content,
+ * Cancel and an optional main action. Android back and a tap on the dimmed
+ * area close it (Task 18, D18). Confirmations use it rather than a system
+ * dialog, which follows the phone's theme and draws no red button on Android.
  */
 export function Sheet({
   visible,
   title,
   onClose,
-  onDone,
+  action,
   children,
 }: {
   visible: boolean;
   title: string;
   onClose(): void;
-  onDone?(): void;
+  action?: SheetAction;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -38,6 +47,7 @@ export function Sheet({
           importantForAccessibility="no"
         />
         <View
+          testID="sheet"
           style={[
             styles.sheet,
             { backgroundColor: colors.surface, paddingBottom: 12 + insets.bottom },
@@ -49,7 +59,7 @@ export function Sheet({
           <ScrollView style={styles.body}>{children}</ScrollView>
           <View style={styles.buttons}>
             <SheetButton label={t('settings.cancel')} onPress={onClose} />
-            {onDone ? <SheetButton label={t('settings.done')} onPress={onDone} strong /> : null}
+            {action ? <SheetButton {...action} strong /> : null}
           </View>
         </View>
       </View>
@@ -57,16 +67,10 @@ export function Sheet({
   );
 }
 
-function SheetButton({
-  label,
-  onPress,
-  strong,
-}: {
-  label: string;
-  onPress(): void;
-  strong?: boolean;
-}) {
+function SheetButton({ label, onPress, strong, destructive }: SheetAction & { strong?: boolean }) {
   const { colors } = useTheme();
+  const fill = destructive ? colors.dangerBg : colors.text;
+  const ink = destructive ? colors.dangerText : colors.bg;
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,12 +78,10 @@ function SheetButton({
       onPress={onPress}
       style={[
         styles.button,
-        strong
-          ? { backgroundColor: colors.text }
-          : [styles.outline, { borderColor: colors.border }],
+        strong ? { backgroundColor: fill } : [styles.outline, { borderColor: colors.border }],
       ]}
     >
-      <Text style={[styles.buttonText, { color: strong ? colors.bg : colors.text }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: strong ? ink : colors.text }]}>{label}</Text>
     </Pressable>
   );
 }

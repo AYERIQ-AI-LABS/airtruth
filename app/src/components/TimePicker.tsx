@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../theme/useTheme';
-import { RadioRow, Sheet } from './Sheet';
+import { Sheet } from './Sheet';
 
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
+// The 24 hours as six rows of four: [0..3], [4..7], …
+const HOUR_ROWS = Array.from({ length: 6 }, (_, r) => [0, 1, 2, 3].map((c) => r * 4 + c));
 // The worker sends a digest within the 15 minutes after its time (spec §11), so
 // quarter hours are all the precision the digest has (Task 18, D8).
 const QUARTERS = ['00', '15', '30', '45'] as const;
@@ -22,7 +23,7 @@ interface TimePickerProps {
 }
 
 /**
- * The digest time as four quarter chips and 24 hour rows, with Done. A stored
+ * The digest time as four quarter chips and a grid of 24 hours, with Done. A stored
  * minute off the quarter is kept unless a chip is picked.
  */
 export function TimePicker(props: TimePickerProps) {
@@ -46,46 +47,61 @@ function TimeSheet({ visible, title, value, onSelect, onClose }: TimePickerProps
       visible={visible}
       title={title}
       onClose={onClose}
-      onDone={() => {
-        onSelect(`${pad(hour)}:${minute}`);
-        onClose();
+      action={{
+        label: t('settings.done'),
+        onPress: () => {
+          onSelect(`${pad(hour)}:${minute}`);
+          onClose();
+        },
       }}
     >
       <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted }]}>
         {t('settings.minutes')}
       </Text>
       <View style={styles.chips}>
-        {QUARTERS.map((q) => {
-          const on = q === minute;
-          const label = t('settings.minute', { mm: q });
-          return (
-            <Pressable
-              key={q}
-              accessibilityRole="radio"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: on }}
-              onPress={() => setMinute(q)}
-              style={[
-                styles.chip,
-                on
-                  ? { backgroundColor: colors.text, borderColor: colors.text }
-                  : { borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.chipText, { color: on ? colors.bg : colors.text }]}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {QUARTERS.map((q) => (
+          <Chip
+            key={q}
+            label={t('settings.minute', { mm: q })}
+            selected={q === minute}
+            onPress={() => setMinute(q)}
+          />
+        ))}
       </View>
       <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted }]}>
         {t('settings.hours')}
       </Text>
-      {HOURS.map((h) => (
-        <RadioRow key={h} label={hourLabel(h)} selected={h === hour} onPress={() => setHour(h)} />
+      {/* Six rows of four, so the whole day shows at once and no stored hour is
+          off-screen when the sheet opens (phone check). */}
+      {HOUR_ROWS.map((row, i) => (
+        <View key={i} testID={`hours-row-${i}`} style={styles.chips}>
+          {row.map((h) => (
+            <Chip key={h} label={hourLabel(h)} selected={h === hour} onPress={() => setHour(h)} />
+          ))}
+        </View>
       ))}
     </Sheet>
+  );
+}
+
+/** One choice as a pill radio, 48 pt tall. */
+function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        selected
+          ? { backgroundColor: colors.text, borderColor: colors.text }
+          : { borderColor: colors.border },
+      ]}
+    >
+      <Text style={[styles.chipText, { color: selected ? colors.bg : colors.text }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -101,5 +117,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontSize: 16, fontWeight: '600' },
+  chipText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
 });
