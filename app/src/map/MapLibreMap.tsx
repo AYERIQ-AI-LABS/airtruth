@@ -11,7 +11,7 @@ import {
   type PressEventWithFeatures,
   type SymbolLayerSpecification,
 } from '@maplibre/maplibre-react-native';
-import { memo, useCallback, useMemo, useRef } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -24,10 +24,20 @@ import { pickStation, SORT_KEY_EXPRESSION } from './markerOrder';
 
 // White SDF images tinted per feature by icon-color: a circle for reference stations,
 // a square for sensors, the same 32 px across at MapLibre's SDF scale (D7, P4, F1).
-const IMAGES = {
-  circle: { source: circleSdf, sdf: true },
-  square: { source: squareSdf, sdf: true },
-};
+// Named per style load (R1), so removing the previous load's images cannot remove
+// the ones just added to the new style, whatever order native applies the two in.
+const imagesFor = (load: number) => ({
+  [`circle-${load}`]: { source: circleSdf, sdf: true },
+  [`square-${load}`]: { source: squareSdf, sdf: true },
+});
+const shapeFor = (load: number) =>
+  [
+    'match',
+    ['get', 'kind'],
+    'reference',
+    `circle-${load}`,
+    `square-${load}`,
+  ] as unknown as SymbolLayout['icon-image'];
 
 type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
 type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
@@ -38,13 +48,6 @@ const POINT: FilterSpecification = ['!', ['has', 'point_count']];
 // value lowest (I1; round 2, A). One symbol per marker carries its shape and its
 // letter, so the order holds across both kinds and a letter stays on its own marker.
 const SORT_KEY = SORT_KEY_EXPRESSION as unknown as SymbolLayout['symbol-sort-key'];
-const SHAPE = [
-  'match',
-  ['get', 'kind'],
-  'reference',
-  'circle',
-  'square',
-] as unknown as SymbolLayout['icon-image'];
 
 /**
  * The MapLibre engine (Task 16, ADR-2): OpenFreeMap tiles, MapLibre's own clustering,
@@ -65,6 +68,16 @@ export const MapLibreMap = memo(function MapLibreMap({
   const { t } = useTranslation();
   const colors = TOKENS[theme];
   const camera = useRef<CameraRef>(null);
+  // MapLibre RN 11.5 re-adds sources and layers to a newly loaded style (a theme
+  // switch changes the style URL) but not the Images, so every SDF marker vanished
+  // (R1, device). Each finished style load remounts Images, which adds them again.
+  const [styleLoads, setStyleLoads] = useState(0);
+  const onStyleLoaded = useCallback(() => setStyleLoads((n) => n + 1), []);
+  // The first load already has the images Images added on mount; only later loads
+  // (a new style) need them again, so the start does not swap images mid-download.
+  const generation = Math.max(0, styleLoads - 1);
+  const images = useMemo(() => imagesFor(generation), [generation]);
+  const shape = useMemo(() => shapeFor(generation), [generation]);
   const source = useRef<GeoJSONSourceRef>(null);
 
   // Built once per language and theme, not per render.
@@ -161,7 +174,7 @@ export const MapLibreMap = memo(function MapLibreMap({
           type="symbol"
           filter={POINT}
           layout={{
-            'icon-image': SHAPE,
+            'icon-image': shape,
             // 32 px images at 0.55: about 18 px across, a circle and a square alike.
             'icon-size': 0.55,
             'icon-allow-overlap': true,
@@ -190,7 +203,7 @@ export const MapLibreMap = memo(function MapLibreMap({
         />
       </GeoJSONSource>
     ),
-    [data, onPress, colors, glyph, ink],
+    [data, onPress, colors, glyph, ink, shape],
   );
 
   // The same object across renders, so Camera's memo holds and no new stop is sent
@@ -227,13 +240,14 @@ export const MapLibreMap = memo(function MapLibreMap({
         attribution
         attributionPosition={{ bottom: 8, right: 8 }}
         logo={false}
+        onDidFinishLoadingStyle={onStyleLoaded}
         // North up only (F4): a style reload had left a bearing and the compass.
         touchRotate={false}
         touchPitch={false}
         compass={false}
       >
         <Camera ref={camera} initialViewState={initialViewState} bearing={0} pitch={0} />
-        <Images images={IMAGES} />
+        <Images key={generation} images={images} />
         {stations}
         {me ? (
           <GeoJSONSource id="me" data={me}>

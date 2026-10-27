@@ -7,7 +7,7 @@ import { toFeatureCollection } from '../src/map/features';
 import { MapLibreMap } from '../src/map/MapLibreMap';
 import { SORT_KEY_EXPRESSION } from '../src/map/markerOrder';
 import { CITY_ZOOM, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, type MapProps } from '../src/map/MapProvider';
-import { cameraRef, LocationManager, sourceRef } from '../test/maplibreMock';
+import { cameraRef, imageMounts, LocationManager, sourceRef } from '../test/maplibreMock';
 import { HOME, NOW, station } from '../test/stations';
 
 // #64: watching would start a live feed; the map must never call these.
@@ -55,6 +55,39 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(screen.getByTestId('maplibre-map').props.mapStyle).toBe(
       'https://tiles.openfreemap.org/styles/dark',
     );
+  });
+
+  // R1 (device): a theme switch loads a new style, and MapLibre RN 11.5 re-adds its
+  // sources and layers to it but not the Images (MLRNMapView.setReactMapStyle re-adds
+  // `sources` only), so every SDF marker vanished and only the letters stayed. The
+  // Images remount after each style load, which adds them to the style now loaded.
+  test('the marker images are added again after every style load', async () => {
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation, theme: 'dark' })} />);
+    const loaded = () =>
+      act(async () => {
+        (screen.getByTestId('maplibre-map').props.onDidFinishLoadingStyle as () => void)();
+      });
+    const afterMount = imageMounts.count;
+    await loaded();
+    // The first load keeps the images mounted with the map.
+    expect(imageMounts.count).toBe(afterMount);
+    const afterFirst = imageMounts.count;
+    await screen.rerender(<MapLibreMap {...props({ onPressStation, theme: 'light' })} />);
+    await loaded();
+    expect(imageMounts.count).toBe(afterFirst + 1);
+    // Names new to each load, which the marker layer follows, so the old Images'
+    // removal cannot take the new style's images with it, whatever the native order.
+    const images = screen.getByTestId('maplibre-images').props.images;
+    expect(Object.keys(images).sort()).toEqual(['circle-1', 'square-1']);
+    expect(images['circle-1']).toMatchObject({ sdf: true });
+    expect(screen.getByTestId('maplibre-layer-markers').props.layout['icon-image']).toEqual([
+      'match',
+      ['get', 'kind'],
+      'reference',
+      'circle-1',
+      'square-1',
+    ]);
   });
 
   test('the stations source clusters at radius 40 over exactly the features passed in', async () => {
@@ -123,8 +156,8 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
       'match',
       ['get', 'kind'],
       'reference',
-      'circle',
-      'square',
+      'circle-0',
+      'square-0',
     ]);
     expect(markers.layout['icon-size']).toBe(0.55);
     expect(markers.layout['icon-allow-overlap']).toBe(true);
@@ -136,8 +169,8 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     expect(JSON.stringify(layer('clusters').paint['circle-color'])).not.toContain('get');
     expect(layer('cluster-count').layout['text-field']).toEqual(['get', 'point_count_abbreviated']);
     const images = screen.getByTestId('maplibre-images').props.images;
-    expect(images.square).toMatchObject({ sdf: true });
-    expect(images.circle).toMatchObject({ sdf: true });
+    expect(images['square-0']).toMatchObject({ sdf: true });
+    expect(images['circle-0']).toMatchObject({ sdf: true });
   });
 
   test('the collection is serialised once per collection, not per re-render', async () => {

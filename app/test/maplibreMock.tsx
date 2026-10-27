@@ -2,7 +2,7 @@
 // look up native components at import, which Jest has none of. Each component
 // renders a View carrying its props, with a testID, so tests read what the app
 // passed; the ref methods are jest.fns tests can inspect.
-import { useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { useEffect, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -49,7 +49,15 @@ export function GeoJSONSource({ ref, ...props }: Props & { ref?: Ref<typeof sour
   return <SourceHost {...props} />;
 }
 export const Layer = host('layer', 'id');
-export const Images = host('images');
+const ImagesHost = host('images');
+/** How many times an Images element mounted: a remount re-adds its images to the style. */
+export const imageMounts = { count: 0 };
+export function Images(props: Props) {
+  useEffect(() => {
+    imageMounts.count += 1;
+  }, []);
+  return <ImagesHost {...props} />;
+}
 export const VectorSource = host('vector-source', 'id');
 export const Marker = host('marker');
 export const ViewAnnotation = host('view-annotation');
