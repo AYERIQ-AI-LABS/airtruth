@@ -68,9 +68,15 @@ export const MapLibreMap = memo(function MapLibreMap({
   const { t } = useTranslation();
   const colors = TOKENS[theme];
   const camera = useRef<CameraRef>(null);
-  // MapLibre RN 11.5 re-adds sources and layers to a newly loaded style (a theme
-  // switch changes the style URL) but not the Images, so every SDF marker vanished
-  // (R1, device). Each finished style load remounts Images, which adds them again.
+  // R1 (device): after a style reload (a theme switch, or the native map recreated
+  // with the activity) every SDF marker vanished. MapLibre RN 11.5's setReactMapStyle
+  // (MLRNMapView.kt:816-838) re-adds only sources, not MLRNImages; its
+  // onStyleImageMissing path (MLRNImages.kt:120-135) should then add a placeholder and
+  // the bitmap, so the likely cause is that the late bitmap triggers no symbol
+  // re-layout. Each later style load therefore remounts Images under new names, and
+  // the new icon-image names force one: likely, to be confirmed on the device. If it
+  // ever flickers, the fallback is a pnpm patch that re-adds the images in the
+  // setStyle callback.
   const [styleLoads, setStyleLoads] = useState(0);
   const onStyleLoaded = useCallback(() => setStyleLoads((n) => n + 1), []);
   // The first load already has the images Images added on mount; only later loads

@@ -112,6 +112,24 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     ]);
   });
 
+  // Review of ac43473: a style reload swaps the image names and re-renders the marker
+  // layer, but the collection must not be serialised and sent again (M1).
+  test('a style reload re-serialises no features', async () => {
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation })} />);
+    const loaded = () =>
+      act(async () => {
+        (screen.getByTestId('maplibre-map').props.onDidFinishLoadingStyle as () => void)();
+      });
+    await loaded();
+    const data = screen.getByTestId('maplibre-source-stations').props.data;
+    const stringify = jest.spyOn(JSON, 'stringify');
+    await loaded();
+    expect(stringify.mock.calls.filter(([v]) => v === features)).toHaveLength(0);
+    expect(screen.getByTestId('maplibre-source-stations').props.data).toBe(data);
+    stringify.mockRestore();
+  });
+
   test('a fresh mount registers the images with the names its layer uses', async () => {
     const first = await render(<MapLibreMap {...props()} />);
     await first.unmount();
