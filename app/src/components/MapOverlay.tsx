@@ -46,9 +46,10 @@ export function MapOverlay({ param, onParam, mapLabel, banner, children }: MapOv
           return (
             <Pressable
               key={p}
-              accessibilityRole="button"
+              // One choice of four in the radiogroup above (round 2, N-b).
+              accessibilityRole="radio"
               accessibilityLabel={name}
-              accessibilityState={{ selected }}
+              accessibilityState={{ checked: selected }}
               onPress={() => onParam(p)}
               style={[
                 styles.chip,

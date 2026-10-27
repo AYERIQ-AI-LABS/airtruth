@@ -20,11 +20,11 @@ async function show(param: 'pm25' | 'pm10' | 'no2' | 'o3' = 'pm25', onParam = je
 }
 
 describe('MapOverlay (Task 16, D11, D14)', () => {
-  test('four parameter chips in order, buttons, exactly one selected', async () => {
+  test('four parameter chips in order, radios in a radiogroup, exactly one checked (round 2, N-b)', async () => {
     await show('pm10');
-    const chips = screen.getAllByRole('button');
+    const chips = screen.getAllByRole('radio');
     expect(chips.map((c) => c.props.accessibilityLabel)).toEqual(['PM2.5', 'PM10', 'NO₂', 'O₃']);
-    expect(chips.map((c) => c.props.accessibilityState?.selected)).toEqual([
+    expect(chips.map((c) => c.props.accessibilityState?.checked)).toEqual([
       false,
       true,
       false,
@@ -36,7 +36,7 @@ describe('MapOverlay (Task 16, D11, D14)', () => {
 
   test('a chip tap picks that parameter', async () => {
     const onParam = await show();
-    await fireEvent.press(screen.getByRole('button', { name: 'O₃' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'O₃' }));
     expect(onParam).toHaveBeenCalledWith('o3');
   });
 

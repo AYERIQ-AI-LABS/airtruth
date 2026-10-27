@@ -172,7 +172,7 @@ describe('Map tab (Task 16)', () => {
   test('a parameter chip recolours: the engine gets the PM10 collection', async () => {
     await open();
     const before = sourceData();
-    await fireEvent.press(screen.getByRole('button', { name: 'PM10' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'PM10' }));
     const after = sourceData();
     expect(after).not.toEqual(before);
     expect(after.features.map((f) => f.properties.value)).toEqual(
