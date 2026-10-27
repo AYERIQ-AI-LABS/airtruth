@@ -63,7 +63,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 - Test: `app/__tests__/links.test.ts`
 
 **Interfaces:**
-- Produces: `SITE_URL = 'https://airtruth.ayeriq.com'`, `PRIVACY_URL = `${SITE_URL}/privacy-policy``, `LICENCE_URL = `${SITE_URL}/licence``, `DATA_LICENCE_URL = 'https://creativecommons.org/licenses/by-nc-sa/4.0/'`, `HOST_URL = 'https://oaq.notf.in/own'`, `SUPPORT_EMAIL = 'airtruth@ayeriq.com'`, and `reportProblemUrl(version: string | null): string`.
+- Produces: `SITE_URL = 'https://airtruth.ayeriq.com'`, `PRIVACY_URL` (`https://airtruth.ayeriq.com/privacy-policy`), `LICENCE_URL` (`https://airtruth.ayeriq.com/licence`), both built from `SITE_URL`, `DATA_LICENCE_URL = 'https://creativecommons.org/licenses/by-nc-sa/4.0/'`, `HOST_URL = 'https://oaq.notf.in/own'`, `SUPPORT_EMAIL = 'airtruth@ayeriq.com'`, and `reportProblemUrl(version: string | null): string`.
 
 - [ ] **Step 1: Write the failing test.** `reportProblemUrl('1.0.0')` is `mailto:airtruth@ayeriq.com?subject=AirTruth%201.0.0%3A%20problem%20report`. `reportProblemUrl(null)` is `mailto:airtruth@ayeriq.com?subject=AirTruth%3A%20problem%20report`. Every exported URL starts with `https://` or `mailto:`.
 - [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/links.test.ts`. Expected: FAIL, because the module is missing.
@@ -74,25 +74,25 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 ### Task 2: About screen
 
 **Files:**
-- Modify: `app/app/(tabs)/about.tsx`, `app/src/i18n/en.json` (`about.*`)
-- Create: `app/src/components/LinkChip.tsx`
-- Test: `app/__tests__/about.test.tsx`
+- Modify: `app/app/(tabs)/about.tsx`, `app/app/explainer.tsx` (it uses the extracted `Card`), `app/src/i18n/en.json` (`about.*`)
+- Create: `app/src/components/LinkChip.tsx`, `app/src/components/Card.tsx` (the explainer's card: surface, border, radius 14, padding 14, and a title with `accessibilityRole="header"`)
+- Test: `app/__tests__/about.test.tsx`, `app/__tests__/explainer.test.tsx` (unchanged; it must keep passing)
 
 **Interfaces:**
 - Consumes: `useProviders()` → `{ providers: ProviderInfo[]; query }` (Task 11), `APP_VERSION` (`src/platform/constants.ts`), `Screen`'s `action` (Task 18), and `links.ts` (Task 1).
-- Produces: `LinkChip({ label, url, onError(): void })`.
+- Produces: `LinkChip({ label, url, onError(): void })` and `Card({ title, children })`.
 
 - [ ] **Step 1: Write the failing tests.** Mock `../src/api/queries` and `expo-router` as `now.test.tsx` does, and spy on `Linking.openURL`.
   - `lists every live attribution`: with a mocked `useProviders` returning five entries whose attributions are distinct strings (`'Live A'` … `'Live E'`), each `'{name}: Live X'` line is on screen.
   - `falls back to the bundled list`: with `providers: [...BUNDLED_PROVIDERS]` and `query.status: 'error'`, all five `BUNDLED_PROVIDERS` attributions are on screen.
   - `cards in order`: the headers are, in order, "Where the data comes from", "Sensors vs reference stations", "How the number is made", "Made by AYERIQ AI LABS", "Help the network".
   - `says the number is from 15-minute readings`: text matching `/latest 15-minute readings, not CPCB's 24-hour average/` is present.
-  - `version`: with `APP_VERSION` mocked as `'1.0.0'`, the text `AirTruth 1.0.0 · open source` is present; with `null`, `AirTruth · open source`.
+  - `version`: with `APP_VERSION` mocked as `'1.0.0'`, the text `AirTruth 1.0.0 · open source` is present; with `null`, `AirTruth · open source`. `APP_VERSION` is a constant read at import, so mock `../src/platform/constants` with a getter over a variable the test sets.
   - `links`: pressing "CC BY-NC-SA 4.0", "MIT licence", "Privacy", "Report a problem" and "Host a monitor in your area" calls `openURL` with `DATA_LICENCE_URL`, `LICENCE_URL`, `PRIVACY_URL`, `reportProblemUrl('1.0.0')` and `HOST_URL`. Each chip has `accessibilityRole` `link`.
   - `a failed open`: when `openURL` rejects, "Could not open the link." appears.
   - `navigation`: "See the scale" pushes `/explainer`, and the gear ("Settings") pushes `/settings`.
 - [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/about.test.tsx`. Expected: FAIL on the missing text, because the placeholder renders.
-- [ ] **Step 3: Implement.** `Screen` with `title={t('tabs.about')}`, the version subtitle (D6) and the gear (D7). Inside it, a `ScrollView` of cards that reuses the surface and border tokens that Settings' sections use. The copy is the mockup's, plus D6 and D8. Each card title has `accessibilityRole="header"`. A `useState` holds the link error, which any chip's `onError` sets.
+- [ ] **Step 3: Implement.** Extract `Card` from `explainer.tsx` first, and run `__tests__/explainer.test.tsx`: it must pass unchanged. Then About: `Screen` with `title={t('tabs.about')}`, the version subtitle (D6) and the gear (D7). Inside it, a `ScrollView` of `Card`s. The copy is the mockup's, plus D6 and D8. Each card title has `accessibilityRole="header"`. A `useState` holds the link error, which any chip's `onError` sets.
 - [ ] **Step 4: Run** the About test, `__tests__/tabs.test.tsx` and `__tests__/i18n.test.ts`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(app): about screen with live attribution`.
 
@@ -110,16 +110,16 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   - Registrations untouched for 90 days are deleted.
   - Settings → Delete my alert registration deletes it, and the user can email for a copy of what is held.
   - Not directed at children under 18.
-  - Third parties, each with a link to its policy: OAQ (with its Google Cloud session service), Expo push, Cloudflare, OpenFreeMap. Google Maps applies only when that engine ships (Task 16b).
+  - Third parties, each with a link to its policy: OAQ (with its Google Cloud session service), Cloudflare, OpenFreeMap, and the push chain. The worker hands each push (its text includes the place label) to Expo's push service, which delivers it through Google's Firebase Cloud Messaging on Android, and through Apple's push service on iOS once that ships. Google Maps applies only when that engine ships (Task 16b).
   - No ads, analytics or crash reports in 1.0.
   - Grievance contact `privacy@ayeriq.com`, acknowledged within 72 hours, under the DPDP Act 2023.
   - Changes are dated at the top.
 
-  Plain sentences, no legal filler; the "last updated" date is the merge date.
+  Plain sentences, no legal filler; the "last updated" date is the merge date. Every page in `docs/site/` starts with front matter (`title:`), so Jekyll renders it with the theme layout.
 - [ ] **Step 2: Write `site.yml`.**
   - Triggers: `pull_request` and `push` to `main`, both with `paths: [docs/site/**, .github/workflows/site.yml]`, plus `workflow_dispatch`. `permissions: contents: read`.
   - Job `build`: `actions/checkout`, then `actions/jekyll-build-pages` with `source: docs/site` and `destination: _site`, then `actions/upload-artifact` of `_site`.
-  - Job `deploy` (`needs: build`, `if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`): it downloads the artifact. A step sets `has_token` from `secrets.CLOUDFLARE_API_TOKEN != ''`, and when there is no token it skips the next step with a notice. Then `cloudflare/wrangler-action` with `command: pages deploy _site --project-name airtruth-site --branch main` and the worker's wrangler version.
+  - Job `deploy` (`needs: build`, `if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`): it downloads the artifact. `if:` cannot read `secrets` directly, so the job sets `env: CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}`. A notice step runs when `env.CF_TOKEN == ''`, and the deploy step runs when `env.CF_TOKEN != ''`. Then `cloudflare/wrangler-action` with `command: pages deploy _site --project-name airtruth-site --branch main` and the worker's wrangler version.
   - Pin third-party actions by commit SHA with a version comment, as `ci.yml` pins `pnpm/action-setup`. First-party `actions/*` keep tags, as in `ci.yml`.
 - [ ] **Step 3: Verify the build.** Push the branch. Expected: the `site / build` check is green on the PR, and the artifact has `privacy-policy.html` and `licence.html`. The deploy job does not run on a PR.
 - [ ] **Step 4: Commit** `docs(docs): privacy policy, licence page and site workflow`.
