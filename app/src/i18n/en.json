@@ -420,6 +420,11 @@
   },
   "settings": {
     "title": "Settings",
-    "channelName": "Air quality alerts"
+    "channelName": "Air quality alerts",
+    "cancel": "Cancel",
+    "done": "Done",
+    "hours": "Hour",
+    "minutes": "Minutes",
+    "minute": ":{{mm}}"
   }
 }
