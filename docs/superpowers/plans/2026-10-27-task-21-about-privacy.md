@@ -143,3 +143,50 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 - [ ] **Step 2: Device check** on the owner's phone through Metro, with the current development build (no native change). About in light and dark: every link opens its target (`mailto:` opens the mail app), the gear opens Settings, "See the scale" opens the explainer, and the screen scrolls at the largest font.
 - [ ] **Step 3: Final review.** One fresh reviewer reads the whole branch. Fix each Critical or Important finding test-first, then record the outcomes in this file.
 - [ ] **Step 4: Open the PR** `feat(app): about screen, live attribution, privacy policy` (closes #26) with the owner actions listed. After the owner has done them, confirm that `https://airtruth.ayeriq.com/privacy-policy` returns 200 and note it on #26.
+
+## Implementation notes (27 October)
+
+Built natively and test-first in this worktree. Where the build differed from the text above, or added to it:
+
+- **`LinkChip` is `{ label, onPress }`, plus `openLink(url, onError)`.** "See the scale" is an in-app push on the same chip, so the chip takes a handler.
+- **"Help the network" has a body line** ("More monitors mean better readings for everyone nearby.") above its chip. A card holding only a chip read as a bare button.
+- **No GitHub Pages theme.** A theme's layout reads `site.github`, and the metadata plugin then asks the Pages API, which answers 403 for a repository with no Pages site, so the first PR build failed. `docs/site/_layouts/default.html` is a small layout of our own, light and dark.
+- **`url` and `baseurl` are set in `_config.yml`.** Without them the plugin fills both from the Pages API, so the build fails and the links point at github.io. The build job now fails if a `github.io` or `/airtruth/` path appears in `_site`.
+- **The test mocks `APP_VERSION`** with `Object.defineProperty` on a copy of the module. Babel's object spread reads a getter in an object literal only once.
+
+## Final review (27 October)
+
+A fresh reviewer read the whole branch and found no Critical issues. Each Important finding was fixed in one pass, the code ones test-first:
+
+| Item | Finding | Outcome |
+| ---- | ------- | ------- |
+| I1 | The metadata plugin filled `baseurl` from the Pages API, which failed the build and sent links to github.io | `url` and `baseurl` are set, and a build step checks the links |
+| I2 | The policy said location is never stored, but the first run saves "Home" | The policy (and spec §14) say so, and that the user can rename or delete it |
+| I3 | "None of them carries your location" was misleading | The policy now says coordinates are not sent, but the nearest monitor and the map tiles show roughly which area you are in |
+| I4 | `consentAt` and the server's alert state were missing (P5 and D4 were wrong) | Both are listed, and P5 and D4 are corrected |
+| I5 | The access right could not be used, because the app never shows the install id | The policy says Settings and Places show every field held, and that an email cannot be matched to a registration. Showing the id is left to 21b |
+| I6 | A failed link's message appeared at the top of the screen, out of sight | It shows in the card where the link was tapped (test RED→GREEN) |
+| I7 | The server's use of the IP address and its request logs were not mentioned | The policy names the rate limit and the logs. The log retention is checked at deploy (carried to 21b) |
+| M8 → Important | Stale GitHub Pages lines in the master plan (the CLAUDE.md plan-sync rule) | Updated |
+| M12 → Important | "OAQ Bengaluru: OAQ Bengaluru" on About, seen by every user | A network whose attribution is its name is named once (test RED→GREEN) |
+
+Deferred minors:
+- Now's Host link has no catch.
+- `PLAY_STORE_URL` is outside `links.ts`.
+- The policy date drifts if the merge slips.
+- The Actions allow-list.
+- The order of the email groups and the secrets.
+- The hard-coded ` ›`.
+- FCM auto-init (Task 19).
+- The rest are policy sentences that depend on later work and are carried to Task 21b in the master plan: erasure, `allowBackup`, the "Riya's school" example, "open source", and log retention.
+
+## Device check (27 October)
+
+Run on the owner's OnePlus (Android 13) with the current development build, reloaded through Metro; no new build was needed.
+
+- About renders as mocked in light and in dark.
+- Report a problem opens a Gmail draft with the version in the subject.
+- MIT licence, Privacy and Host a monitor open Chrome. The site does not resolve until the owner's Cloudflare actions are done.
+- See the scale opens the explainer, and the gear opens Settings.
+- One finding: "OAQ Bengaluru: OAQ Bengaluru", fixed in M12.
+- The largest-font check needs the owner, because the OnePlus refuses `font_scale` over adb.
