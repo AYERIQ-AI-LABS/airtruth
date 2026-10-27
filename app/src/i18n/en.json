@@ -424,6 +424,71 @@
     "done": "Done",
     "hours": "Hour",
     "minutes": "Minutes",
-    "minute": ":{{mm}}"
+    "minute": ":{{mm}}",
+    "open": "Settings",
+    "sections": {
+      "advice": "Advice",
+      "alerts": "Alerts",
+      "appearance": "Appearance",
+      "data": "Data & privacy"
+    },
+    "group": {
+      "label": "Default group",
+      "note": "Used on Now and in alerts"
+    },
+    "digest": {
+      "label": "Morning digest",
+      "noPlaces": "Add a place to get it in your digest"
+    },
+    "digestTime": "Digest time",
+    "threshold": {
+      "label": "Threshold alerts",
+      "note": "When a place crosses into"
+    },
+    "perPlace": {
+      "label": "Alerts per place",
+      "count": "{{on}} of {{total}} on",
+      "none": "No saved places",
+      "title": "Alerts per place",
+      "intro": "A push when a place crosses into {{band}}.",
+      "empty": "No saved places yet"
+    },
+    "notificationsOff": "Notifications are off for AirTruth.",
+    "openSettings": "Open settings",
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "mapEngine": {
+      "label": "Map engine",
+      "google": "Google",
+      "maplibre": "OpenStreetMap"
+    },
+    "language": {
+      "label": "Language",
+      "value": "English",
+      "note": "More languages in a later version"
+    },
+    "scale": {
+      "label": "AQI scale",
+      "value": "Indian (CPCB)",
+      "note": "US EPA scale coming in 1.1"
+    },
+    "clear": {
+      "label": "Clear cached data",
+      "title": "Clear cached data?",
+      "message": "Your places and settings stay. Readings download again.",
+      "confirm": "Clear",
+      "done": "Cached data cleared"
+    },
+    "unregister": {
+      "label": "Delete my alert registration",
+      "title": "Delete your alert registration?",
+      "message": "Your morning digest and place alerts turn off.",
+      "confirm": "Delete",
+      "done": "Alert registration deleted"
+    }
   }
 }

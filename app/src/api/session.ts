@@ -18,7 +18,8 @@ export interface Session {
   expiresAt: number;
 }
 
-const SESSION_KEY = 'session';
+/** The MMKV key of the cached OAQ session (Task 11). */
+export const SESSION_KEY = 'session';
 
 const HandshakeSchema = z.object({
   baseUrl: z.url({ protocol: /^https$/ }),

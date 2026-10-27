@@ -27,6 +27,7 @@ test('tokens are exactly the mockup values', () => {
     // Places' swipe-to-delete button (Task 15, D3).
     dangerBg: '#b42318',
     dangerText: '#ffffff',
+    dangerInk: '#ff6b6b',
   });
   expect(TOKENS.light).toEqual({
     bg: '#f4f5f8',
@@ -43,6 +44,7 @@ test('tokens are exactly the mockup values', () => {
     warnText: '#8a5200',
     dangerBg: '#b42318',
     dangerText: '#ffffff',
+    dangerInk: '#b42318',
   });
 });
 

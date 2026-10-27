@@ -260,3 +260,10 @@ test('the pinned row with a fix but no data yet says Loading', async () => {
   expect(within(pinned).getByText('Loading…')).toBeTruthy();
   expect(screen.queryByText('Finding your location…')).toBeNull();
 });
+
+// Task 18, D16: Settings is reached from a gear next to the Places title.
+test('the gear opens Settings', async () => {
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+  expect(mockPush).toHaveBeenCalledWith('/settings');
+});

@@ -1,0 +1,239 @@
+import '../src/i18n';
+
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { Alert, Linking, StyleSheet, type AlertButton } from 'react-native';
+
+import { requestNotificationPermission } from '../src/alerts/permissions';
+import { unregisterAlerts } from '../src/alerts/register';
+import { clearCachedData } from '../src/api/cache';
+import { availableEngines } from '../src/map/MapProvider';
+import { usePlaces, type NewPlace } from '../src/store/places';
+import { createSettingsStore, useSettings } from '../src/store/settings';
+import { storage } from '../src/store/storage';
+import { TOKENS } from '../src/theme/tokens';
+
+// Router screens load on first use; see layoutGate.test.tsx (Task 14).
+jest.setTimeout(20_000);
+
+// Task 18, Task 5: the Settings screen through the real router and stores. The
+// permission, the two alert and cache actions and the engine list are mocked.
+jest.mock('../src/alerts/permissions', () => ({
+  ALERTS_CHANNEL: 'alerts',
+  requestNotificationPermission: jest.fn(),
+}));
+jest.mock('../src/alerts/register', () => ({ unregisterAlerts: jest.fn(async () => undefined) }));
+jest.mock('../src/api/cache', () => ({ clearCachedData: jest.fn(async () => undefined) }));
+jest.mock('../src/map/MapProvider', () => ({
+  ...jest.requireActual('../src/map/MapProvider'),
+  availableEngines: jest.fn(() => ['maplibre']),
+}));
+
+const place = (name: string, alerts: boolean): NewPlace => ({
+  kind: 'point',
+  name,
+  lat: 28.6,
+  lon: 77.2,
+  alerts,
+});
+
+/** Presses the button whose text is `label` in the next Alert.alert, if any. */
+let answer: string | null = null;
+beforeEach(() => {
+  useSettings.setState({
+    onboarded: true,
+    group: 'general',
+    theme: 'dark',
+    digestEnabled: false,
+    digestTime: '07:30',
+    thresholdBand: 'very_poor',
+    mapEngine: undefined,
+  });
+  usePlaces.setState({ places: [], selectedKey: null });
+  jest.mocked(requestNotificationPermission).mockReset();
+  jest.mocked(clearCachedData).mockClear();
+  jest.mocked(unregisterAlerts).mockClear();
+  jest.mocked(availableEngines).mockReturnValue(['maplibre']);
+  answer = null;
+  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
+    buttons?.find((b) => b.text === answer)?.onPress?.();
+  });
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
+});
+afterEach(() => jest.restoreAllMocks());
+
+const open = () => renderRouter('./app', { initialUrl: '/settings' });
+const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+const radio = (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
+
+test('the four sections, in the mocked order', async () => {
+  await open();
+  const headers = screen.getAllByRole('header').map((h) => h.props.children as string);
+  // The screen title is the stack header's, not one of these.
+  expect(headers).toEqual(
+    expect.arrayContaining(['Advice', 'Alerts', 'Appearance', 'Data & privacy']),
+  );
+  const order = ['Advice', 'Alerts', 'Appearance', 'Data & privacy'].map((h) => headers.indexOf(h));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+test('the default group sheet writes the group', async () => {
+  await open();
+  await press('Default group, General, Used on Now and in alerts');
+  await radio('Asthma / COPD');
+  expect(useSettings.getState().group).toBe('asthma_copd');
+  expect(
+    screen.getByRole('button', { name: 'Default group, Asthma / COPD, Used on Now and in alerts' }),
+  ).toBeTruthy();
+});
+
+describe('Morning digest', () => {
+  const digest = () => screen.getByRole('switch', { name: 'Morning digest' });
+
+  test('on with permission granted turns the digest on', async () => {
+    jest.mocked(requestNotificationPermission).mockResolvedValue(true);
+    await open();
+    await fireEvent.press(digest());
+    expect(useSettings.getState().digestEnabled).toBe(true);
+    expect(digest().props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  test('denied keeps it off and offers the phone settings', async () => {
+    jest.mocked(requestNotificationPermission).mockResolvedValue(false);
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await open();
+    await fireEvent.press(digest());
+    expect(useSettings.getState().digestEnabled).toBe(false);
+    expect(screen.getByText('Notifications are off for AirTruth.')).toBeTruthy();
+    await press('Open settings');
+    expect(openSettings).toHaveBeenCalled();
+  });
+
+  test('off never asks', async () => {
+    useSettings.setState({ digestEnabled: true });
+    await open();
+    await fireEvent.press(digest());
+    expect(useSettings.getState().digestEnabled).toBe(false);
+    expect(requestNotificationPermission).not.toHaveBeenCalled();
+  });
+
+  test('on with no saved place says the digest needs one (D6)', async () => {
+    useSettings.setState({ digestEnabled: true });
+    await open();
+    expect(screen.getByText('Add a place to get it in your digest')).toBeTruthy();
+  });
+
+  test('with a place saved, that note is gone', async () => {
+    useSettings.setState({ digestEnabled: true });
+    usePlaces.getState().add(place('Home', false));
+    await open();
+    expect(screen.queryByText('Add a place to get it in your digest')).toBeNull();
+  });
+
+  test('the digest time row shows and writes the time', async () => {
+    await open();
+    await press('Digest time, 7:30 am');
+    await radio('6 am');
+    await radio(':45');
+    await press('Done');
+    expect(useSettings.getState().digestTime).toBe('06:45');
+    expect(screen.getByRole('button', { name: 'Digest time, 6:45 am' })).toBeTruthy();
+  });
+});
+
+test('the threshold sheet lists Poor, Very Poor and Severe and writes the band', async () => {
+  await open();
+  await press('Threshold alerts, Very Poor, When a place crosses into');
+  const options = screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel as string);
+  expect(options).toEqual(['Poor', 'Very Poor', 'Severe']);
+  await radio('Severe');
+  expect(useSettings.getState().thresholdBand).toBe('severe');
+});
+
+test('Alerts per place counts the places with alerts on', async () => {
+  usePlaces.getState().add(place('Home', true));
+  usePlaces.getState().add(place('School', false));
+  await open();
+  expect(screen.getByRole('button', { name: 'Alerts per place, 1 of 2 on' })).toBeTruthy();
+});
+
+test('the theme sheet switches the screen live and the choice persists', async () => {
+  await open();
+  const bg = () =>
+    StyleSheet.flatten(screen.getByTestId('settings').props.style).backgroundColor as string;
+  expect(bg()).toBe(TOKENS.dark.bg);
+  await press('Theme, Dark');
+  await radio('Light');
+  expect(useSettings.getState().theme).toBe('light');
+  expect(bg()).toBe(TOKENS.light.bg);
+  // A new store over the same MMKV stands in for the next launch.
+  expect(createSettingsStore(storage).getState().theme).toBe('light');
+});
+
+describe('Map engine (Task 16b)', () => {
+  test('is absent when the build has only MapLibre', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /^Map engine/ })).toBeNull();
+  });
+
+  test('with both engines, shows the resolved engine and writes the choice', async () => {
+    jest.mocked(availableEngines).mockReturnValue(['google', 'maplibre']);
+    await open();
+    await press('Map engine, Google');
+    await radio('OpenStreetMap');
+    expect(useSettings.getState().mapEngine).toBe('maplibre');
+    expect(screen.getByRole('button', { name: 'Map engine, OpenStreetMap' })).toBeTruthy();
+  });
+});
+
+test('Language and AQI scale only inform, with their notes (D10, D18)', async () => {
+  await open();
+  expect(
+    screen.getByLabelText('Language, English, More languages in a later version'),
+  ).toBeTruthy();
+  expect(
+    screen.getByLabelText('AQI scale, Indian (CPCB), US EPA scale coming in 1.1'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Language/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^AQI scale/ })).toBeNull();
+});
+
+test('there is no crash-reports row until a reporter ships (D11)', async () => {
+  await open();
+  expect(screen.queryByText(/Crash reports/)).toBeNull();
+});
+
+describe('Data & privacy', () => {
+  test('Clear cached data asks, clears, then says so', async () => {
+    answer = 'Clear';
+    await open();
+    await press('Clear cached data');
+    expect(Alert.alert).toHaveBeenCalled();
+    expect(clearCachedData).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Cached data cleared')).toBeTruthy();
+  });
+
+  test('Clear cached data cancelled clears nothing', async () => {
+    answer = 'Cancel';
+    await open();
+    await press('Clear cached data');
+    expect(clearCachedData).not.toHaveBeenCalled();
+  });
+
+  test('Delete my alert registration asks, deletes, then confirms', async () => {
+    answer = 'Delete';
+    await open();
+    const row = screen.getByRole('button', { name: 'Delete my alert registration' });
+    expect(within(row).getByText('Delete my alert registration')).toBeTruthy();
+    await press('Delete my alert registration');
+    expect(unregisterAlerts).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Alert registration deleted')).toBeTruthy();
+  });
+
+  test('Delete cancelled deletes nothing', async () => {
+    answer = 'Cancel';
+    await open();
+    await press('Delete my alert registration');
+    expect(unregisterAlerts).not.toHaveBeenCalled();
+  });
+});
