@@ -169,3 +169,40 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   Record the results in this file.
 - [ ] **Step 4: Final review.** One fresh reviewer reads the whole branch. Fix each Critical or Important finding test-first, then record the outcomes here.
 - [ ] **Step 5: Open the PR** `feat(app): share image and text` (closes #25).
+
+## Implementation notes (27 October)
+
+Built natively and test-first in this worktree. Where the build differed from the text above, or added to it:
+
+- **expo-sharing's config plugin is not added.** `expo install` suggests it, but it only sets up receiving shares from other apps (a share extension and intent filters), and it is off by default. Sending needs no plugin.
+- **No `jest.setup.js` mock.** react-native-view-shot imports under Jest without throwing.
+- **The dependency commit is `chore(app)`.** commitlint has no `build` type.
+- **Handlers return `void`.** RNTL 14 awaits a promise returned by `onPress`, and React Native ignores it anyway.
+- **The share file is named `AirTruth-AQI-<digits>.png` on Android** (view-shot's `fileName`). The owner saw view-shot's default "ReactNative-snapshot-image…" in the share sheet. iOS names the file with a random UUID.
+
+## Final review (27 October)
+
+A fresh reviewer read the whole branch and found no Critical issues. These findings were each fixed test-first in one pass:
+
+| Item | Finding | Outcome |
+| ---- | ------- | ------- |
+| I1 | The PNG had transparent rounded corners, which WhatsApp's JPEG re-encode turns black | The captured view is square and opaque, with the rounded card inside. On the device the PNG has a minimum alpha of 255 |
+| M1–M2 → Important | The fixed 640 px capture meant different things on Android and iOS, blurred a phone below 2x, and did nothing before layout | The card is captured at the phone's own density, with no size (D8) |
+| M3 → Important | A failed copy said "Try Copy text instead" | It now says "Could not copy the text." |
+| M4 → Important | TalkBack announced "Copied" twice, and VoiceOver never heard a failure | Every status is announced once, with no live region (D10) |
+| M5 → Important | D9 and D10 had drifted from the code | Both are amended |
+
+Deferred minors:
+- Stronger property assertions for the partial and capped text, a city example with a capped or partial reading, and a double-tap test that holds `shareImage` pending.
+- The unused `placeholders.share` key.
+- view-shot's cache cleaner deletes only its own "ReactNative-snapshot" files, so `AirTruth-AQI-*.png` files (about 55 KB each) stay in the app cache until Android trims it.
+
+## Device check (27 October)
+
+Run on the owner's OnePlus (Android 13) with the new development build (EAS `890743da`; iOS simulator compile check `31618b88` passed), reloaded through Metro.
+
+- The share screen renders a live Severe 442 reading as mocked: the monitor and city, the IST date and time, the band named, the headline and both footer lines.
+- "Copied" shows and stays, which confirms the D9 remount fix outside Jest.
+- The share sheet opens with the PNG. Pulled from the cache, it is 1008×689 px and fully opaque.
+- The owner checked the substitute share and the largest font.
+- WhatsApp is not on the device phone, so the WhatsApp share moved to Task 22's release checklist (owner).
