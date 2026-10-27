@@ -149,7 +149,7 @@ States:
 - A paragraph on sensor versus reference station accuracy.
 - AQI scale: the six CPCB bands with ranges and colours, and a note that the app computes AQI from concentrations.
 - Health advice sources.
-- Made by AYERIQ AI LABS, MIT licence, GitHub link, version, "Report a problem" (opens a GitHub issue template), privacy policy link.
+- Made by AYERIQ AI LABS, MIT licence, version, "Report a problem", privacy policy link. Until the owner decides whether the repository is public at 1.0, every link works without it: the licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com` (owner, 27 October; Task 21, D2). A GitHub link and the issue templates can follow from the site once the repository is public, with no app update.
 - "Host a monitor in your area" linking to OAQ's page.
 
 ### 7.7 First run
@@ -291,9 +291,9 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 
 ## 14. Privacy
 
-- Location is used on device to find the nearest monitor. It is kept in memory only, never written to storage, and approximate location is enough: the app accepts an approximate grant on Android and iOS and never asks to upgrade it (Task 13, D11). It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
+- Location is used on device to find the nearest monitor. It is kept in memory only, never written to storage (except the one position first run saves as "Home" when location is allowed, §7.7, which the user can rename or delete), and approximate location is enough: the app accepts an approximate grant on Android and iOS and never asks to upgrade it (Task 13, D11). It is sent nowhere unless the user turns on alerts, in which case the saved places go to the AirTruth worker: their rounded coordinates or station ids, and the labels the user gave them.
 - No analytics. Crash reporting is off by default; a Settings toggle can enable Sentry with no personal data. 1.0 ships no crash reporter, so Settings has no such row until one ships (owner, 27 October; Task 18, D11; #40).
-- The privacy policy is a page in the repo, published on GitHub Pages, and linked from both store listings and the About screen.
+- The privacy policy is a page in the repo (`docs/site/privacy-policy.md`), published on Cloudflare Pages at `https://airtruth.ayeriq.com/privacy-policy`, and linked from both store listings and the About screen. GitHub Pages cannot serve the private repository on the free plan, and the subdomain keeps the URL ours wherever the files move (owner, 27 October; Task 21, D1).
 
 ## 15. Open source and repository
 

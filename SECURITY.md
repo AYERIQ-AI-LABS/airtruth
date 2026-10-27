@@ -54,12 +54,13 @@ but we do say thank you publicly and promptly.
 ## What we protect
 
 - Alert registrations: an unguessable install id, a push token, a time zone,
-  digest time, threshold and places (station ids or coordinates rounded to
-  three decimals). Secrets are stored hashed. Registrations idle for 90 days
+  digest time, threshold and places (the labels the user gave them, and
+  station ids or coordinates rounded to three decimals). Secrets are stored hashed. Registrations idle for 90 days
   are deleted.
 - The OAQ API key: lives only in the worker as a secret, never in the app.
-- Nothing else. There are no accounts, no analytics and no third-party SDKs
-  beyond Expo, the map engines and the crash reporter (opt-in, off by default).
+- Nothing else. There are no accounts, no analytics, no crash reporter in 1.0
+  (#40) and no third-party SDKs beyond Expo and the map engines.
 
-The user-facing privacy policy is published from this repository before the
-store release (plan Task 21) and linked from the app's About screen.
+The user-facing privacy policy is written in `docs/site/privacy-policy.md`,
+published at <https://airtruth.ayeriq.com/privacy-policy> (plan Task 21) and
+linked from the app's About screen.
