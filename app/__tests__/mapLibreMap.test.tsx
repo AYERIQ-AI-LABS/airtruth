@@ -90,6 +90,40 @@ describe('MapLibreMap (Task 16, D7, D8, D15)', () => {
     ]);
   });
 
+  // R1, second device path: at font scale 1.35 Android recreated the activity and the
+  // markers lost their images again. Whether the native map reloads its style under
+  // the same React tree or the tree mounts afresh, each load ends with the images in
+  // the style: a reload without a style change remounts Images, and a fresh mount
+  // registers them on its own first load.
+  test('a style reload with no theme change, as after an activity recreation, re-adds the images', async () => {
+    const onPressStation = jest.fn();
+    await render(<MapLibreMap {...props({ onPressStation })} />);
+    const loaded = () =>
+      act(async () => {
+        (screen.getByTestId('maplibre-map').props.onDidFinishLoadingStyle as () => void)();
+      });
+    await loaded();
+    const before = imageMounts.count;
+    await loaded();
+    expect(imageMounts.count).toBe(before + 1);
+    expect(Object.keys(screen.getByTestId('maplibre-images').props.images).sort()).toEqual([
+      'circle-1',
+      'square-1',
+    ]);
+  });
+
+  test('a fresh mount registers the images with the names its layer uses', async () => {
+    const first = await render(<MapLibreMap {...props()} />);
+    await first.unmount();
+    const before = imageMounts.count;
+    await render(<MapLibreMap {...props()} />);
+    expect(imageMounts.count).toBe(before + 1);
+    const names = Object.keys(screen.getByTestId('maplibre-images').props.images).sort();
+    expect(names).toEqual(['circle-0', 'square-0']);
+    const shape = screen.getByTestId('maplibre-layer-markers').props.layout['icon-image'];
+    expect(shape.slice(3)).toEqual(['circle-0', 'square-0']);
+  });
+
   test('the stations source clusters at radius 40 over exactly the features passed in', async () => {
     await render(<MapLibreMap {...props()} />);
     const source = screen.getByTestId('maplibre-source-stations');
