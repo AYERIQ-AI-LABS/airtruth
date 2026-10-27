@@ -1,6 +1,7 @@
 import { BANDS, getAdvice } from '@airtruth/aqi';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import { useNowReading, type NowState } from '../src/hooks/useNowReading';
 import en from '../src/i18n/en.json';
@@ -35,6 +36,14 @@ jest.mock('../src/api/queries', () => ({
     providers: jest.requireActual('../src/api/providers').BUNDLED_PROVIDERS,
     query: {},
   }),
+}));
+
+// Round 2, C: with the contrast scrim off (Task 16 F2), a list's last row would sit
+// under the three-button navigation bar unless the screen pads the bottom inset.
+const mockInsets = { top: 0, right: 0, bottom: 34, left: 0 };
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => mockInsets,
 }));
 
 const RANGES = ['0–50', '51–100', '101–200', '201–300', '301–400', '401–500+'];
@@ -99,4 +108,10 @@ test("Now's AQI block opens the explainer", async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await fireEvent.press(screen.getByRole('button', { name: /^AQI 412, Severe/ }));
   expect(await screen.findAllByTestId('band-row')).toHaveLength(6);
+});
+
+test('the explainer keeps its last row clear of the navigation bar', async () => {
+  await renderRouter('./app', { initialUrl: '/explainer' });
+  const scroll = screen.getByTestId('explainer-scroll');
+  expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(24 + 34);
 });
