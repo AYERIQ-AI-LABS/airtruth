@@ -25,7 +25,7 @@ const APP_FILES = ['app/src/**/*.{ts,tsx}', 'app/app/**/*.{ts,tsx}'];
 const EXPO_ONLY_VIA_PLATFORM = {
   group: ['expo-*', 'expo-*/**', '!expo-router', '!expo-router/**'],
   message:
-    'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates, statusBar). expo-router is the one exception.',
+    'Import expo-* modules only through app/src/platform/ (location, notifications, crypto, secureStore, sharing, constants, updates, statusBar, navigationBar). expo-router is the one exception.',
 };
 const ZUSTAND_ONLY_IN_STORE = {
   group: ['zustand', 'zustand/**'],
