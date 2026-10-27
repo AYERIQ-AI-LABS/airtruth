@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +17,9 @@ import {
 import { APP_VERSION } from '../../src/platform/constants';
 import { useTheme } from '../../src/theme/useTheme';
 
+/** The cards with external links. */
+type CardKey = 'data' | 'made' | 'help';
+
 /**
  * About (spec §7.6, Task 21): attribution first, then how the number is made, then
  * who made the app. The networks come live from OAQ, with the bundled list as the
@@ -27,12 +30,20 @@ export default function AboutScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { providers } = useProviders();
-  const [linkFailed, setLinkFailed] = useState(false);
-  const open = (url: string) => () => {
-    setLinkFailed(false);
-    openLink(url, () => setLinkFailed(true));
+  // Which card's link failed: its message shows in that card, where the user tapped,
+  // since the lower cards are reached by scrolling (final review I6).
+  const [failedIn, setFailedIn] = useState<CardKey | null>(null);
+  const open = (card: CardKey, url: string) => () => {
+    setFailedIn(null);
+    openLink(url, () => setFailedIn(card));
   };
   const body = [styles.body, { color: colors.text }];
+  const failure = (card: CardKey): ReactNode =>
+    failedIn === card ? (
+      <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.text }]}>
+        {t('about.linkFailed')}
+      </Text>
+    ) : null;
   return (
     <Screen
       title={t('tabs.about')}
@@ -47,21 +58,20 @@ export default function AboutScreen() {
       }}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        {linkFailed ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.text }]}>
-            {t('about.linkFailed')}
-          </Text>
-        ) : null}
-        <Card title={t('about.dataTitle')}>
+        <Card title={t('about.dataTitle')} testID="about-data">
           <Text style={body}>{t('about.dataBody')}</Text>
           {providers.map((p) => (
             <Text key={p.id} style={body}>
-              {t('about.provider', { name: p.name, attribution: p.attribution })}
+              {/* OAQ's provisional entry repeats its name as its attribution (#50). */}
+              {p.attribution === p.name
+                ? p.name
+                : t('about.provider', { name: p.name, attribution: p.attribution })}
             </Text>
           ))}
           <View style={styles.chips}>
-            <LinkChip label={t('about.dataLicence')} onPress={open(DATA_LICENCE_URL)} />
+            <LinkChip label={t('about.dataLicence')} onPress={open('data', DATA_LICENCE_URL)} />
           </View>
+          {failure('data')}
         </Card>
         <Card title={t('about.sensorsTitle')}>
           <Text style={body}>{t('about.sensorsBody')}</Text>
@@ -73,19 +83,24 @@ export default function AboutScreen() {
             <LinkChip label={t('about.scale')} onPress={() => router.push('/explainer')} />
           </View>
         </Card>
-        <Card title={t('about.madeTitle')}>
+        <Card title={t('about.madeTitle')} testID="about-made">
           <Text style={body}>{t('about.madeBody')}</Text>
           <View style={styles.chips}>
-            <LinkChip label={t('about.mit')} onPress={open(LICENCE_URL)} />
-            <LinkChip label={t('about.privacy')} onPress={open(PRIVACY_URL)} />
-            <LinkChip label={t('about.report')} onPress={open(reportProblemUrl(APP_VERSION))} />
+            <LinkChip label={t('about.mit')} onPress={open('made', LICENCE_URL)} />
+            <LinkChip label={t('about.privacy')} onPress={open('made', PRIVACY_URL)} />
+            <LinkChip
+              label={t('about.report')}
+              onPress={open('made', reportProblemUrl(APP_VERSION))}
+            />
           </View>
+          {failure('made')}
         </Card>
         <Card title={t('about.helpTitle')}>
           <Text style={body}>{t('about.helpBody')}</Text>
           <View style={styles.chips}>
-            <LinkChip label={t('about.host')} onPress={open(HOST_URL)} />
+            <LinkChip label={t('about.host')} onPress={open('help', HOST_URL)} />
           </View>
+          {failure('help')}
         </Card>
       </ScrollView>
     </Screen>
@@ -96,5 +111,5 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 24 },
   body: { fontSize: 15, lineHeight: 21 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  error: { fontSize: 14, marginTop: 12 },
+  error: { fontSize: 14, marginTop: 4 },
 });

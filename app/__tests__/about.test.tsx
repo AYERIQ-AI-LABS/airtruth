@@ -1,6 +1,6 @@
 import '../src/i18n';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import AboutScreen from '../app/(tabs)/about';
@@ -57,10 +57,13 @@ test('lists every live attribution', async () => {
   }
 });
 
+// useProviders itself falls back on a failed fetch (api.test.ts); this checks that About
+// renders the bundled list it then returns.
 test('falls back to the bundled list', async () => {
   await show([...BUNDLED_PROVIDERS], 'error');
   for (const p of BUNDLED_PROVIDERS) {
-    expect(screen.getByText(`${p.name}: ${p.attribution}`)).toBeTruthy();
+    const line = p.attribution === p.name ? p.name : `${p.name}: ${p.attribution}`;
+    expect(screen.getByText(line)).toBeTruthy();
   }
 });
 
@@ -116,6 +119,35 @@ test('a link that cannot open says so', async () => {
   await show([...BUNDLED_PROVIDERS]);
   await fireEvent.press(screen.getByRole('link', { name: 'Report a problem' }));
   await waitFor(() => expect(screen.getByText('Could not open the link.')).toBeTruthy());
+});
+
+// The lower cards are reached by scrolling, so a message at the top would be off
+// screen (final review I6): it shows in the card whose link failed.
+test('the message shows in the card whose link failed', async () => {
+  open.mockRejectedValue(new Error('no handler'));
+  await show([...BUNDLED_PROVIDERS]);
+  await fireEvent.press(screen.getByRole('link', { name: 'Report a problem' }));
+  const made = screen.getByTestId('about-made');
+  await waitFor(() => expect(within(made).getByText('Could not open the link.')).toBeTruthy());
+  expect(
+    within(screen.getByTestId('about-data')).queryByText('Could not open the link.'),
+  ).toBeNull();
+});
+
+test('the message clears when a link then opens', async () => {
+  open.mockRejectedValueOnce(new Error('no handler'));
+  await show([...BUNDLED_PROVIDERS]);
+  await fireEvent.press(screen.getByRole('link', { name: 'Report a problem' }));
+  await waitFor(() => expect(screen.getByText('Could not open the link.')).toBeTruthy());
+  await fireEvent.press(screen.getByRole('link', { name: 'Privacy' }));
+  expect(screen.queryByText('Could not open the link.')).toBeNull();
+});
+
+// OAQ's provisional entry repeats its name as its attribution (#50).
+test('a network whose attribution is its name is named once', async () => {
+  await show([{ id: 'oaq', name: 'OAQ Bengaluru', attribution: 'OAQ Bengaluru' }]);
+  expect(screen.getByText('OAQ Bengaluru')).toBeTruthy();
+  expect(screen.queryByText('OAQ Bengaluru: OAQ Bengaluru')).toBeNull();
 });
 
 test('See the scale opens the explainer', async () => {
