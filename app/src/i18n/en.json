@@ -363,6 +363,7 @@
     "title": "Share",
     "dialogTitle": "Share this reading",
     "cityName": "{{city}} (city average)",
+    "subject": "{{name}} · {{when}}",
     "partial": "Partial reading",
     "bandPartial": "{{band}}, partial reading",
     "text": "{{name}}: AQI {{aqi}} ({{band}}) at {{when}}. {{headline}} Shared via AirTruth, data by OAQ.",

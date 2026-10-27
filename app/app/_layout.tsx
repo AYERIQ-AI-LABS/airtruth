@@ -37,7 +37,8 @@ function Root() {
             <Stack.Screen name="settings/index" />
             <Stack.Screen name="settings/place-alerts" />
             <Stack.Screen name="explainer" />
-            <Stack.Screen name="share" />
+            {/* A modal over Now (Task 20, D9); its options live here, as Search's do. */}
+            <Stack.Screen name="share" options={{ presentation: 'modal', headerShown: true }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboarded} redirectTo="/">
             <Stack.Screen name="onboarding" />

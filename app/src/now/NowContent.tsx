@@ -39,6 +39,7 @@ import {
 } from '../hooks/useNowReading';
 import { PlacesFullError, usePlaces, type NewPlace } from '../store/places';
 import { placeSummary } from '../places/text';
+import { canShare } from '../share/content';
 import { useSettings } from '../store/settings';
 import { useTheme } from '../theme/useTheme';
 import {
@@ -331,7 +332,9 @@ function headerFor(t: ReturnType<typeof useTranslation>['t'], state: DataState) 
       return {
         title,
         subtitle: stationLine(t, state.station, state.distanceKm, state.ageMinutes),
-        shareable: true,
+        // One rule with the share screen, so the button never opens "Nothing to share"
+        // (Task 20, D13).
+        shareable: canShare(state),
       };
     case 'no_reading':
       return {
@@ -349,7 +352,7 @@ function headerFor(t: ReturnType<typeof useTranslation>['t'], state: DataState) 
               t('now.separator'),
             )
           : state.city,
-        shareable: state.average !== null,
+        shareable: canShare(state),
       };
     case 'no_monitor':
       return { title, subtitle: null, shareable: false };

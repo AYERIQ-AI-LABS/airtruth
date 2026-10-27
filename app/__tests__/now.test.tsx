@@ -263,6 +263,12 @@ test('the share button opens /share', async () => {
   expect(mockPush).toHaveBeenCalledWith('/share');
 });
 
+// Share and Now use one rule, so the button never opens "Nothing to share" (Task 20, D13).
+test('no share button for a reading with no readable time', async () => {
+  await show({ ...stateFor([crri()]), ageMinutes: Infinity } as NowState);
+  expect(screen.queryByRole('button', { name: 'Share this reading' })).toBeNull();
+});
+
 // --- no reading (Review Focus 2) ---------------------------------------------------
 
 test('renders "No reading" when aqi is null, never 0 or Good', async () => {
