@@ -100,7 +100,7 @@ Layout approved as "advice first":
 - Advice card, the main content: group chips (General, Children, Asthma/COPD, Elderly, Heart, Pregnant) with the user's default pre-selected; then Mask, Outdoors, Indoors, Watch for, each one or two lines (Watch for up to three, since it lists every symptom the source names). Below it, one line: "General guidance, not medical advice. Source: [name]."
 - Three tiles: PM2.5, PM10 (or the next available pollutant), and trend arrow: the latest reading versus the reading three hours before it. A city average has no tiles, since a mean of stations has no per-pollutant values (Task 14, D13).
 - Pull to refresh. An "updated at" line in the header, worded "Checked at 7:14 am" from the fetch time, naming any network that sent no new data (Task 14, D9). Clock times are IST, as on Trend.
-- Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in.
+- Share button in the header: renders the AQI block and advice headline as an image with AirTruth and OAQ attribution baked in. The card and the copied text name the monitor and its city (or "{city} (city average)"), never the user's own label for the place, and give the reading's IST date and time; the footer reads "AirTruth · free on Google Play" (no URL: airtruth.in is unregistered and a shared image cannot be recalled) and "Data: OAQ, {networks}" (owner, 27 October; Task 20, D1–D2).
 
 States:
 
@@ -277,7 +277,7 @@ All my calls, chosen to match the owner's existing TypeScript and React work:
 - **TanStack Query** for all API fetching and caching. **Zustand** with MMKV persistence for places, settings and cached readings.
 - **Two map engines behind one abstraction** (owner's direction, 22 October): **Google Maps** via react-native-maps and **MapLibre React Native** with OpenFreeMap's keyless OpenStreetMap vector tiles. The official store build includes a restricted Google Maps key, defaults to Google, and offers a Settings toggle to OpenStreetMap; a build without a key (any community build) gets MapLibre only. Both engines render the same GeoJSON features so markers, colours and stale opacity are identical. OpenStreetMap attribution is shown when MapLibre is active; Google's SDK shows its own. Details in the technology document, ADR-2.
 - **react-native-svg** for the trend chart and the colour bar, drawn by hand rather than a charting library, to keep the bundle small and the design controlled.
-- **expo-location**, **expo-notifications**, **react-native-view-shot** for share images, **i18next** with **react-i18next** for languages.
+- **expo-location**, **expo-notifications**, **react-native-view-shot** for share images (with **expo-sharing** for the share sheet and **expo-clipboard** for "Copy text"), **i18next** with **react-i18next** for languages.
 - Widgets: **react-native-android-widget** for Android; iOS via a WidgetKit extension added with a config plugin (the community `@bacons/apple-targets` or equivalent, evaluated at build time). This is the one area that needs native code and the riskiest item in the plan; it is built last.
 - Testing: **Jest** with React Native Testing Library for unit and component tests. The AQI computation, validity rules, nearest-monitor logic, and best-window logic have thorough unit tests. **Maestro** for a smoke flow on both platforms in CI.
 - Worker: TypeScript on Cloudflare Workers with **Hono**, tested with Vitest and Miniflare.
