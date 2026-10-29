@@ -4,7 +4,7 @@ title: Privacy policy
 
 # AirTruth privacy policy
 
-Last updated: 27 October 2026
+Last updated: 29 October 2026
 
 ## Who we are
 
@@ -19,7 +19,7 @@ AirTruth is a free air quality app for India, made by AYERIQ AI LABS. It has no 
 - **An install id**: a random number that identifies this installation of the app, not you.
 - **The app's signed configuration**, which the app downloads.
 
-You can clear the cached data in Settings → Clear cached data. Uninstalling the app removes everything on this list.
+You can clear the cached data in Settings → Clear cached data. Uninstalling the app removes everything on this list. Android does not back up the app's data.
 
 ## What leaves your phone and when
 
@@ -29,7 +29,7 @@ You can clear the cached data in Settings → Clear cached data. Uninstalling th
 - the AirTruth server on Cloudflare;
 - OpenFreeMap, for the map tiles.
 
-Like any request on the internet, each one carries your phone's IP address. None of them contains your coordinates. But the app asks for the readings of the monitor nearest you and for the map tiles around you, so these services can tell roughly which area you are in. The AirTruth server also uses your IP address to limit abuse, and Cloudflare keeps the server's request logs for a few days.
+Like any request on the internet, each one carries your phone's IP address. None of them contains your coordinates. But the app asks for the readings of the monitor nearest you and for the map tiles around you, so these services can tell roughly which area you are in. The AirTruth server also uses your IP address to limit abuse, and Cloudflare keeps the server's request logs for up to 7 days.
 
 **Only if you turn on alerts** (the morning digest or a place's alerts), the app sends these details to the AirTruth server:
 
@@ -37,7 +37,7 @@ Like any request on the internet, each one carries your phone's IP address. None
 - your time zone and digest time, and whether the digest is on;
 - the alert level you chose (Poor, Very Poor or Severe);
 - the time you turned alerts on, as the record of your consent;
-- for each saved place: the name you gave it (such as "Home" or "Riya's school"), whether its alerts are on, and either its position rounded to about 110 metres or the id of the monitor you saved.
+- for each saved place: a random id the app gives it, the name you gave it (such as "Home" or "Office"), whether its alerts are on, and either its position rounded to about 110 metres or the network and id of the monitor you saved.
 
 The place names appear in the pushes you receive. Turning alerts on is your consent to this. Nothing on this list is sent while alerts are off.
 
@@ -54,7 +54,7 @@ A registration that the app has not updated for 90 days is deleted from the serv
 ## Your rights
 
 - **Erasure.** Settings → Delete my alert registration deletes your registration from the server at once and turns your alerts off.
-- **Access and correction.** The server holds exactly the details listed above, and the app's Settings and Places show every one of them, where you can also change them. The server knows your installation only by its random install id, never by your name or email, so we cannot match an email to a registration. For any question about your data, email [privacy@ayeriq.com](mailto:privacy@ayeriq.com).
+- **Access and correction.** The server holds exactly the details listed above, and the app's Settings and Places show every one of them, where you can also change them. The server knows your installation only by its random install id, never by your name or email. While alerts are on, Settings → Data & privacy shows it as "Your alert id". To get a copy of what the server holds about you, email [privacy@ayeriq.com](mailto:privacy@ayeriq.com) and quote that id, and we will send it to you.
 
 ## Children
 
@@ -65,6 +65,7 @@ AirTruth is not directed at children under 18, and it collects no information ab
 - **[OAQ](https://oaq.notf.in/)** provides the air quality data, and its session service runs on [Google Cloud](https://cloud.google.com/terms/cloud-privacy-notice).
 - **[Cloudflare](https://www.cloudflare.com/privacypolicy/)** hosts the AirTruth server and this site.
 - **[OpenFreeMap](https://openfreemap.org/)** serves the map tiles.
+- **Email.** Messages to [airtruth@ayeriq.com](mailto:airtruth@ayeriq.com) or [privacy@ayeriq.com](mailto:privacy@ayeriq.com) are received and stored by [Zoho Mail](https://www.zoho.com/privacy.html).
 - **Push delivery.** When alerts are on, the AirTruth server hands each push, including its text, to [Expo's push service](https://expo.dev/privacy). Expo delivers it through [Google's Firebase Cloud Messaging](https://firebase.google.com/support/privacy) on Android, and through [Apple's push service](https://www.apple.com/legal/privacy/) on iOS.
 
 ## Crash reports
