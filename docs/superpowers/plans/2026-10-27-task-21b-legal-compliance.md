@@ -225,3 +225,14 @@ Deferred minors:
 - The via-version test checks only the first installed copy.
 - The alert id copy has no catch.
 - The device check is pending on the owner's phone.
+
+## Device check (29 October)
+
+Run on the owner's OnePlus (Android 13) with the current development build, reloaded through Metro:
+
+- About shows "AirTruth 1.0.0 · MIT licensed" and "Free. No ads, no tracking. MIT licensed.", and the Terms and Open-source licences chips wrap cleanly.
+- MIT licence opens the live site's licence page in Chrome.
+- The licences screen lists 568 libraries, Android libraries first. A row expands to its full licence text, readable in light and dark. Search for "SVG" finds `react-native-svg` (MIT). Source opens the browser.
+- Settings hides "Your alert id" while every alert is off and shows it with the digest on. A tap copies it.
+- One finding: as the row's value, the 32-character id squeezed the label into a one-letter column. It now goes under the label (test RED→GREEN, 1159 app tests).
+- Not checked: the largest font (OnePlus refuses `font_scale` over adb; owner) and `allowBackup` (needs the next development build).
