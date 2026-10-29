@@ -129,7 +129,7 @@ Not used. GitHub Pages cannot serve this repository while it is private on
 the free plan, so the public site (`docs/site/`: privacy policy and licences)
 is deployed to the Cloudflare Pages project `airtruth-site` by
 `.github/workflows/site.yml` and served at `https://airtruth.ayeriq.com`
-(Task 21, D1). That needs, once:
+(Task 21, D1). It went live on 29 October 2026. It needed, once:
 
 - the Pages project `airtruth-site` (production branch `main`) and an API token
   with _Account → Cloudflare Pages → Edit_;
