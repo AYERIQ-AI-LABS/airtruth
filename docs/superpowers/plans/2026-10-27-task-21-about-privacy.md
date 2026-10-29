@@ -16,7 +16,7 @@ Baseline: `main` at `14f3486`. Branch `feat/app-about-privacy`, worktree `.claud
 
 1. **P1: the bundled fallback already exists.** `BUNDLED_PROVIDERS` and `mergeProviders` in `app/src/api/providers.ts` (Task 11) give one entry per provider in `PROVIDERS` order. `useProviders()` returns them when the query has no data. The live file lists only cpcb, airnet and aurassure (25 October); airview and oaq are provisional strings until OAQ answers (#50). The master plan's `providers-fallback.json` would be a second copy.
 2. **P2: GitHub Pages cannot serve this repository.** It is private on the free org plan, and `GET /repos/…/pages` returns 404. Whether it goes public at 1.0 is undecided (owner, 27 October).
-3. **P3: ayeriq.com's DNS is on NS1 (`dns1.p01.nsone.net`), and its mail goes to Google Workspace.** A CNAME for `airtruth` can be added there, and the Workspace groups in Task 21b's contacts can be created.
+3. **P3: ayeriq.com's DNS is on NS1 (`dns1.p01.nsone.net`), and its mail goes to Google Workspace.** A CNAME for `airtruth` can be added there, and the Workspace groups in Task 21b's contacts can be created. (Changed 29 October: the domain's mail moved to Zoho Mail; see owner action 4.)
 4. **P4: what leaves the phone today, without alerts.** OAQ feed requests go to `oaq.notf.in` and to OAQ's session service on Google Cloud (`us-central1-oaqdms.cloudfunctions.net`). Map tiles come from `tiles.openfreemap.org`, and the worker on Cloudflare serves the remote config and session signatures. Each request carries the phone's IP address, as any web request does, but none of them carries the location.
 5. **P5: what leaves with alerts on (Task 8's `RegistrationSchema`, which Task 19 sends).** The install id, the Expo push token, the time zone, the digest time and on/off, the threshold band, and for each place its key, its label, its alerts flag, and either its coordinates rounded to 3 decimals (about 110 m) or its provider and station id. (Corrected by the final review: `RegistrationSchema` also requires `consentAt`, which the worker stores as `registrations.consent_at`; the server also keeps a secret hash, `last_digest_date`, and per place `last_band` and `last_push_at`. The policy lists them.)
 6. **P6: `SECURITY.md` still says there is a crash reporter, "opt-in, off by default".** 1.0 ships none (owner, 27 October; #40).
@@ -39,11 +39,13 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 | D9 | Link chips | A `LinkChip` (Pressable, `accessibilityRole="link"`, at least 44 pt tall, the label followed by ` ›`) that calls `Linking.openURL`. A rejected open is caught and shows "Could not open the link." under the card. |
 | D10 | Deploy without secrets | `site.yml` builds on every PR and push touching `docs/site/**` or the workflow, so CI proves the Jekyll build. The deploy job runs only on a push to `main`, and only when `CLOUDFLARE_API_TOKEN` is set, so the workflow stays green before the owner adds the secrets. |
 
-**Owner actions** (tracked on #26; the PR can merge before them, but the URL resolves only after them):
+**Owner actions** (tracked on #26; the PR can merge before them, but the URL resolves only after them). All four were done by 29 October:
 1. In Cloudflare, create the Pages project `airtruth-site` (production branch `main`), and an API token with *Account → Cloudflare Pages → Edit*.
 2. Add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 3. In the project's Custom domains, add `airtruth.ayeriq.com`, then add the CNAME `airtruth` → `airtruth-site.pages.dev` in ayeriq.com's DNS.
-4. Create the Workspace groups `airtruth@ayeriq.com` and `privacy@ayeriq.com`. They are already on the Task 22 checklist, but Report a problem uses the first one.
+4. ~~Create the Workspace groups `airtruth@ayeriq.com` and `privacy@ayeriq.com`.~~ Changed 29 October (owner): ayeriq.com's mail moved from Google Workspace to Zoho Mail. One mailbox, `hello@ayeriq.com`, has `airtruth@ayeriq.com` and `privacy@ayeriq.com` as aliases, and a test message to each arrived. MX, SPF, DKIM (selector `zmail`) and DMARC are set in ayeriq.com's DNS.
+
+The first deploy (29 October, run 40837252814) serves `/`, `/privacy-policy` and `/licence` at `https://airtruth.ayeriq.com` with HTTP 200, and plain HTTP redirects to HTTPS.
 
 ## Review Focus
 
