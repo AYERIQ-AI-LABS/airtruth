@@ -24,7 +24,7 @@ The health advice in AirTruth is general guidance, taken from CPCB's health stat
 
 ## The app's code
 
-AirTruth's code is MIT licensed (see [Licences](licence)). The app also includes open-source software under its own licences, and lists each library with its licence text under About → Open-source licences.
+AirTruth's code is MIT licensed (see [Licences](licence)). The app also includes open-source software under its own licences, and lists each library with its licence under About → Open-source licences.
 
 ## Your data
 

@@ -54,7 +54,7 @@ interface Manifest {
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
-const LICENCE_FILE = /^(licen[cs]e|copying)([.-].*)?$/i;
+const LICENCE_FILE = /^(un)?(licen[cs]e|copying)([.-].*)?$/i;
 
 export function toPosix(path: string): string {
   return path.replace(/\\/g, '/');
@@ -125,20 +125,55 @@ function textKey(text: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
+/** Every licence file, joined: a dual-licensed package ships one per licence. */
 function licenceText(fs: LicenceFs, dir: string): string | null {
-  const file = fs
+  const parts = fs
     .readdir(dir)
     .filter((f) => LICENCE_FILE.test(f))
-    .sort()[0];
-  const raw = file === undefined ? null : fs.readFile(`${dir}/${file}`);
-  return raw === null ? null : raw.replace(/\r\n?/g, '\n').trim() || null;
+    .sort()
+    .map((f) => (fs.readFile(`${dir}/${f}`) ?? '').replace(/\r\n?/g, '\n').trim())
+    .filter((t) => t !== '');
+  return parts.length === 0 ? null : parts.join('\n\n');
 }
 
+/**
+ * Evaluates an SPDX expression against the allowlist: parentheses group, AND
+ * binds tighter than OR, and `X WITH exception` counts as X. Anything that does
+ * not parse is not allowed (final review I1).
+ */
 export function isAllowed(license: string): boolean {
-  return license
-    .replace(/[()]/g, '')
-    .split(' OR ')
-    .some((term) => term.split(' AND ').every((id) => ALLOWED_LICENCES.includes(id.trim())));
+  const tokens = license.match(/\(|\)|[^\s()]+/g) ?? [];
+  let at = 0;
+  const isOp = (word: string) => tokens[at]?.toUpperCase() === word;
+  // Each returns null when the expression does not parse.
+  const factor = (): boolean | null => {
+    const token = tokens[at++];
+    if (token === undefined || token === ')') return null;
+    if (token === '(') {
+      const inner = expr();
+      return tokens[at++] === ')' ? inner : null;
+    }
+    if (isOp('WITH')) at += 2;
+    return ALLOWED_LICENCES.includes(token);
+  };
+  const chain = (
+    word: string,
+    next: () => boolean | null,
+    join: (a: boolean, b: boolean) => boolean,
+  ) => {
+    let ok = next();
+    while (ok !== null && isOp(word)) {
+      at++;
+      const right = next();
+      ok = right === null ? null : join(ok, right);
+    }
+    return ok;
+  };
+  const term = () => chain('AND', factor, (a, b) => a && b);
+  function expr(): boolean | null {
+    return chain('OR', term, (a, b) => a || b);
+  }
+  return expr() === true && at === tokens.length;
 }
 
 function compareVersions(a: string, b: string): number {

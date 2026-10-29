@@ -291,6 +291,10 @@ test('the allowlist reports copyleft and unknown licences', () => {
     '(BSD-3-Clause OR GPL-2.0)',
     'MIT OR Apache-2.0',
     'MIT AND GPL-2.0',
+    // Final review I1: parentheses group, and AND binds tighter than OR.
+    'GPL-3.0 AND (MIT OR Apache-2.0)',
+    '(MIT OR GPL-2.0) AND GPL-3.0',
+    '(MIT',
   ];
   const pkgs = licences.map((license, i) => ({
     name: `p${i}`,
@@ -305,5 +309,25 @@ test('the allowlist reports copyleft and unknown licences', () => {
     'GPL-3.0',
     'UNKNOWN',
     'MIT AND GPL-2.0',
+    'GPL-3.0 AND (MIT OR Apache-2.0)',
+    '(MIT OR GPL-2.0) AND GPL-3.0',
+    '(MIT',
   ]);
+});
+
+// Final review I5: an Unlicense file is found, and a dual-licensed package that
+// ships one file per licence keeps both notices.
+test('licence texts: UNLICENSE and one file per licence', () => {
+  const fs = makeFs({ dependencies: { a: 'a@1.0.0', b: 'b@1.0.0' } }, [
+    { name: 'a', version: '1.0.0', files: { UNLICENSE: 'Public domain text' } },
+    {
+      name: 'b',
+      version: '1.0.0',
+      files: { 'LICENSE-MIT': 'MIT notice', 'LICENSE-APACHE': 'Apache notice' },
+    },
+  ]);
+  const { packages, texts } = collectLicences(APP, fs).file;
+  const text = (name: string) => texts[packages.find((e) => e.name === name)?.text ?? ''];
+  expect(text('a')).toBe('Public domain text');
+  expect(text('b')).toBe(['Apache notice', 'MIT notice'].join('\n\n'));
 });
