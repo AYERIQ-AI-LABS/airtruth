@@ -9,6 +9,7 @@ AirTruth tells you how clean the air is where you are right now, what that level
 The readings come from [OAQ](https://oaq.notf.in/), India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure, and from the monitoring networks it brings together.
 
 - [Privacy policy](privacy-policy)
+- [Terms of use](terms)
 - [Licences](licence)
 
 Questions or a problem with the app: [airtruth@ayeriq.com](mailto:airtruth@ayeriq.com).

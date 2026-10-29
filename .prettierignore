@@ -16,3 +16,5 @@ docs/superpowers/
 docs/tech/
 CODE_OF_CONDUCT.md
 LICENSE
+# Generated; licenses:check compares it byte for byte (Task 21b, D6).
+app/src/data/licenses.json

@@ -17,6 +17,7 @@ import { Switch } from '../../src/components/Switch';
 import { TimePicker } from '../../src/components/TimePicker';
 import { digestTimeText } from '../../src/format';
 import { availableEngines, resolveEngine, type MapEngine } from '../../src/map/MapProvider';
+import { copyText } from '../../src/platform/share';
 import { usePlaces } from '../../src/store/places';
 import { useSettings, type ThresholdBand } from '../../src/store/settings';
 import { storage } from '../../src/store/storage';
@@ -47,6 +48,7 @@ export default function SettingsScreen() {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirming, setConfirming] = useState<DataAction | null>(null);
   const [done, setDone] = useState<DataAction | null>(null);
+  const [copied, setCopied] = useState(false);
   const close = () => setSheet(null);
 
   const engines = availableEngines();
@@ -147,6 +149,17 @@ export default function SettingsScreen() {
             note={doneNote('clear')}
             onPress={() => setConfirming('clear')}
           />
+          {/* The install id, while alerts are on, so an access request can name the
+              registration (Task 21b, D3). */}
+          {settings.digestEnabled || alertsOn > 0 ? (
+            <Row
+              label={t('settings.alertId.label')}
+              // Under the label, not as the value: 32 characters at the right squeezed
+              // the label into a one-letter column (device check).
+              note={`${settings.installId}\n${t(copied ? 'settings.alertId.copied' : 'settings.alertId.note')}`}
+              onPress={() => void copyText(settings.installId).then(() => setCopied(true))}
+            />
+          ) : null}
           <Row
             label={t('settings.unregister.label')}
             note={doneNote('unregister')}

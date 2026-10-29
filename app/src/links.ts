@@ -3,6 +3,7 @@
 export const SITE_URL = 'https://airtruth.ayeriq.com';
 export const PRIVACY_URL = `${SITE_URL}/privacy-policy`;
 export const LICENCE_URL = `${SITE_URL}/licence`;
+export const TERMS_URL = `${SITE_URL}/terms`;
 export const DATA_LICENCE_URL = 'https://creativecommons.org/licenses/by-nc-sa/4.0/';
 /** OAQ's page for hosting a monitor (spec §7.6). */
 export const HOST_URL = 'https://oaq.notf.in/own';

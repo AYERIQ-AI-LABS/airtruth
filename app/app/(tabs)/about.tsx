@@ -13,6 +13,7 @@ import {
   LICENCE_URL,
   PRIVACY_URL,
   reportProblemUrl,
+  TERMS_URL,
 } from '../../src/links';
 import { APP_VERSION } from '../../src/platform/constants';
 import { useTheme } from '../../src/theme/useTheme';
@@ -88,6 +89,8 @@ export default function AboutScreen() {
           <View style={styles.chips}>
             <LinkChip label={t('about.mit')} onPress={open('made', LICENCE_URL)} />
             <LinkChip label={t('about.privacy')} onPress={open('made', PRIVACY_URL)} />
+            <LinkChip label={t('about.terms')} onPress={open('made', TERMS_URL)} />
+            <LinkChip label={t('about.licences')} onPress={() => router.push('/licenses')} />
             <LinkChip
               label={t('about.report')}
               onPress={open('made', reportProblemUrl(APP_VERSION))}
