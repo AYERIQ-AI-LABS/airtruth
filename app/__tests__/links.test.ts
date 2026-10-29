@@ -6,9 +6,14 @@ import {
   reportProblemUrl,
   SITE_URL,
   SUPPORT_EMAIL,
+  TERMS_URL,
 } from '../src/links';
 
 describe('links', () => {
+  it('puts the terms on our own site (Task 21b, D14)', () => {
+    expect(TERMS_URL).toBe('https://airtruth.ayeriq.com/terms');
+  });
+
   it('reports a problem by email, with the version in the subject', () => {
     expect(reportProblemUrl('1.0.0')).toBe(
       'mailto:airtruth@ayeriq.com?subject=AirTruth%201.0.0%3A%20problem%20report',
@@ -33,6 +38,7 @@ describe('links', () => {
       SITE_URL,
       PRIVACY_URL,
       LICENCE_URL,
+      TERMS_URL,
       DATA_LICENCE_URL,
       HOST_URL,
       reportProblemUrl('1.0.0'),

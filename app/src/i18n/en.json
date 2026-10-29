@@ -377,8 +377,8 @@
     "nothing": "Nothing to share yet. Open a place with a current reading."
   },
   "about": {
-    "subtitle": "AirTruth {{version}} · open source",
-    "subtitleNoVersion": "AirTruth · open source",
+    "subtitle": "AirTruth {{version}} · MIT licensed",
+    "subtitleNoVersion": "AirTruth · MIT licensed",
     "dataTitle": "Where the data comes from",
     "dataBody": "OAQ, India's Open Air Quality Platform, built by Rainmatter Foundation and Aurassure. Its networks:",
     "provider": "{{name}}: {{attribution}}",
@@ -390,9 +390,11 @@
     "adviceSources": "Health advice follows CPCB's health statements and the MoHFW air pollution advisory (2024).",
     "scale": "See the scale",
     "madeTitle": "Made by AYERIQ AI LABS",
-    "madeBody": "Free. No ads, no tracking. Open source.",
+    "madeBody": "Free. No ads, no tracking. MIT licensed.",
     "mit": "MIT licence",
     "privacy": "Privacy",
+    "terms": "Terms",
+    "licences": "Open-source licences",
     "report": "Report a problem",
     "helpTitle": "Help the network",
     "helpBody": "More monitors mean better readings for everyone nearby.",

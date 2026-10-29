@@ -7,7 +7,7 @@
 url: https://airtruth.ayeriq.com
 baseurl: ''
 title: AirTruth
-description: Free, open-source air quality for India. No ads, no tracking.
+description: Free air quality for India. No ads, no tracking.
 defaults:
   - scope:
       path: ''
