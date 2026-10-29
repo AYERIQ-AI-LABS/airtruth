@@ -17,6 +17,12 @@ crons = ["*/15 * * * *"]
 [observability]
 enabled = true
 
+# Cloudflare's own per-request invocation logs are off: they would keep each
+# caller's IP address for days. The IP is used only by the rate limiter, in
+# memory, and our log() lines never carry it (privacy policy; Play data safety).
+[observability.logs]
+invocation_logs = false
+
 # Workers Analytics Engine (O2); the dataset is created on first write.
 [[analytics_engine_datasets]]
 binding = "METRICS"

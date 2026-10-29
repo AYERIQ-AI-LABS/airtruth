@@ -24,6 +24,6 @@ Task 21b wrote the target audience and data safety answers (S10, and the Play ha
 - **Retention:** a registration that the app has not updated for 90 days is deleted automatically.
 - **Not collected:** name, email, phone number, contacts, photos, health data, financial data, browsing history, analytics, crash logs and advertising ids. The app's own location use stays on the phone (policy: What stays on your phone).
 - **Independent security review:** no.
-- **IP address (open, owner):** the AirTruth server uses each request's IP address for rate limiting, and Cloudflare keeps request logs for up to 7 days (policy: What leaves your phone and when). Play counts data as ephemeral only when it is held in memory for the request, so this is not ephemeral. Before submission, decide whether to declare it, or turn off the worker's invocation logs and keep the rate limit only.
+- **IP address: not collected.** The AirTruth server uses each request's IP address only for rate limiting, in memory while it answers the request, which Play counts as ephemeral processing. Cloudflare's per-request invocation logs are off (`[observability.logs] invocation_logs = false` in `worker/wrangler.toml`, guarded by a test), and the worker's own log lines never contain it (owner, 29 October; policy: What leaves your phone and when).
 
 The answers above describe 1.0. A version that adds Google Maps (Task 16b) or a crash reporter updates the policy and this file first.

@@ -29,7 +29,7 @@ You can clear the cached data in Settings → Clear cached data. Uninstalling th
 - the AirTruth server on Cloudflare;
 - OpenFreeMap, for the map tiles.
 
-Like any request on the internet, each one carries your phone's IP address. None of them contains your coordinates. But the app asks for the readings of the monitor nearest you and for the map tiles around you, so these services can tell roughly which area you are in. The AirTruth server also uses your IP address to limit abuse, and Cloudflare keeps the server's request logs for up to 7 days.
+Like any request on the internet, each one carries your phone's IP address. None of them contains your coordinates. But the app asks for the readings of the monitor nearest you and for the map tiles around you, so these services can tell roughly which area you are in. The AirTruth server also uses your IP address to limit abuse, only while it answers the request: it does not store your IP address or write it to its logs.
 
 **Only if you turn on alerts** (the morning digest or a place's alerts), the app sends these details to the AirTruth server:
 
