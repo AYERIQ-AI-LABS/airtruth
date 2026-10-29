@@ -194,3 +194,34 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 - [ ] **Step 3: Device check** through Metro on the installed development build (`allowBackup` waits for the next build). About's new chips work. `/licenses` scrolls, searches and expands, in light and dark and at the largest font. The Settings alert id row shows and copies.
 - [ ] **Step 4: Final review.** One fresh reviewer reads the whole branch. Fix each Critical or Important finding test-first, and record the outcomes here.
 - [ ] **Step 5: Open the PR** `feat: terms, DPDP-aligned privacy policy, open-source licence screen` (closes #27). The body lists D11's Task 19 lines and the venue-clause note.
+
+## Implementation notes (29 October)
+
+Built natively and test-first in this worktree. Where the build differed from the text above:
+
+- **The scripts are `licenses:write` and `licenses:check`.** `pnpm licenses` is a pnpm built-in.
+- **Optional peers are not followed.** `expo-router`'s optional testing peer pulled in 174 dev-only packages (Jest and its tree). Required peers are still followed.
+- **The native list has 16 entries.** Hermes and Yoga are labelled "in React Native 0.88.0", AndroidX is split into Core 1.17.0 and Lifecycle 2.9.3, and the Kotlin standard library 2.2.0 is added (RN's `libs.versions.toml`).
+- **The policy and terms are dated 29 October 2026.** Change the date if the merge slips.
+- **CI's Linux job reported `licenses.json` current** against the file generated on Windows, so Review Focus 1 holds on the real tree.
+
+## Final review (29 October)
+
+A fresh reviewer read the whole branch. It found no Critical issues. Each fix below was test-first where it touched code:
+
+| Item | Finding | Outcome |
+| ---- | ------- | ------- |
+| I1 | The allowlist dropped parentheses, so `GPL-3.0 AND (MIT OR Apache-2.0)` passed | `isAllowed` parses SPDX expressions (test RED→GREEN) |
+| I2 | The Play IP-address ruling called rate limiting and 7-day logs "ephemeral" | An open owner item in `play-listing.md`: declare it, or turn off the invocation logs |
+| M5 → Important | `UNLICENSE` was missed, and a dual-licensed package kept only its first file, so the MIT notice was lost | Both are found, and the files are joined (test RED→GREEN) |
+| M3, M12 → Important | The policy said Settings shows every field held; the terms said every library has its text | Both reworded |
+| M10 → Important | The plan's Interfaces named `parent` and the `licenses` script | Amended |
+
+Deferred minors:
+
+- Source links open any scheme from a manifest.
+- A text-key collision would be silent.
+- An unresolved required dependency is dropped without a warning.
+- The via-version test checks only the first installed copy.
+- The alert id copy has no catch.
+- The device check is pending on the owner's phone.
