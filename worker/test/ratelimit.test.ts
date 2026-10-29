@@ -1,3 +1,4 @@
+import wranglerToml from '../wrangler.toml?raw';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Env } from '../src/env';
@@ -156,4 +157,14 @@ test('a failing limiter lets the request through and logs it', async () => {
   expect(res.status).toBe(503);
   expect(await res.json()).toMatchObject({ d1: 'ok' });
   expect(lines).toContain(JSON.stringify({ event: 'rate_limit_error' }));
+});
+
+// The IP address is used only by the limiter, in memory, while the request is handled.
+// Cloudflare's per-request invocation logs would store it for days, so they are off;
+// our own JSON log lines stay on and never carry it (privacy policy; Play data safety).
+test('wrangler.toml keeps our log lines but turns off invocation logs', () => {
+  const observability = wranglerToml.split(/^\[/m).find((s) => s.startsWith('observability]'));
+  const logs = wranglerToml.split(/^\[/m).find((s) => s.startsWith('observability.logs]'));
+  expect(observability ?? '').toMatch(/^enabled = true$/m);
+  expect(logs ?? '').toMatch(/^invocation_logs = false$/m);
 });
