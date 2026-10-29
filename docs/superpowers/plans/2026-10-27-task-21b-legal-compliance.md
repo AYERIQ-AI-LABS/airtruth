@@ -12,16 +12,18 @@
 
 ## Probe findings that shaped this plan
 
-Baseline: `main` at `8f5685d`. Branch `feat/legal-compliance`, worktree `.claude/worktrees/task21b`.
+Baseline: `main` at `8f5685d`, re-reviewed against `aeb7bd9` on 29 October (PR #92: docs only, see P9). Branch `feat/legal-compliance`, worktree `.claude/worktrees/task21b`.
 
 1. **P1: `pnpm licenses list --prod --json` can't be trusted here.** For 10 of its 520 entries (`expo`, `react-native-svg`, `@expo/metro` and others) it reports `Unknown` with a store path that doesn't exist on disk. It also returns absolute local paths and Windows-only packages (`lightningcss-win32-x64-msvc`, `@noxcturnal/noxcturnal-win32-x64-msvc`), so a file generated on Windows would never match one generated on CI's Linux.
 2. **P2: Licence texts.** 520 package versions carry 229 distinct LICENSE texts, about 0.36 MB once deduplicated. About 60 packages (metro, expo-router, react-native-mmkv and others) ship no LICENSE file in the package.
 3. **P3: The licences found** are MIT, ISC, BSD-2/3, Apache-2.0, 0BSD, BlueOak-1.0.0, Unlicense, CC0-1.0, CC-BY-4.0 (caniuse-lite), Python-2.0 (argparse), MPL-2.0 (lightningcss), and the dual licences `(BSD-3-Clause OR GPL-2.0)` (node-forge) and `(MIT OR Apache-2.0)`. Most of the tree is build tooling (babel, metro, the Expo CLI) that `expo`'s production dependencies pull in. Listing more than ships is safe.
-4. **P4: The native libraries from Gradle.** `@maplibre/maplibre-react-native` 11.5.0 brings MapLibre Native Android 13.6.1 (`android-sdk-opengl`), plugins 3.0.2, turf 6.0.1 and OkHttp 4.12.0 (its `android/gradle.properties`). `expo-notifications` 58.1.6 brings `firebase-messaging` 25.0.1, AndroidX core and lifecycle, kotlinx-coroutines and ShortcutBadger 1.1.22 (its `android/build.gradle`).
+4. **P4: The native libraries from Gradle.** `@maplibre/maplibre-react-native` 11.5.0 brings MapLibre Native Android 13.6.1 (`android-sdk-opengl`), plugins 3.0.2, turf 6.0.1 and OkHttp 4.12.0 (its `android/gradle.properties`). `expo-notifications` 58.1.6 brings `firebase-messaging` 25.0.1, AndroidX core and lifecycle, kotlinx-coroutines and ShortcutBadger 1.1.22 (its `android/build.gradle`). `react-native` 0.88.0's `gradle/libs.versions.toml` brings Fresco 3.7.0, SoLoader 0.12.1 and fbjni 0.7.0, plus Yoga and Hermes inside `react-android`. It also asks for OkHttp 4.9.2, but Gradle resolves the higher 4.12.0, so the OkHttp entry names 4.12.0. `react-native-mmkv` brings MMKV's core as `io.github.zhongwuzw:mmkv:2.4.1` on Android (its `android/build.gradle`) and `MMKVCore` 2.4.0 on iOS (its podspec).
 5. **P5: Task 19 is not built.** `unregisterAlerts` (`app/src/alerts/register.ts`) only turns alerts off, and nothing calls the worker yet. The fields the policy lists are Task 8's `RegistrationSchema`, which the worker enforces, `consentAt` included. So that schema is the thing to check the policy against, and Task 19 can't send anything else.
 6. **P6: Workers Logs** keeps logs for 3 days on Workers Free (Task 9b, D1) and longer on the paid plan, which spec §11 names as the fallback.
 7. **P7: The app has no `@types/node`.** Adding it would put Node's timer types into the React Native code. So the file-system code lives in an `.mjs` CLI, and the collector it calls is pure TypeScript.
 8. **P8: "Open source" appears** in About (`about.subtitle`, `about.subtitleNoVersion`, `about.madeBody`), in `about.test.tsx` and in `docs/site/_config.yml` `description`. README, SECURITY and the spec say it too, but they are read inside the repository, where the claim is true the day it goes public.
+9. **P9: Since the plan was written (PR #92, 29 October), the site is live, and mail is on Zoho.** `https://airtruth.ayeriq.com` serves `/`, `/privacy-policy` and `/licence`, and a push to `main` now deploys. `airtruth@` and `privacy@` are aliases on the Zoho Mail mailbox `hello@ayeriq.com`, not Workspace groups. So an email to either address, including an access request that quotes the alert id, is held by Zoho Mail, and the policy's Third parties section must say so. The policy doesn't yet.
+10. **P10: The policy's alert field list misses one field.** Against `RegistrationSchema` (`packages/aqi/src/registration.ts`, `main`): `pushToken`, `tz`, `digestTime`, `digestEnabled`, `thresholdBand`, `consentAt`, and per place `key`, `name`, `alerts`, plus `provider` and `stationId` or rounded `lat` and `lon`. The install id travels in the URL. Every field is listed except the place `key`, a random id the app makes for each place.
 
 ## Decisions
 
@@ -30,7 +32,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 | #   | Question | Decision |
 | --- | -------- | -------- |
 | D1  | What each npm entry carries **(owner)** | Name, version, licence, repository, and the package's own LICENSE text, deduplicated (P2). A package with no LICENSE file shows its licence id and repository only. |
-| D2  | Native libraries **(owner)** | A hand-kept `app/src/data/native-licenses.json` for the libraries in P4, plus Hermes, Fresco, SoLoader and MMKV's core, which ship inside `react-android` and `react-native-mmkv`. Each entry records the npm wrapper it came through, with that wrapper's version, and a test fails when the wrapper's version in `licenses.json` moves (Task 2). |
+| D2  | Native libraries **(owner)** | A hand-kept `app/src/data/native-licenses.json` for the libraries in P4, plus Hermes, Yoga, Fresco, SoLoader, fbjni (all via `react-native`) and MMKV's core (via `react-native-mmkv`). Each entry records the npm wrapper it came through, with that wrapper's version, and a test fails when the wrapper's version in `licenses.json` moves (Task 2). |
 | D3  | The access right **(owner)** | Settings → Data & privacy gains a "Your alert id" row while alerts are on (the digest or any place). It shows the install id, and a tap copies it. The policy asks you to quote it when you email `privacy@ayeriq.com`. |
 | D4  | "Open source" while the repo's public status is undecided **(owner)** | About, the site and the Play listing say "MIT licensed": `AirTruth {version} · MIT licensed`, and "Free. No ads, no tracking. MIT licensed." README, SECURITY and the spec are unchanged (P8). Going public is then a one-line i18n change, which the master plan records under Task 22. |
 | D5  | The generator | Our own walker, not `pnpm licenses` (P1) and not `license-checker-rseidelsohn`, which breaks the same way on pnpm's layout. It starts from `app/package.json` `dependencies` and follows `dependencies`, `optionalDependencies` and `peerDependencies` that resolve, resolving each name the way Node does: up the parent's real path to `node_modules/<name>`. It skips `@airtruth/*`, every package whose `package.json` sets `os` or `cpu`, and packages it has already seen (cycles). Its output has no paths, LF line endings only, entries sorted by name and then version, and texts keyed by FNV-1a 32-bit hex. The same tree gives the same file on Windows and Linux. |
@@ -112,7 +114,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 
 **Files:**
 - Create: `app/app/licenses.tsx`
-- Modify: `app/app/_layout.tsx` (`<Stack.Screen name="licenses" />` next to `explainer`, with the header shown and titled from i18n, as the explainer is), `app/src/i18n/en.json` (`licenses.*`)
+- Modify: `app/app/_layout.tsx` (a bare `<Stack.Screen name="licenses" />` next to `explainer`), `app/src/i18n/en.json` (`licenses.*`)
 - Test: `app/__tests__/licenses.test.tsx`
 
 **Interfaces:**
@@ -128,7 +130,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   - `no text`: an entry with `text: null` expands to "No licence file is included in this package. Licence: MIT." and its "Source ›" chip.
   - `source link`: "Source ›" calls `Linking.openURL` with the repository.
 - [ ] **Step 2: Run** the test. Expected: FAIL on the missing route.
-- [ ] **Step 3: Implement.** A `SectionList` under a search `TextInput` (`accessibilityLabel` "Search packages"), filtering on `name.toLowerCase().includes(query.trim().toLowerCase())`. Rows show `name version` and the licence id. The expanded text is selectable. Use the theme's colours and `Card`'s border tokens.
+- [ ] **Step 3: Implement.** The screen sets its own header the way `explainer.tsx` does: `<Stack.Screen options={{ headerShown: true, title: t('licenses.title') }} />`, an ordinary push, not a modal. Then a `SectionList` under a search `TextInput` (`accessibilityLabel` "Search packages"), filtering on `name.toLowerCase().includes(query.trim().toLowerCase())`. Rows show `name version` and the licence id. The expanded text is selectable. Use the theme's colours and `Card`'s border tokens.
 - [ ] **Step 4: Run** the test, `i18n.test.ts` and `tabs.test.tsx`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(app): open-source licences screen`.
 
@@ -167,7 +169,8 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
 - Modify: `docs/site/privacy-policy.md`, `docs/site/index.md` and `docs/site/_layouts/default.html` (Terms link)
 
 - [ ] **Step 1: Revise `privacy-policy.md`.** Keep its sections and order, and change only these:
-  - Check the list under "Only if you turn on alerts" against `RegistrationSchema` in `packages/aqi/src/registration.ts`, field by field. It must name each field, `consentAt` included, and nothing the schema lacks. Record the check in the implementation notes.
+  - Check the list under "Only if you turn on alerts" against `RegistrationSchema` in `packages/aqi/src/registration.ts`, field by field. It must name each field, `consentAt` included, and nothing the schema lacks. Add the missing place `key` as "a random id the app gives the place" (P10). Record the check in the implementation notes.
+  - Under Third parties, add **Email**: messages to `airtruth@ayeriq.com` or `privacy@ayeriq.com` are received and stored by [Zoho Mail](https://www.zoho.com/privacy.html) (P9).
   - The place-name example becomes "Home" or "Office" (D9).
   - "a few days" becomes "for up to 7 days" (D10).
   - Under Your rights → Access, Settings → Data & privacy shows "Your alert id" while alerts are on. Quote it in an email to `privacy@ayeriq.com`, and we send a copy of what the server holds for it. This replaces the sentence saying an email cannot be matched.
@@ -175,7 +178,7 @@ Rows marked **(owner)** were the owner's calls on 27 October. Every other row ta
   - Set "Last updated" to the merge date.
 - [ ] **Step 2: Write `terms.md`** (D12), in the policy's plain style, with front matter `title: Terms of use`.
 - [ ] **Step 3: Write `docs/store/play-listing.md`** (D13), with a note at the top that Task 22 Step 3 adds the listing text and screenshots. The data-safety answers must match the policy line for line.
-- [ ] **Step 4: Verify the site build.** Push. Expected: the `site / build` check is green, and the artifact has `terms.html` with the footer link.
+- [ ] **Step 4: Verify the site build.** Push. Expected: the `site / build` check is green, and the artifact has `terms.html` with the footer link. After the merge, the `site` deploy runs on `main` (P9), so check that `https://airtruth.ayeriq.com/terms` returns 200 and that `/privacy-policy` shows the new date.
 - [ ] **Step 5: Commit** `docs(docs): DPDP policy revisions, terms of use, Play data safety answers`.
 
 ### Task 7: Docs in sync, verification and PR
