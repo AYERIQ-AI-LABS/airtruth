@@ -561,6 +561,11 @@
       "confirm": "Clear",
       "done": "Cached data cleared"
     },
+    "alertId": {
+      "label": "Your alert id",
+      "note": "Quote it if you email us about your data. Tap to copy.",
+      "copied": "Copied."
+    },
     "unregister": {
       "label": "Delete my alert registration",
       "title": "Delete your alert registration?",

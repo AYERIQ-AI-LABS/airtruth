@@ -39,6 +39,12 @@ test('the Google engine is off and the MapLibre plugin is configured', () => {
   expect(appConfig.plugins).toContain('@maplibre/maplibre-react-native');
 });
 
+// Task 21b, D8: no Android backup of the app's data, so the policy's "uninstalling
+// the app removes everything" holds.
+test('Android backup is off', () => {
+  expect(appConfig.android?.allowBackup).toBe(false);
+});
+
 // #20: predictive back is off for 1.0 (owner decision, 27 October; Task 16 plan, D16).
 // Turned on for a day: on Android 13, Back on the tabs and in Search left the app,
 // because RN 0.88 routes back to JS under enableOnBackInvokedCallback only on Android 16+.

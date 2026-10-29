@@ -8,6 +8,7 @@ import { requestNotificationPermission } from '../src/alerts/permissions';
 import { unregisterAlerts } from '../src/alerts/register';
 import { clearCachedData } from '../src/api/cache';
 import { availableEngines } from '../src/map/MapProvider';
+import { copyText } from '../src/platform/share';
 import { usePlaces, type NewPlace } from '../src/store/places';
 import { createSettingsStore, useSettings } from '../src/store/settings';
 import { storage } from '../src/store/storage';
@@ -24,6 +25,10 @@ jest.mock('../src/alerts/permissions', () => ({
 }));
 jest.mock('../src/alerts/register', () => ({ unregisterAlerts: jest.fn(async () => undefined) }));
 jest.mock('../src/api/cache', () => ({ clearCachedData: jest.fn(async () => undefined) }));
+jest.mock('../src/platform/share', () => ({
+  ...jest.requireActual('../src/platform/share'),
+  copyText: jest.fn(async () => undefined),
+}));
 jest.mock('../src/map/MapProvider', () => ({
   ...jest.requireActual('../src/map/MapProvider'),
   availableEngines: jest.fn(() => ['maplibre']),
@@ -203,6 +208,44 @@ test('there is no crash-reports row until a reporter ships (D11)', async () => {
 });
 
 describe('Data & privacy', () => {
+  // Task 21b, D3: the install id, so an access request can name the registration.
+  const ID = 'test-install-id-0001';
+  const ALERT_ID = new RegExp(`^Your alert id, ${ID}`);
+
+  test('the alert id is hidden while alerts are off', async () => {
+    useSettings.setState({ installId: ID });
+    usePlaces.getState().add(place('Home', false));
+    await open();
+    expect(screen.queryByText('Your alert id')).toBeNull();
+  });
+
+  test('the alert id shows while the digest is on', async () => {
+    useSettings.setState({ installId: ID, digestEnabled: true });
+    await open();
+    expect(
+      screen.getByRole('button', {
+        name: `Your alert id, ${ID}, Quote it if you email us about your data. Tap to copy.`,
+      }),
+    ).toBeTruthy();
+  });
+
+  test('the alert id shows while one place has alerts on', async () => {
+    useSettings.setState({ installId: ID });
+    usePlaces.getState().add(place('Home', true));
+    await open();
+    expect(screen.getByRole('button', { name: ALERT_ID })).toBeTruthy();
+  });
+
+  test('tapping the alert id copies it', async () => {
+    useSettings.setState({ installId: ID, digestEnabled: true });
+    await open();
+    await press(ALERT_ID);
+    expect(copyText).toHaveBeenCalledWith(ID);
+    expect(
+      await screen.findByRole('button', { name: `Your alert id, ${ID}, Copied.` }),
+    ).toBeTruthy();
+  });
+
   // Phone check items 2–4: an in-app sheet in the app's theme with a red
   // confirm button, and the result on the row that was tapped, announced.
   test('Clear cached data asks in an in-app sheet, clears, then says so on its row', async () => {

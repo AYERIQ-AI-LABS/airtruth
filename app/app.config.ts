@@ -29,6 +29,9 @@ const config: ExpoConfig = {
     // (AndroidVersion.isAtLeastTargetSdk36), so on Android 13 Back on the tabs and in
     // Search left the app instead of navigating.
     predictiveBackGestureEnabled: false,
+    // No Android backup of the app's data, so uninstalling removes everything the
+    // privacy policy lists (Task 21b, D8).
+    allowBackup: false,
   },
   plugins: [
     'expo-router',
