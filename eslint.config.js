@@ -112,9 +112,10 @@ export default tseslint.config(
     rules: { 'no-console': 'error' },
   },
 
-  // Worker tooling run by Node (the config key generator).
+  // Tooling run by Node: the worker's config key generator and the app's licence
+  // list generator (Task 21b).
   {
-    files: ['worker/scripts/*.mjs'],
+    files: ['worker/scripts/*.mjs', 'app/scripts/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
 
