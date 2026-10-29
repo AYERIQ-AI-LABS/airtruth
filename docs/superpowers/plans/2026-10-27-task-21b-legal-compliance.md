@@ -235,4 +235,6 @@ Run on the owner's OnePlus (Android 13) with the current development build, relo
 - The licences screen lists 568 libraries, Android libraries first. A row expands to its full licence text, readable in light and dark. Search for "SVG" finds `react-native-svg` (MIT). Source opens the browser.
 - Settings hides "Your alert id" while every alert is off and shows it with the digest on. A tap copies it.
 - One finding: as the row's value, the 32-character id squeezed the label into a one-letter column. It now goes under the label (test RED→GREEN, 1159 app tests).
-- Not checked: the largest font (OnePlus refuses `font_scale` over adb; owner) and `allowBackup` (needs the next development build).
+- Largest font (1.35, set by the owner): About's chips wrap. On the licences screen, the search box, headers and licence text scale without clipping. The alert id wraps under its label.
+- Not checked: `allowBackup`, which needs the next development build.
+- Metro logged React Navigation's dev-only "linking configured in multiple places" when the dev client relaunched through an intent. This branch changes no navigation linking.
