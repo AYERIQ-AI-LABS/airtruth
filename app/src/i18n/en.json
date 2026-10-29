@@ -399,6 +399,17 @@
     "host": "Host a monitor in your area",
     "linkFailed": "Could not open the link."
   },
+  "licenses": {
+    "title": "Open-source licences",
+    "count": "{{n}} libraries",
+    "native": "Android libraries",
+    "npm": "JavaScript packages",
+    "search": "Search packages",
+    "noMatch": "No package matches \"{{query}}\".",
+    "rowLabel": "{{name}} {{version}}, {{license}}",
+    "noFile": "No licence file is included in this package. Licence: {{license}}.",
+    "source": "Source"
+  },
   "placeholders": {
     "share": "Share"
   },
