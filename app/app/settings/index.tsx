@@ -154,8 +154,9 @@ export default function SettingsScreen() {
           {settings.digestEnabled || alertsOn > 0 ? (
             <Row
               label={t('settings.alertId.label')}
-              value={settings.installId}
-              note={copied ? t('settings.alertId.copied') : t('settings.alertId.note')}
+              // Under the label, not as the value: 32 characters at the right squeezed
+              // the label into a one-letter column (device check).
+              note={`${settings.installId}\n${t(copied ? 'settings.alertId.copied' : 'settings.alertId.note')}`}
               onPress={() => void copyText(settings.installId).then(() => setCopied(true))}
             />
           ) : null}

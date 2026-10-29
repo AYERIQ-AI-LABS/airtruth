@@ -224,8 +224,21 @@ describe('Data & privacy', () => {
     await open();
     expect(
       screen.getByRole('button', {
-        name: `Your alert id, ${ID}, Quote it if you email us about your data. Tap to copy.`,
+        name: `Your alert id, ${ID}
+Quote it if you email us about your data. Tap to copy.`,
       }),
+    ).toBeTruthy();
+  });
+
+  // Device check: the 32-character id as the row's value squeezed the label into a
+  // one-letter column, so it goes under the label, in the note.
+  test('the alert id is under the label, not in the value column', async () => {
+    useSettings.setState({ installId: ID, digestEnabled: true });
+    await open();
+    expect(screen.queryByText(ID)).toBeNull();
+    expect(
+      screen.getByText(`${ID}
+Quote it if you email us about your data. Tap to copy.`),
     ).toBeTruthy();
   });
 
@@ -242,7 +255,7 @@ describe('Data & privacy', () => {
     await press(ALERT_ID);
     expect(copyText).toHaveBeenCalledWith(ID);
     expect(
-      await screen.findByRole('button', { name: `Your alert id, ${ID}, Copied.` }),
+      await screen.findByRole('button', { name: `Your alert id, ${ID}\nCopied.` }),
     ).toBeTruthy();
   });
 
