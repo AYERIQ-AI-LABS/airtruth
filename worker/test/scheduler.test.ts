@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { StationAqi } from '../src/oaq';
 import {
   digestBody,
-  isDigestDue,
+  digestDueDate,
   localClock,
   maskHint,
   NO_READING_BODY,
@@ -31,55 +31,80 @@ describe('localClock', () => {
   });
 });
 
-describe('isDigestDue', () => {
-  test('true at 07:30–07:44 Asia/Kolkata, false at 07:45, false when already sent today', () => {
+// #69 D11 (owner, 30 October): a digest missed at its time goes out at any tick
+// in the next 60 minutes, and is dated the local day it was due, so it is sent
+// once per day even when the window crosses midnight.
+describe('digestDueDate', () => {
+  test('due from 07:30 for 60 minutes Asia/Kolkata, then not; not when already sent', () => {
     const reg = kolkata('07:30');
-    expect(isDigestDue(reg, at('2026-10-25T07:29:00+05:30'))).toBe(false);
-    expect(isDigestDue(reg, at('2026-10-25T07:30:00+05:30'))).toBe(true);
-    expect(isDigestDue(reg, at('2026-10-25T07:44:00+05:30'))).toBe(true);
-    expect(isDigestDue(reg, at('2026-10-25T07:45:00+05:30'))).toBe(false);
-    expect(isDigestDue(kolkata('07:30', '2026-10-25'), at('2026-10-25T07:30:00+05:30'))).toBe(
-      false,
-    );
+    expect(digestDueDate(reg, at('2026-10-25T07:29:00+05:30'))).toBeNull();
+    expect(digestDueDate(reg, at('2026-10-25T07:30:00+05:30'))).toBe('2026-10-25');
+    expect(digestDueDate(reg, at('2026-10-25T08:15:00+05:30'))).toBe('2026-10-25');
+    expect(digestDueDate(reg, at('2026-10-25T08:29:00+05:30'))).toBe('2026-10-25');
+    expect(digestDueDate(reg, at('2026-10-25T08:30:00+05:30'))).toBeNull();
+    expect(
+      digestDueDate(kolkata('07:30', '2026-10-25'), at('2026-10-25T07:45:00+05:30')),
+    ).toBeNull();
   });
 
   test('a 00:05 digest fires once across the midnight boundary', () => {
-    expect(isDigestDue(kolkata('00:05'), at('2026-10-24T23:55:00+05:30'))).toBe(false);
-    expect(isDigestDue(kolkata('00:05'), at('2026-10-25T00:05:00+05:30'))).toBe(true);
+    expect(digestDueDate(kolkata('00:05'), at('2026-10-24T23:55:00+05:30'))).toBeNull();
+    expect(digestDueDate(kolkata('00:05'), at('2026-10-25T00:05:00+05:30'))).toBe('2026-10-25');
     const sent = kolkata('00:05', '2026-10-25');
-    expect(isDigestDue(sent, at('2026-10-25T00:20:00+05:30'))).toBe(false);
-    expect(isDigestDue(sent, at('2026-10-26T00:05:00+05:30'))).toBe(true);
+    expect(digestDueDate(sent, at('2026-10-25T00:20:00+05:30'))).toBeNull();
+    expect(digestDueDate(sent, at('2026-10-26T00:05:00+05:30'))).toBe('2026-10-26');
   });
 
-  test('a 23:50 digest fires at the 00:00 tick, dated the new day', () => {
-    const reg = kolkata('23:50');
-    expect(isDigestDue(reg, at('2026-10-25T23:45:00+05:30'))).toBe(false);
-    expect(isDigestDue(reg, at('2026-10-26T00:00:00+05:30'))).toBe(true);
-    expect(localClock('Asia/Kolkata', at('2026-10-26T00:00:00+05:30')).date).toBe('2026-10-26');
+  test('a 23:30 digest caught up after midnight is dated the day it was due', () => {
+    const reg = kolkata('23:30');
+    expect(digestDueDate(reg, at('2026-10-26T00:15:00+05:30'))).toBe('2026-10-25');
   });
 
-  test('is false when the digest is off', () => {
+  test('a 23:30 digest sent on time is not sent again after midnight', () => {
+    const sent = kolkata('23:30', '2026-10-25');
+    expect(digestDueDate(sent, at('2026-10-26T00:00:00+05:30'))).toBeNull();
+    expect(digestDueDate(sent, at('2026-10-26T00:15:00+05:30'))).toBeNull();
+    // The next evening's digest is still due.
+    expect(digestDueDate(sent, at('2026-10-26T23:30:00+05:30'))).toBe('2026-10-26');
+  });
+
+  test('is null when the digest is off', () => {
     const off = { ...kolkata('07:30'), digestEnabled: false };
-    expect(isDigestDue(off, at('2026-10-25T07:30:00+05:30'))).toBe(false);
+    expect(digestDueDate(off, at('2026-10-25T07:30:00+05:30'))).toBeNull();
   });
 
-  test('fires exactly once on each of two local days, whatever the digest time', () => {
+  test('fires exactly once a day for three days, whatever the time and missed ticks', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 23 }), fc.integer({ min: 0, max: 59 }), (h, m) => {
-        const reg = kolkata(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-        const start = at('2026-10-25T00:00:00+05:30').getTime();
-        const dates: string[] = [];
-        for (let i = 0; i < 192; i++) {
-          const t = new Date(start + i * 15 * 60_000);
-          if (isDigestDue(reg, t)) {
-            const { date } = localClock(reg.tz, t);
-            dates.push(date);
-            reg.lastDigestDate = date;
+      fc.property(
+        fc.integer({ min: 0, max: 23 }),
+        fc.constantFrom(0, 15, 30, 45),
+        // Up to three consecutive ticks lost from the due time each day.
+        fc.integer({ min: 0, max: 3 }),
+        (h, m, missed) => {
+          const reg = kolkata(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+          const start = at('2026-10-25T00:00:00+05:30').getTime();
+          const dates: string[] = [];
+          let skip = 0;
+          for (let i = 0; i < 4 * 96; i++) {
+            const t = new Date(start + i * 15 * 60_000);
+            const { minutes } = localClock(reg.tz, t);
+            if (minutes === h * 60 + m) skip = missed;
+            if (skip > 0) {
+              skip--;
+              continue;
+            }
+            const date = digestDueDate(reg, t);
+            if (date !== null) {
+              dates.push(date);
+              reg.lastDigestDate = date;
+            }
           }
-        }
-        expect(dates).toHaveLength(2);
-        expect(new Set(dates).size).toBe(2);
-      }),
+          // Only the three whole days: a late digest from the day before, or one
+          // whose window runs past the loop, is outside them.
+          const days = dates.filter((d) => d >= '2026-10-25' && d <= '2026-10-27');
+          expect(days).toEqual(['2026-10-25', '2026-10-26', '2026-10-27']);
+        },
+      ),
     );
   });
 
@@ -91,25 +116,36 @@ describe('isDigestDue', () => {
       lastDigestDate: null as string | null,
     };
     // 01:30 EDT is 05:30Z; 01:30 EST is 06:30Z.
-    expect(isDigestDue(reg, at('2026-11-01T05:30:00Z'))).toBe(true);
-    reg.lastDigestDate = localClock(reg.tz, at('2026-11-01T05:30:00Z')).date;
-    expect(isDigestDue(reg, at('2026-11-01T06:30:00Z'))).toBe(false);
+    expect(digestDueDate(reg, at('2026-11-01T05:30:00Z'))).toBe('2026-11-01');
+    reg.lastDigestDate = '2026-11-01';
+    expect(digestDueDate(reg, at('2026-11-01T06:30:00Z'))).toBeNull();
   });
 
-  test('spring-forward: a 02:30 digest in America/New_York does not fire on 2026-03-08', () => {
-    const dueOn = (digestTime: string) => {
-      const reg = { tz: 'America/New_York', digestTime, digestEnabled: true, lastDigestDate: null };
+  // Before #69 D11 the 15-minute window skipped this digest; the catch-up now
+  // sends it at the first tick after the missing hour.
+  test('spring-forward: a 02:30 digest in America/New_York fires once on 2026-03-08, at 03:00', () => {
+    const dueTimes = (digestTime: string) => {
+      const reg = {
+        tz: 'America/New_York',
+        digestTime,
+        digestEnabled: true,
+        lastDigestDate: null as string | null,
+      };
       const start = at('2026-03-08T05:00:00Z').getTime(); // 00:00 EST
-      let due = 0;
-      for (let i = 0; i < 96; i++) {
+      const due: string[] = [];
+      for (let i = 0; i < 92; i++) {
         const t = new Date(start + i * 15 * 60_000);
-        if (localClock(reg.tz, t).date === '2026-03-08' && isDigestDue(reg, t)) due++;
+        const date = digestDueDate(reg, t);
+        if (date !== null) {
+          due.push(t.toISOString());
+          reg.lastDigestDate = date;
+        }
       }
       return due;
     };
-    expect(dueOn('02:30')).toBe(0);
-    // Control: a time that exists that day fires once.
-    expect(dueOn('03:00')).toBe(1);
+    expect(dueTimes('02:30')).toEqual(['2026-03-08T07:00:00.000Z']); // 03:00 EDT
+    // Control: a time that exists that day fires once, on time.
+    expect(dueTimes('03:00')).toEqual(['2026-03-08T07:00:00.000Z']);
   });
 });
 
