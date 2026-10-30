@@ -5,7 +5,10 @@ import type { ExpoConfig } from 'expo/config';
 
 // Task 22 step 0 (D6). EAS sets APP_VARIANT per build profile (eas.json): the
 // development and preview builds talk to staging, production to production.
-// Unset is `local`: Metro, Jest and `expo prebuild` get no worker URL.
+// Unset is `local`: Metro, Jest and `expo prebuild` get no worker URL. A dev
+// client reads the config Metro serves, so `APP_VARIANT=development pnpm start`
+// is what points it at staging. `eas update` evaluates this file on the
+// publisher's machine too, so it needs APP_VARIANT set (Task 22 step 4b).
 export type AppVariant = 'local' | 'development' | 'preview' | 'production';
 
 // The workers.dev hosts (worker/wrangler.toml). Public, and fixed in every
@@ -25,9 +28,16 @@ export const CONFIG_PUBLIC_KEYS = {
 
 const VARIANTS: readonly AppVariant[] = ['local', 'development', 'preview', 'production'];
 
-/** APP_VARIANT as a variant; unset or empty is `local`, and a typo fails the build. */
-export function appVariant(raw: string | undefined): AppVariant {
-  if (raw === undefined || raw === '') return 'local';
+/**
+ * APP_VARIANT as a variant; unset or empty is `local`, and a typo fails the build.
+ * On an EAS builder (`onEasBuild`) unset fails too, so no store build ships
+ * without a worker (final review I4).
+ */
+export function appVariant(raw: string | undefined, onEasBuild = false): AppVariant {
+  if (raw === undefined || raw === '') {
+    if (onEasBuild) throw new Error('APP_VARIANT must be set on EAS builds (eas.json profile env)');
+    return 'local';
+  }
   const variant = VARIANTS.find((v) => v === raw);
   if (!variant)
     throw new Error(`Unknown APP_VARIANT "${raw}"; expected one of ${VARIANTS.join(', ')}`);
@@ -112,4 +122,4 @@ export function appConfigFor(variant: AppVariant): ExpoConfig {
   };
 }
 
-export default appConfigFor(appVariant(process.env.APP_VARIANT));
+export default appConfigFor(appVariant(process.env.APP_VARIANT, process.env.EAS_BUILD === 'true'));

@@ -98,6 +98,14 @@ describe('build variants', () => {
     expect(() => appVariant('prod')).toThrow(/prod/);
   });
 
+  // Final review I4: on an EAS builder, unset would silently build an app with
+  // no worker, so it fails the build instead.
+  test('APP_VARIANT unset or empty fails an EAS build', () => {
+    expect(() => appVariant(undefined, true)).toThrow(/APP_VARIANT/);
+    expect(() => appVariant('', true)).toThrow(/APP_VARIANT/);
+    expect(appVariant('production', true)).toBe('production');
+  });
+
   test('every worker URL is an https origin that workerUrlFrom keeps as is', () => {
     for (const url of Object.values(WORKER_URLS)) {
       expect(workerUrlFrom({ workerUrl: url })).toBe(url);

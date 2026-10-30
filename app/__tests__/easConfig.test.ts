@@ -18,6 +18,25 @@ test('each build profile sets its APP_VARIANT', () => {
   expect(profiles.production?.env?.APP_VARIANT).toBe('production');
 });
 
+/** A profile's env with its `extends` chain applied, as EAS resolves it. */
+function resolvedEnv(name: string): Record<string, string> {
+  const profile = profiles[name];
+  if (!profile) throw new Error(`no profile ${name}`);
+  const parent = profile.extends ? resolvedEnv(profile.extends) : {};
+  return { ...parent, ...profile.env };
+}
+
+// Final review I4: a new profile without APP_VARIANT would build an app with no
+// worker; app.config.ts now refuses that on EAS, and this catches it earlier.
+test('every profile, after extends, builds a known non-local variant', () => {
+  for (const name of Object.keys(profiles)) {
+    expect([name, resolvedEnv(name).APP_VARIANT]).toEqual([
+      name,
+      expect.stringMatching(/^(development|preview|production)$/),
+    ]);
+  }
+});
+
 test('preview is an internal APK and production an app bundle', () => {
   expect(profiles.preview).toMatchObject({
     distribution: 'internal',
