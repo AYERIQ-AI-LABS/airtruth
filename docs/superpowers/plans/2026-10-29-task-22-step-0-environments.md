@@ -63,9 +63,9 @@ Rows marked **(owner)** were the owner's calls on 29 October 2026. The other row
 
 ### Task 0: Owner actions (before Task 1)
 
-- [ ] **O1:** In the VS Code prompt, run `! pnpm --dir worker exec wrangler login` and approve in the browser. Expected after: `pnpm --dir worker exec wrangler whoami` shows the account.
+- [x] **O1:** In the VS Code prompt, run `! pnpm --dir worker exec wrangler login` and approve in the browser. Expected after: `pnpm --dir worker exec wrangler whoami` shows the account.
 - [ ] **O2:** Create a Cloudflare API token from the "Edit Cloudflare Workers" template, plus **Account → D1 → Edit**, limited to this account. Add it as the repository secret `CLOUDFLARE_WORKERS_API_TOKEN`.
-- [ ] **O3 (after Task 5, step 2, when production exists):** `pnpm --dir worker exec wrangler secret put CONFIG_SIGNING_KEY`, pasting production's private key from the password manager.
+- [x] **O3 (after Task 5, step 2, when production exists):** `pnpm --dir worker exec wrangler secret put CONFIG_SIGNING_KEY`, pasting production's private key from the password manager.
 - [ ] **O4 (can wait until Step 4):** an Expo robot access token as the repository secret `EXPO_TOKEN`.
 
 ### Task 1: Worker environments
@@ -77,7 +77,7 @@ Rows marked **(owner)** were the owner's calls on 29 October 2026. The other row
 **Interfaces:**
 - Produces: workers `airtruth` and `airtruth-staging`; D1 `airtruth` and `airtruth-staging` (real ids); the account `<subdomain>` that Tasks 2, 3 and 5 use.
 
-- [ ] **Step 1: Write the failing tests** in `worker/scripts/envs.test.mjs` (`node:test`, `node:assert/strict`). `resolved(env)` wraps `unstable_readConfig({ config: 'wrangler.toml', env }, { hideWarnings: true })`, with `cwd` set to `worker/`.
+- [x] **Step 1: Write the failing tests** in `worker/scripts/envs.test.mjs` (`node:test`, `node:assert/strict`). `resolved(env)` wraps `unstable_readConfig({ config: 'wrangler.toml', env }, { hideWarnings: true })`, with `cwd` set to `worker/`.
 
 ```js
 test('staging is its own worker with its own D1', ...);
@@ -97,15 +97,15 @@ test('0001_init.sql is frozen after the first deploy (D11)', ...);
 // sha256(readFileSync('migrations/0001_init.sql')) === '<hash of the file at this commit>'
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter @airtruth/worker exec node --test "scripts/*.test.mjs"`. Expected: the first, second, third and fifth tests FAIL on assertions (staging resolves production's bindings, the placeholder id, no `workers_dev` key); the fourth and the hash test PASS.
+- [x] **Step 2: Run** `pnpm --filter @airtruth/worker exec node --test "scripts/*.test.mjs"`. Expected: the first, second, third and fifth tests FAIL on assertions (staging resolves production's bindings, the placeholder id, no `workers_dev` key); the fourth and the hash test PASS.
 
-- [ ] **Step 3: Create the databases** (needs O1): `pnpm exec wrangler d1 create airtruth` and `pnpm exec wrangler d1 create airtruth-staging`. Read `<subdomain>` from `GET /accounts/{id}/workers/subdomain` (`wrangler whoami` shows the account id), or register one in the dashboard if the account has none, and **ask the owner before registering**, because the name is public and permanent in shipped builds.
+- [x] **Step 3: Create the databases** (needs O1): `pnpm exec wrangler d1 create airtruth` and `pnpm exec wrangler d1 create airtruth-staging`. Read `<subdomain>` from `GET /accounts/{id}/workers/subdomain` (`wrangler whoami` shows the account id), or register one in the dashboard if the account has none, and **ask the owner before registering**, because the name is public and permanent in shipped builds.
 
-- [ ] **Step 4: Edit `wrangler.toml`.** Put the real production id at the top level, plus `workers_dev = true` and `preview_urls = false`. Add `[env.staging]` with D4's bindings (`[[env.staging.d1_databases]]`, `[[env.staging.ratelimits]]`, `[[env.staging.analytics_engine_datasets]]`). Replace the placeholder comment with one saying the ids are real and that local runs and tests use them only as keys. Then `pnpm --filter @airtruth/worker test`. Expected: the node tests and the existing vitest suite PASS (the vitest plugin still runs against a local D1).
+- [x] **Step 4: Edit `wrangler.toml`.** Put the real production id at the top level, plus `workers_dev = true` and `preview_urls = false`. Add `[env.staging]` with D4's bindings (`[[env.staging.d1_databases]]`, `[[env.staging.ratelimits]]`, `[[env.staging.analytics_engine_datasets]]`). Replace the placeholder comment with one saying the ids are real and that local runs and tests use them only as keys. Then `pnpm --filter @airtruth/worker test`. Expected: the node tests and the existing vitest suite PASS (the vitest plugin still runs against a local D1).
 
-- [ ] **Step 5: Deploy staging and create its key.** From `worker/`: `wrangler d1 migrations apply DB --remote --env staging`, then `wrangler deploy --env staging`. Then the D5 pipe: a one-line `node` script imports `generateConfigKey` from `scripts/config-key.ts`, writes only `privateKey` to stdout into `wrangler secret put CONFIG_SIGNING_KEY --env staging`, and writes `publicKey` to stderr, which Task 2 takes. Expected: `curl -i https://airtruth-staging.<subdomain>.workers.dev/v1/config` → 200 with `X-Config-Signature`.
+- [x] **Step 5: Deploy staging and create its key.** From `worker/`: `wrangler d1 migrations apply DB --remote --env staging`, then `wrangler deploy --env staging`. Then the D5 pipe: a one-line `node` script imports `generateConfigKey` from `scripts/config-key.ts`, writes only `privateKey` to stdout into `wrangler secret put CONFIG_SIGNING_KEY --env staging`, and writes `publicKey` to stderr, which Task 2 takes. Expected: `curl -i https://airtruth-staging.<subdomain>.workers.dev/v1/config` → 200 with `X-Config-Signature`.
 
-- [ ] **Step 6: Commit** `ci(worker): staging and production wrangler environments`.
+- [x] **Step 6: Commit** `ci(worker): staging and production wrangler environments`.
 
 ### Task 2: App variants and EAS profiles
 
@@ -123,7 +123,7 @@ test('0001_init.sql is frozen after the first deploy (D11)', ...);
   - `CONFIG_PUBLIC_KEYS: { staging: string; production: string }`
   - `default`: `appConfigFor(appVariant(process.env.APP_VARIANT))`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```ts
 // appConfig.test.ts (existing tests stay, they now read the default = local)
@@ -149,13 +149,13 @@ test('no profile sets a channel or autoIncrement yet (P5, P6)', ...);
 test('the version source stays local', ...); // cli.appVersionSource === 'local'
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/appConfig.test.ts __tests__/easConfig.test.ts`. Expected: FAIL on missing exports and assertions.
+- [x] **Step 2: Run** `pnpm --filter @airtruth/app exec jest __tests__/appConfig.test.ts __tests__/easConfig.test.ts`. Expected: FAIL on missing exports and assertions.
 
-- [ ] **Step 3: Implement** `app.config.ts` per the Interfaces and D6, with `appConfigFor` spreading the shared object and setting only `extra.workerUrl` (omitted for `local`) and `extra.configPublicKey`; then `eas.json` per D7. Update the comment in `jest.setup.js` that says `workerUrl` stays absent, so it explains why: the default export is the `local` variant.
+- [x] **Step 3: Implement** `app.config.ts` per the Interfaces and D6, with `appConfigFor` spreading the shared object and setting only `extra.workerUrl` (omitted for `local`) and `extra.configPublicKey`; then `eas.json` per D7. Update the comment in `jest.setup.js` that says `workerUrl` stays absent, so it explains why: the default export is the `local` variant.
 
-- [ ] **Step 4: Run** the two files, then `pnpm --filter @airtruth/app test`. Expected: PASS, and `jestSetup.test.ts` passes unchanged.
+- [x] **Step 4: Run** the two files, then `pnpm --filter @airtruth/app test`. Expected: PASS, and `jestSetup.test.ts` passes unchanged.
 
-- [ ] **Step 5: Commit** `feat(app): build variants point preview at staging and production at production`.
+- [x] **Step 5: Commit** `feat(app): build variants point preview at staging and production at production`.
 
 ### Task 3: `deploy-worker.yml`
 
@@ -167,7 +167,7 @@ test('the version source stays local', ...); // cli.appVersionSource === 'local'
 
 Configuration, not code, so there is no unit test. Task 5 proves it on GitHub.
 
-- [ ] **Step 1: Write the workflow** per D8–D10.
+- [x] **Step 1: Write the workflow** per D8–D10.
   - Triggers: `push` to `main` with D9's paths; `push` of tags `v*`; `workflow_dispatch` with input `target`, a choice of `staging` or `production`.
   - `permissions: contents: read`.
   - A first step sets `TARGET`: `production` for a tag or a dispatch of `production`, otherwise `staging`. It fails with `::error::` when the dispatch target is `production` and `github.ref != 'refs/heads/main'`.
@@ -177,42 +177,42 @@ Configuration, not code, so there is no unit test. Task 5 proves it on GitHub.
   - Then, guarded by a non-empty token as in `site.yml`, the migrations and deploy commands with `--env staging` for staging only.
   - Finally the D10 smoke check with `curl -s -o body -w '%{http_code}'`.
 
-- [ ] **Step 2: Check it** with `pnpm exec prettier --check .github/workflows/deploy-worker.yml`, then `pnpm check`. Expected: green.
+- [x] **Step 2: Check it** with `pnpm exec prettier --check .github/workflows/deploy-worker.yml`, then `pnpm check`. Expected: green.
 
-- [ ] **Step 3: Commit** `ci(ci): deploy the worker to staging on main and to production on tags`.
+- [x] **Step 3: Commit** `ci(ci): deploy the worker to staging on main and to production on tags`.
 
 ### Task 4: `release.yml`
 
 **Files:**
 - Create: `.github/workflows/release.yml`
 
-- [ ] **Step 1: Write the workflow** per D12.
+- [x] **Step 1: Write the workflow** per D12.
   - Trigger: `push` of tags `v*`.
   - `permissions: contents: read`.
   - Setup as in `ci.yml`, then `pnpm check`.
   - The EAS step runs from `app/` with `EXPO_TOKEN` from secrets and skips with a notice when it is unset. The eas-cli version is pinned exactly: take the current version that is at least one day old (pnpm's release age).
 
-- [ ] **Step 2:** `pnpm check`. Expected: green.
+- [x] **Step 2:** `pnpm check`. Expected: green.
 
-- [ ] **Step 3: Commit** `ci(release): check and queue the production Android build on v tags`.
+- [x] **Step 3: Commit** `ci(release): check and queue the production Android build on v tags`.
 
 ### Task 5: First deploys and on-account checks
 
 Manual. Each result goes into the PR body and the master plan's Step 0 (Task 6).
 
-- [ ] **Step 1:** Staging was deployed in Task 1, step 5. Redeploy it from this branch, so it runs the final code: `wrangler deploy --env staging`.
+- [x] **Step 1:** (Skipped by a ledgered ruling: only `app/` changed after the staging deploy, so staging already ran the final worker code.) Staging was deployed in Task 1, step 5. Redeploy it from this branch, so it runs the final code: `wrangler deploy --env staging`.
 
-- [ ] **Step 2: Production deploy.** `wrangler d1 migrations apply DB --remote`, then `wrangler deploy`. Then the owner does O3.
+- [x] **Step 2: Production deploy.** `wrangler d1 migrations apply DB --remote`, then `wrangler deploy`. Then the owner does O3.
 
-- [ ] **Step 3: HTTPS checks on both.** Expected:
+- [x] **Step 3: HTTPS checks on both.** Expected:
   - `curl -i https://<host>/v1/config` → 200 with `X-Config-Signature`.
   - The signature verifies against that environment's public key, using `verifyConfig`-equivalent code from `worker/scripts/config-key.ts`'s test helpers or `@noble/ed25519` in a one-off node script. Staging's body must **not** verify against the production key.
   - `/v1/health` → 200 after the first cron (up to 15 minutes).
   - `/v1/session` → 200.
 
-- [ ] **Step 4: D10 and CPU (D2).** Tail each environment with `wrangler tail --env staging --format json` through two cron runs and one cold `/v1/aqi/cpcb/<id>`. Expected: `/v1/health` lists no failed provider, so the CPCB row was written. Record each invocation's `outcome` (`ok` or `exceededCpu`). If `exceededCpu` appears, stop and ask the owner about Paid.
+- [x] **Step 4: D10 and CPU (D2).** Tail each environment with `wrangler tail --env staging --format json` through two cron runs and one cold `/v1/aqi/cpcb/<id>`. Expected: `/v1/health` lists no failed provider, so the CPCB row was written. Record each invocation's `outcome` (`ok` or `exceededCpu`). If `exceededCpu` appears, stop and ask the owner about Paid.
 
-- [ ] **Step 5: Preview build and remote-config checks (Task 11b D18).** Run `eas build --profile preview --platform android` and install the APK on the owner's phone over adb. Then:
+- [x] **Step 5: Preview build and remote-config checks (Task 11b D18).** Run `eas build --profile preview --platform android` and install the APK on the owner's phone over adb. Then:
   - (a) The app shows live data, and `/v1/session` is used (wrangler tail shows it).
   - (b) Run `UPDATE meta SET value = json_set(value, '$.minAppVersion', '9.0.0') WHERE key = 'config'` on staging. After a cold start (or once the hourly check is due), the block screen shows within 5 minutes of foregrounding.
   - (c) Set it back to `1.0.0`; the tabs return within 5 minutes (the 5-minute retry while blocked).
@@ -229,7 +229,7 @@ Manual. Each result goes into the PR body and the master plan's Step 0 (Task 6).
 **Files:**
 - Modify: `docs/superpowers/plans/2026-10-22-airtruth-1.0.md` (Task 22 Step 0 as built, with D1–D13 in short; Step 4 notes P5/P6 open), `worker/README.md` (§ Deploy rewritten: environments, which secrets each needs, CI, frozen migrations, how to change the config), `app/README.md` (`APP_VARIANT`, the preview build), `docs/governance/branch-protection.md` (§ Environments: not available while private, so repository secrets with production guarded by ref; the secrets list), `docs/governance/accepted-risks.md` (D8's missing reviewer; the D2 measurement replacing the Task 7 D9 row's "revisit"), `docs/tech/2026-10-22-airtruth-production-readiness.md` (E1 and E6 closed, with dates)
 
-- [ ] **Step 1: Edit** the files above, with the results from Task 5.
-- [ ] **Step 2:** `pnpm check`. Expected: green.
-- [ ] **Step 3: Commit** `docs(docs): Task 22 step 0 environments as built`.
-- [ ] **Step 4:** Open the PR titled `ci(ci): staging and production environments and deploy pipelines` with `Closes #15`, and tick both of #15's checklist items.
+- [x] **Step 1: Edit** the files above, with the results from Task 5.
+- [x] **Step 2:** `pnpm check`. Expected: green.
+- [x] **Step 3: Commit** `docs(docs): Task 22 step 0 environments as built`.
+- [x] **Step 4:** Open the PR titled `chore(release): staging and production environments, worker deploy pipeline` (the title #15 names) with `Closes #15`, and tick both of #15's checklist items.
