@@ -85,10 +85,10 @@ records `0001` as applied and would skip your change.
 
 Two workers on the `ayeriq-ai` workers.dev subdomain (Task 22 step 0):
 
-| Environment | Worker             | URL                                              | D1                 | Deployed by                                                                  |
-| ----------- | ------------------ | ------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------- |
-| production  | `airtruth`         | `https://airtruth.ayeriq-ai.workers.dev`         | `airtruth`         | a `v*` tag, or a manual `deploy-worker` run with `production` from `main`    |
-| staging     | `airtruth-staging` | `https://airtruth-staging.ayeriq-ai.workers.dev` | `airtruth-staging` | every push to `main` that touches the worker, `packages/aqi` or the lockfile |
+| Environment | Worker             | URL                                              | D1                 | Deployed by                                                                                     |
+| ----------- | ------------------ | ------------------------------------------------ | ------------------ | ----------------------------------------------------------------------------------------------- |
+| production  | `airtruth`         | `https://airtruth.ayeriq-ai.workers.dev`         | `airtruth`         | a `v*` tag on a commit on `main`, or a manual `deploy-worker` run with `production` from `main` |
+| staging     | `airtruth-staging` | `https://airtruth-staging.ayeriq-ai.workers.dev` | `airtruth-staging` | every push to `main` that touches the worker, `packages/aqi` or the lockfile                    |
 
 The top level of `wrangler.toml` is production and `[env.staging]` is
 staging, so every wrangler command for staging takes `--env staging`.

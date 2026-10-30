@@ -123,9 +123,11 @@ Not available yet: GitHub Environments in a private repository need a paid
 plan, and the organisation is on the free plan (Task 22 step 0, P3). Until
 the repository goes public (#51), the deploy secrets are repository secrets
 and production is guarded by its ref instead: `deploy-worker.yml` deploys
-production only from a `v*` tag or a manual run on `main`, and refuses a
-manual production run from any other branch. Nobody has to approve a
-production deploy (accepted-risks).
+production only from a `v*` tag on a commit already on `main`, or a manual
+run on `main` (`scripts/deploy-ref.mjs`). It refuses a manual production run
+from any other branch and any manual run from a tag, and `release.yml`
+refuses a tag that is not on `main`. The secrets are set only on the steps
+that use them. Nobody has to approve a production deploy (accepted-risks).
 
 Repository secrets:
 

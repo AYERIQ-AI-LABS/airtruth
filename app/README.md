@@ -29,10 +29,12 @@ pnpm dlx eas-cli@25 build --profile development-simulator --platform ios     # i
 ```
 
 `APP_VARIANT` picks the worker and the remote config key (`app.config.ts`).
-Each EAS profile sets it: `development` and `preview` talk to staging,
-`production` to production. Unset (Metro, Jest, `expo prebuild`) is
-`local`: no worker URL and the production key. An unknown value fails the
-build. The `preview` profile builds an installable APK against staging, for
+Each EAS profile sets it: `preview` builds talk to staging and `production`
+builds to production. Unset (Metro, Jest, `expo prebuild`) is `local`: no
+worker URL and the production key. An unknown value fails the build, and so
+does an unset one on an EAS builder. A development build reads its config
+from Metro, so start Metro with `APP_VARIANT=development pnpm start`
+(PowerShell: `$env:APP_VARIANT='development'; pnpm start`) to reach staging. The `preview` profile builds an installable APK against staging, for
 testing a worker or config change on a phone before it reaches production:
 
 ```bash
