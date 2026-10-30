@@ -119,9 +119,25 @@ list in the same PR.
 
 ## Settings → Environments (from Task 22)
 
-Two environments, `staging` and `production`, each holding the Cloudflare
-and EAS secrets for that deployment. `production` has a required reviewer
-(the owner) and is limited to the `main` branch.
+Not available yet: GitHub Environments in a private repository need a paid
+plan, and the organisation is on the free plan (Task 22 step 0, P3). Until
+the repository goes public (#51), the deploy secrets are repository secrets
+and production is guarded by its ref instead: `deploy-worker.yml` deploys
+production only from a `v*` tag or a manual run on `main`, and refuses a
+manual production run from any other branch. Nobody has to approve a
+production deploy (accepted-risks).
+
+Repository secrets:
+
+| Secret                         | Used by                         | What                                                                |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------- |
+| `CLOUDFLARE_WORKERS_API_TOKEN` | `deploy-worker.yml`             | a custom token, this account only: Workers Scripts Edit and D1 Edit |
+| `CLOUDFLARE_ACCOUNT_ID`        | `deploy-worker.yml`, `site.yml` | the account id                                                      |
+| `EXPO_TOKEN`                   | `release.yml`                   | an Expo robot or personal token for `ayeriq-ai-labs`                |
+
+When the repository is public, move them into `staging` and `production`
+environments, give `production` the owner as required reviewer and limit it
+to `main` and `v*` tags.
 
 ## Settings → Pages
 

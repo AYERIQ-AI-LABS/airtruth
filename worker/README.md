@@ -81,22 +81,52 @@ root) and delete it afterwards.
 editing it, delete `worker/.wrangler/state` before applying again: local D1
 records `0001` as applied and would skip your change.
 
-## Deploy (needs a Cloudflare account)
+## Deploy
 
-1. `pnpm exec wrangler d1 create airtruth`, then copy the `database_id` it
-   prints into `wrangler.toml` in place of the all-zero placeholder.
-2. `pnpm exec wrangler d1 migrations apply DB --remote`
-3. `pnpm exec wrangler secret put OAQ_API_KEY` (see the root README for how
-   to ask OAQ for a key).
-4. `pnpm exec wrangler secret put CONFIG_SIGNING_KEY`, pasting the private
-   key that `node worker/scripts/gen-config-key.mjs` printed on the owner's
-   machine. The public key goes into `app/app.config.ts`
-   `extra.configPublicKey`. Keep the private key only in the secret store
-   and a password manager; rotation is in Task 24's `secret-rotation.md`.
-5. `pnpm exec wrangler deploy`
+Two workers on the `ayeriq-ai` workers.dev subdomain (Task 22 step 0):
 
-`EXPO_ACCESS_TOKEN` is an optional third secret, needed only with Expo's
-enhanced push security.
+| Environment | Worker             | URL                                              | D1                 | Deployed by                                                                  |
+| ----------- | ------------------ | ------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------- |
+| production  | `airtruth`         | `https://airtruth.ayeriq-ai.workers.dev`         | `airtruth`         | a `v*` tag, or a manual `deploy-worker` run with `production` from `main`    |
+| staging     | `airtruth-staging` | `https://airtruth-staging.ayeriq-ai.workers.dev` | `airtruth-staging` | every push to `main` that touches the worker, `packages/aqi` or the lockfile |
 
-After the first deploy, every schema change is a new numbered file in
-`migrations/`, never an edit to an applied one.
+The top level of `wrangler.toml` is production and `[env.staging]` is
+staging, so every wrangler command for staging takes `--env staging`.
+Staging has its own D1, rate-limit namespaces (2001, 2002) and metrics
+dataset (`airtruth_staging`); `scripts/envs.test.mjs` checks that none of
+them falls back to production's.
+
+`.github/workflows/deploy-worker.yml` runs the worker's typecheck and tests,
+applies the D1 migrations, deploys, and then checks `/v1/health` (200 passes;
+503 warns, because a new worker answers 503 until its first cron; anything
+else fails). It needs two repository secrets: `CLOUDFLARE_WORKERS_API_TOKEN`
+(a custom token for this account only: Workers Scripts Edit and D1 Edit) and
+`CLOUDFLARE_ACCOUNT_ID`. Without the token it tests and skips the deploy.
+
+Secrets, set once per worker with `pnpm exec wrangler secret put <NAME>`
+(add `--env staging` for staging):
+
+- `CONFIG_SIGNING_KEY`: the private half of the remote config key pair.
+  Each environment has its own pair, so a staging config never verifies in a
+  production build (Task 11b, D18). The public halves are in
+  `app/app.config.ts` `CONFIG_PUBLIC_KEYS`. For a new pair, pipe the
+  private key straight into the secret store so it is never shown:
+  `node --experimental-strip-types -e "import('./scripts/config-key.ts').then(async (m) => { const k = await m.generateConfigKey(); process.stderr.write(k.publicKey + '\n'); process.stdout.write(k.privateKey); })" | pnpm exec wrangler secret put CONFIG_SIGNING_KEY --env staging`.
+  Production's private key lives only in the secret store and the owner's
+  password manager; rotation is in Task 24's `secret-rotation.md`. Without
+  this secret `/v1/config` answers 503.
+- `OAQ_API_KEY`: only for the OAQ session proxy (see the root README for
+  how to ask OAQ for a key). Not set yet.
+- `EXPO_ACCESS_TOKEN`: optional, needed only with Expo's enhanced push
+  security. Not set yet.
+
+The remote config is the `config` row of the `meta` table, seeded by
+`migrations/0001_init.sql`. Change it on staging first:
+
+```bash
+pnpm exec wrangler d1 execute DB --remote --env staging --command "UPDATE meta SET value = json_set(value, '$.maintenanceMessage', 'Back soon') WHERE key = 'config'"
+```
+
+Applied migrations are frozen: every schema change is a new numbered file in
+`migrations/`, never an edit to an applied one (`scripts/envs.test.mjs` pins
+the hash of `0001_init.sql`).
