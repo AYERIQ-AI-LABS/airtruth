@@ -3,7 +3,38 @@
 // is off in every build (extra.googleMapsEnabled: false, plan Task 16).
 import type { ExpoConfig } from 'expo/config';
 
-const config: ExpoConfig = {
+// Task 22 step 0 (D6). EAS sets APP_VARIANT per build profile (eas.json): the
+// development and preview builds talk to staging, production to production.
+// Unset is `local`: Metro, Jest and `expo prebuild` get no worker URL.
+export type AppVariant = 'local' | 'development' | 'preview' | 'production';
+
+// The workers.dev hosts (worker/wrangler.toml). Public, and fixed in every
+// shipped build, so they cannot change without a new release.
+export const WORKER_URLS = {
+  staging: 'https://airtruth-staging.ayeriq-ai.workers.dev',
+  production: 'https://airtruth.ayeriq-ai.workers.dev',
+};
+
+// The Ed25519 keys that verify /v1/config. Staging signs with its own key, so
+// a staging config never verifies in a production build (Task 11b, D18). Only
+// the public halves live here; the private ones are worker secrets.
+export const CONFIG_PUBLIC_KEYS = {
+  staging: 'rnDvBidarFPPW-q6ofUzTMiA1drLFq0eJzVFSyqMJE8',
+  production: 'UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE',
+};
+
+const VARIANTS: readonly AppVariant[] = ['local', 'development', 'preview', 'production'];
+
+/** APP_VARIANT as a variant; unset or empty is `local`, and a typo fails the build. */
+export function appVariant(raw: string | undefined): AppVariant {
+  if (raw === undefined || raw === '') return 'local';
+  const variant = VARIANTS.find((v) => v === raw);
+  if (!variant)
+    throw new Error(`Unknown APP_VARIANT "${raw}"; expected one of ${VARIANTS.join(', ')}`);
+  return variant;
+}
+
+const shared: ExpoConfig = {
   name: 'AirTruth',
   slug: 'airtruth',
   owner: 'ayeriq-ai-labs',
@@ -60,7 +91,6 @@ const config: ExpoConfig = {
     typedRoutes: true,
   },
   extra: {
-    configPublicKey: 'UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE',
     eas: {
       projectId: '06c045fd-6e76-4eb6-8d18-c483cb828955',
     },
@@ -69,4 +99,17 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+/** The config one variant builds: `shared` plus its worker URL and config key. */
+export function appConfigFor(variant: AppVariant): ExpoConfig {
+  const worker = variant === 'local' ? null : variant === 'production' ? 'production' : 'staging';
+  return {
+    ...shared,
+    extra: {
+      ...shared.extra,
+      ...(worker ? { workerUrl: WORKER_URLS[worker] } : {}),
+      configPublicKey: CONFIG_PUBLIC_KEYS[worker ?? 'production'],
+    },
+  };
+}
+
+export default appConfigFor(appVariant(process.env.APP_VARIANT));
