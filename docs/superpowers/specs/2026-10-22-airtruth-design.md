@@ -169,7 +169,7 @@ On finishing first run, the app saves one place automatically so the digest has 
 Reached from About or a gear in Places:
 
 - Advice group default.
-- Morning digest: on/off, time (in quarter hours, since the worker sends within 15 minutes of the time; Task 18, D8).
+- Morning digest: on/off, time (in quarter hours, since the worker's cron ticks every 15 minutes; Task 18, D8). The worker sends it at the first tick from that time and catches up for 60 minutes (#69).
 - Threshold alerts: on/off, threshold band (Poor, Very Poor, Severe; default Very Poor), per-place toggles.
 - Language: System, English, Hindi. In 1.0 the row shows English and cannot be changed, until a second language ships (Task 18, D10).
 - Theme: System, Light, Dark.
@@ -250,7 +250,7 @@ The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/
   The app proves the id is its own with a per-install secret (`Authorization: Bearer`), kept in the phone's keystore. The worker keeps only a SHA-256 hash of it, and the first registration claims the id. `DELETE /v1/alerts/{installId}` removes the registration. No account names, no emails, no device identifiers beyond the push token.
 - **Scheduler.** A cron trigger every 15 minutes:
   - fetches the station feeds once, and computes AQI for every registered place from fresh readings only (at most 2 hours old), so a stale number never arrives as current;
-  - sends each digest in the 15 minutes from its local time, once per local day. The digest covers every saved place, worst first, with the sourced mask advice for Poor and worse. Places without a fresh reading say "(no reading)", and when no place has one the digest says "No fresh air quality reading is available right now. Open AirTruth to retry.";
+  - sends each digest at the first tick from its local time, catching up for 60 minutes after a missed tick or a failed push, once per local day (the day it was due, so a 23:30 digest caught up after midnight is not sent twice; #69, owner 30 October). Its title is "Today's air quality", right at any digest time. The digest covers every saved place, worst first, with the sourced mask advice for Poor and worse. Places without a fresh reading say "(no reading)", and when no place has one the digest says "No fresh air quality reading is available right now. Open AirTruth to retry.";
   - sends a threshold push when a place with alerts on crosses up into the threshold band.
 
   Pushes go through the Expo Push API, and expire if undelivered: after 1 hour for a digest, 3 hours for a threshold push. Threshold pushes use hysteresis: a place must drop to two bands below the threshold before it can trigger again (Very Poor re-arms at Moderate, Severe at Poor). Two threshold pushes for one place are at least 6 hours apart; a crossing inside that gap is sent once the gap ends.

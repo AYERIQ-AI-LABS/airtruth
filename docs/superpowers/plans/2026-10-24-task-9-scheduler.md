@@ -35,6 +35,8 @@ Baseline: `main` at `3e2ef77` (Tasks 7 and 8 merged), 255 + 105 tests green. Bra
 
 ## Decisions (need owner sign-off before Task 1 starts)
 
+**Owner decisions, 30 October 2026 (#69):** D2 (the R4 sentence when no place has a fresh reading), D3 (the sourced mask sentence word for word), D4 (`141, partial`) and D5's expiry (1 h digest, 3 h threshold) stand as built. D11 changed: a digest is due for 60 minutes from its local time (`DIGEST_WINDOW_MINUTES`), and `digestDueDate(reg, now): string | null` replaced `isDigestDue`. It returns the local date the digest was scheduled for, which `runScheduled` records as `last_digest_date`, so a window that crosses midnight sends once. The digest title is "Today's air quality" instead of "Morning air quality".
+
 | #   | Question | Recommended |
 | --- | -------- | ----------- |
 | D1  | Fresh readings only | `resolvePlace` returns a `StationAqi` only for a reading that is fresh (`!stale`, i.e. `STALE_MINUTES` = 120, not the Now screen's 90-minute banner, which `.claude/rules/aqi.md` keeps separate) with a usable AQI; otherwise it returns `null`. So a 100-minute-old reading is pushed as current, by design. Point places already get this from `nearestStation`'s default `accept` (`isReporting`); station places check it explicitly. A push has no stale banner, so a 3-hour-old "Severe" must not arrive as if current. A stale place reads "(no reading)" and never triggers a threshold push. |
