@@ -2,7 +2,10 @@
 # touches it, production on v* tags or a manual run from main. Migrations are
 # applied before the code that needs them, and a failed migration stops the job.
 # GitHub Environments need a public repository on the free plan (plan P3), so
-# the secrets are repository secrets and production is guarded by its ref.
+# the secrets are repository secrets and production is guarded by its ref
+# (scripts/deploy-ref.mjs): a v* tag on a commit already on main, or a manual
+# run on main. A manual run from a tag is refused. The secrets are set only on
+# the steps that use them, never while third-party code installs or tests.
 name: deploy-worker
 
 on:
@@ -24,7 +27,7 @@ on:
 
 # One deploy per worker at a time; never cancel one halfway through.
 concurrency:
-  group: deploy-worker-${{ (startsWith(github.ref, 'refs/tags/v') || inputs.target == 'production') && 'production' || 'staging' }}
+  group: deploy-worker-${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.target == 'production') && 'production' || 'staging' }}
   cancel-in-progress: false
 
 permissions:
@@ -34,38 +37,18 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      # The full history, so deploy-ref.mjs can check that a tag is on main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Choose the target
         id: target
         env:
-          REF: ${{ github.ref }}
-          INPUT: ${{ inputs.target }}
-        run: |
-          if [[ "$REF" == refs/tags/v* ]]; then
-            target=production
-          elif [[ "$INPUT" == production ]]; then
-            if [[ "$REF" != refs/heads/main ]]; then
-              echo "::error::Production deploys only from main or a v* tag, not $REF."
-              exit 1
-            fi
-            target=production
-          else
-            target=staging
-          fi
-          if [[ $target == production ]]; then
-            echo "flags=" >> "$GITHUB_OUTPUT"
-            echo "url=https://airtruth.ayeriq-ai.workers.dev" >> "$GITHUB_OUTPUT"
-          else
-            echo "flags=--env staging" >> "$GITHUB_OUTPUT"
-            echo "url=https://airtruth-staging.ayeriq-ai.workers.dev" >> "$GITHUB_OUTPUT"
-          fi
-          echo "target=$target" >> "$GITHUB_OUTPUT"
-          echo "Deploying $target from $REF"
-
-      - uses: actions/checkout@v7
+          INPUT_TARGET: ${{ inputs.target }}
+        run: node scripts/deploy-ref.mjs worker-target
 
       # Third-party action, pinned to a commit SHA as in ci.yml.
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -81,24 +64,39 @@ jobs:
       - run: pnpm --filter @airtruth/worker typecheck
       - run: pnpm --filter @airtruth/worker test
 
-      - name: Skip without Cloudflare secrets
-        if: env.CLOUDFLARE_API_TOKEN == ''
-        run: echo "::notice::CLOUDFLARE_WORKERS_API_TOKEN is not set, so the worker was tested but not deployed."
+      # `if:` cannot read secrets, so this step reports whether the token is set.
+      - name: Look for the deploy token
+        id: token
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+        run: |
+          if [[ -n "$TOKEN" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_WORKERS_API_TOKEN is not set, so the worker was tested but not deployed."
+          fi
 
       - name: Apply D1 migrations
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: steps.token.outputs.present == 'true'
         working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply DB --remote ${{ steps.target.outputs.flags }}
 
       - name: Deploy
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: steps.token.outputs.present == 'true'
         working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy ${{ steps.target.outputs.flags }}
 
       # 200 passes. 503 is a warning: a fresh worker answers 503 until its first
       # cron (Task 9b). Anything else, such as a 500 or a 1101, fails the job.
       - name: Smoke check /v1/health
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: steps.token.outputs.present == 'true'
         env:
           URL: ${{ steps.target.outputs.url }}
         run: |
