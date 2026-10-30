@@ -1,13 +1,20 @@
+# The top level is production (`airtruth`); [env.staging] at the end is
+# `airtruth-staging`. Both are served at https://<name>.ayeriq-ai.workers.dev
+# (Task 22 step 0 plan, D1). Wrangler does not inherit bindings into an
+# environment, so [env.staging] declares every binding again with its own D1,
+# rate-limit namespaces and dataset; scripts/envs.test.mjs pins that.
 name = "airtruth"
 main = "src/index.ts"
 compatibility_date = "2026-10-15"
+workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "airtruth"
-# Placeholder for local runs and tests. Before the first deploy, replace it
-# with the id that `wrangler d1 create airtruth` prints.
-database_id = "00000000-0000-0000-0000-000000000000"
+# The real ids (APAC). Local runs and tests use a local D1 and read the id only
+# as a key, so they never touch the remote databases.
+database_id = "2d8a1d89-d4b7-46c9-8287-abe9626b70d8"
 migrations_dir = "migrations"
 
 [triggers]
@@ -38,4 +45,29 @@ simple = { limit = 60, period = 60 }
 [[ratelimits]]
 name = "RL_READ"
 namespace_id = "1002"
+simple = { limit = 300, period = 60 }
+
+[env.staging]
+name = "airtruth-staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "airtruth-staging"
+database_id = "0d1657eb-3f14-40f9-b0d6-3e099155f263"
+migrations_dir = "migrations"
+
+[[env.staging.analytics_engine_datasets]]
+binding = "METRICS"
+dataset = "airtruth_staging"
+
+# Its own namespaces: bindings with the same namespace_id share counters across
+# Workers on one account (docs/governance/cloudflare-rate-limits.md).
+[[env.staging.ratelimits]]
+name = "RL_ALERTS"
+namespace_id = "2001"
+simple = { limit = 60, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "RL_READ"
+namespace_id = "2002"
 simple = { limit = 300, period = 60 }

@@ -10,5 +10,7 @@ export default defineConfig(async () => ({
       miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations') } },
     }),
   ],
-  test: { setupFiles: ['./test/apply-migrations.ts'] },
+  // Only test/: scripts/*.test.mjs read wrangler.toml through wrangler on Node
+  // (`node --test`) and cannot run inside workerd.
+  test: { include: ['test/**/*.test.ts'], setupFiles: ['./test/apply-migrations.ts'] },
 }));
