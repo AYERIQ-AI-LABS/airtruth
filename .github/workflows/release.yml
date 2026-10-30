@@ -1,0 +1,44 @@
+# On a v* tag (Task 22 step 0, E3): run every check, then queue the production
+# Android build on EAS and print its URL. Submitting to Play and publishing an
+# EAS Update stay manual (app/README.md). The SBOM waits for 1.1 (#39, S5).
+# The first production build must be run by hand once, so EAS can create and
+# hold the Android upload key; until then this job fails at the build step.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Third-party action, pinned to a commit SHA as in ci.yml.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm check
+
+      - name: Skip without an Expo token
+        if: env.EXPO_TOKEN == ''
+        run: echo "::notice::EXPO_TOKEN is not set, so the release was checked but not built."
+
+      # The major every build so far used (app/README.md), pinned exactly.
+      - name: Queue the production build
+        if: env.EXPO_TOKEN != ''
+        working-directory: app
+        run: pnpm dlx eas-cli@25.3.0 build --profile production --platform android --non-interactive --no-wait
