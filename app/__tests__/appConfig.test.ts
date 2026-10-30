@@ -1,4 +1,10 @@
-import appConfig from '../app.config';
+import appConfig, {
+  appConfigFor,
+  appVariant,
+  CONFIG_PUBLIC_KEYS,
+  WORKER_URLS,
+} from '../app.config';
+import { workerUrlFrom } from '../src/api/config';
 
 // Task 13, D11 (#13): approximate location is enough, so iOS ships no
 // "temporary full accuracy" text, and the app never asks for Always.
@@ -57,4 +63,75 @@ test('the Android predictive back gesture is off', () => {
 // style takes effect only with enforceContrast off (its NavigationBarProps docs).
 test('the navigation bar plugin turns the contrast scrim off', () => {
   expect(appConfig.plugins).toContainEqual(['expo-navigation-bar', { enforceContrast: false }]);
+});
+
+// Task 22 step 0 (D6): APP_VARIANT picks the worker and the config key. Unset is
+// `local`, the default export: no worker URL, the production key.
+describe('build variants', () => {
+  test('APP_VARIANT unset or empty is local: no workerUrl, the production public key', () => {
+    expect(appVariant(undefined)).toBe('local');
+    expect(appVariant('')).toBe('local');
+    const local = appConfigFor('local');
+    expect(local.extra).not.toHaveProperty('workerUrl');
+    expect(local.extra?.configPublicKey).toBe(CONFIG_PUBLIC_KEYS.production);
+    expect(appConfig).toEqual(local);
+  });
+
+  test.each(['development', 'preview'] as const)(
+    '%s talks to staging with the staging key',
+    (variant) => {
+      expect(appVariant(variant)).toBe(variant);
+      const { extra } = appConfigFor(variant);
+      expect(extra?.workerUrl).toBe(WORKER_URLS.staging);
+      expect(extra?.configPublicKey).toBe(CONFIG_PUBLIC_KEYS.staging);
+    },
+  );
+
+  test('production talks to production with the production key', () => {
+    expect(appVariant('production')).toBe('production');
+    const { extra } = appConfigFor('production');
+    expect(extra?.workerUrl).toBe(WORKER_URLS.production);
+    expect(extra?.configPublicKey).toBe('UmDmbB-RlET6ug895Fy8uETuUwL59kMzSgDvb3ZtDJE');
+  });
+
+  test('an unknown APP_VARIANT throws, naming the value', () => {
+    expect(() => appVariant('prod')).toThrow(/prod/);
+  });
+
+  // Final review I4: on an EAS builder, unset would silently build an app with
+  // no worker, so it fails the build instead.
+  test('APP_VARIANT unset or empty fails an EAS build', () => {
+    expect(() => appVariant(undefined, true)).toThrow(/APP_VARIANT/);
+    expect(() => appVariant('', true)).toThrow(/APP_VARIANT/);
+    expect(appVariant('production', true)).toBe('production');
+  });
+
+  test('every worker URL is an https origin that workerUrlFrom keeps as is', () => {
+    for (const url of Object.values(WORKER_URLS)) {
+      expect(workerUrlFrom({ workerUrl: url })).toBe(url);
+    }
+    expect(new URL(WORKER_URLS.staging).host.startsWith('airtruth-staging.')).toBe(true);
+    expect(WORKER_URLS.staging).not.toBe(WORKER_URLS.production);
+  });
+
+  // Task 11b D18: staging signs with its own key, so a staging config can never
+  // pass as production's.
+  test('staging and production keys differ and are 43 base64url characters', () => {
+    expect(CONFIG_PUBLIC_KEYS.staging).not.toBe(CONFIG_PUBLIC_KEYS.production);
+    for (const key of Object.values(CONFIG_PUBLIC_KEYS)) {
+      expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    }
+  });
+
+  test.each(['development', 'preview', 'production'] as const)(
+    '%s keeps the ids, plugins and Android settings of local',
+    (variant) => {
+      const { extra, ...rest } = appConfigFor(variant);
+      const { extra: localExtra, ...localRest } = appConfigFor('local');
+      expect(rest).toEqual(localRest);
+      const { workerUrl: _w, configPublicKey: _k, ...extraRest } = extra ?? {};
+      const { configPublicKey: _lk, ...localExtraRest } = localExtra ?? {};
+      expect(extraRest).toEqual(localExtraRest);
+    },
+  );
 });

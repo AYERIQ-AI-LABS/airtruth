@@ -28,6 +28,23 @@ pnpm dlx eas-cli@25 build --profile development --platform android           # d
 pnpm dlx eas-cli@25 build --profile development-simulator --platform ios     # iOS compile check
 ```
 
+`APP_VARIANT` picks the worker and the remote config key (`app.config.ts`).
+Each EAS profile sets it: `preview` builds talk to staging and `production`
+builds to production. Unset (Metro, Jest, `expo prebuild`) is `local`: no
+worker URL and the production key. An unknown value fails the build, and so
+does an unset one on an EAS builder. A development build reads its config
+from Metro, so start Metro with `APP_VARIANT=development pnpm start`
+(PowerShell: `$env:APP_VARIANT='development'; pnpm start`) to reach staging. The `preview` profile builds an installable APK against staging, for
+testing a worker or config change on a phone before it reaches production:
+
+```bash
+pnpm dlx eas-cli@25 build --profile preview --platform android               # staging APK
+```
+
+The `production` profile builds the Play app bundle. `release.yml` queues it on
+every `v*` tag once the `EXPO_TOKEN` repository secret is set; the first one
+must be run by hand, so EAS creates the upload key.
+
 Builds need an Expo login (`pnpm dlx eas-cli@25 login`) with access to the
 `ayeriq-ai-labs` account; the free tier allows 15 Android and 15 iOS builds a
 month.

@@ -1,0 +1,63 @@
+# On a v* tag (Task 22 step 0, E3): refuse a tag that is not on main, run every
+# check, then queue the production Android build on EAS and print its URL.
+# Submitting to Play and publishing an EAS Update stay manual; Task 22 steps 4
+# and 4b write those procedures down. The SBOM waits for 1.1 (#39, S5).
+# deploy-worker.yml deploys the worker on the same tag independently, so the
+# worker can reach production even if these checks fail.
+# The first production build must be run by hand once, so EAS can create and
+# hold the Android upload key; until then this job fails at the build step.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The full history, so deploy-ref.mjs can check that the tag is on main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse a tag that is not on main
+        run: node scripts/deploy-ref.mjs require-on-main
+
+      # Third-party action, pinned to a commit SHA as in ci.yml.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm check
+
+      # `if:` cannot read secrets, so this step reports whether the token is set.
+      - name: Look for the Expo token
+        id: token
+        env:
+          TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [[ -n "$TOKEN" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::EXPO_TOKEN is not set, so the release was checked but not built."
+          fi
+
+      # The major every build so far used (app/README.md), pinned exactly.
+      - name: Queue the production build
+        if: steps.token.outputs.present == 'true'
+        working-directory: app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm dlx eas-cli@25.3.0 build --profile production --platform android --non-interactive --no-wait

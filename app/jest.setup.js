@@ -23,7 +23,8 @@ jest.mock('expo-crypto', () => ({
 // jest-expo's expo-constants mock has an empty expoConfig ({}), so the app
 // version and the config's extra (the config public key) were missing in every
 // test. Give it app.config.ts's object, as a device build has (Task 11b, P10;
-// app.json until Task 16). extra.workerUrl stays absent, so WORKER_URL stays null.
+// app.json until Task 16). With APP_VARIANT unset, the default export is the `local`
+// variant, which has no extra.workerUrl, so WORKER_URL stays null (Task 22 step 0, D6).
 // The real object's getters are non-configurable, so expoConfig cannot be
 // redefined on it. The mock is an object whose prototype is the real one: its
 // other getters (manifest, manifest2, expoGoConfig, easConfig) stay lazy and are
