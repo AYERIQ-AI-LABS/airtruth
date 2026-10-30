@@ -50,7 +50,7 @@ export async function getSecretHash(db: D1Database, installId: string): Promise<
 // One statement claims a new id and refuses a wrong secret: the update runs
 // only when the stored hash matches, so two first PUTs cannot both win.
 // last_digest_date is never set here, so a settings change after the
-// morning digest cannot cause a second one that day.
+// daily digest cannot cause a second one that day.
 const UPSERT = `
 INSERT INTO registrations (install_id, secret_hash, push_token, tz, digest_time, digest_enabled,
   threshold_band, places_json, consent_at, updated_at)

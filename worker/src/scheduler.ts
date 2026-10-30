@@ -1,4 +1,4 @@
-// The 15-minute cron: morning digests once per local day, threshold pushes
+// The 15-minute cron: daily digests once per local day, threshold pushes
 // with hysteresis, and what to say when there is no fresh reading (R4).
 import {
   bandIndex,
@@ -86,7 +86,7 @@ const valueText = (a: Reading): string =>
   `${a.capped ? '500+' : String(a.aqi)}${a.complete ? '' : ', partial'}`;
 
 /**
- * The morning digest: the worst place first with the mask hint, then the
+ * The daily digest: the worst place first with the mask hint, then the
  * others by AQI, then places with no fresh reading. With no fresh reading
  * anywhere, the R4 sentence instead.
  */
@@ -117,8 +117,11 @@ export function thresholdBody(name: string, aqi: StationAqi): string {
   return hint ? `${line} ${hint}` : line;
 }
 
-/** A digest is due during this many minutes from its local time. */
-export const DIGEST_WINDOW_MINUTES = 15;
+/**
+ * A digest is due during this many minutes from its local time, so a missed or
+ * failed tick is caught up by the next ones (#69 D11, owner 30 October).
+ */
+export const DIGEST_WINDOW_MINUTES = 60;
 /** At least this long between two threshold pushes for one place. */
 export const PUSH_GAP_MS = 6 * 3600_000;
 
@@ -152,18 +155,23 @@ const toMinutes = (hhmm: string): number =>
   Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /**
- * True during the 15 minutes from the digest's local time, unless today's
- * digest was already sent. The modulo carries a window across midnight, so
- * a 23:50 digest fires at the 00:00 tick, dated the new day.
+ * The local date of the digest that is due now, or null. A digest is due
+ * during the window from its local time unless that day's digest was already
+ * sent. The date is the day it was scheduled, not the day of the tick, so a
+ * 23:30 digest caught up at 00:15 is dated the day before: it is not sent
+ * twice, and the next evening's digest still goes out.
  */
-export function isDigestDue(
+export function digestDueDate(
   reg: Pick<StoredRegistration, 'tz' | 'digestTime' | 'digestEnabled' | 'lastDigestDate'>,
   now: Date,
-): boolean {
-  if (!reg.digestEnabled) return false;
-  const { date, minutes } = localClock(reg.tz, now);
+): string | null {
+  if (!reg.digestEnabled) return null;
+  const { minutes } = localClock(reg.tz, now);
+  // The modulo carries the window across midnight.
   const sinceDigest = (minutes - toMinutes(reg.digestTime) + 1440) % 1440;
-  return sinceDigest < DIGEST_WINDOW_MINUTES && reg.lastDigestDate !== date;
+  if (sinceDigest >= DIGEST_WINDOW_MINUTES) return null;
+  const { date } = localClock(reg.tz, new Date(now.getTime() - sinceDigest * 60_000));
+  return reg.lastDigestDate === date ? null : date;
 }
 
 /**
@@ -245,11 +253,9 @@ export async function runScheduled(
     const writes: { installId: string; stmt: D1PreparedStatement }[] = [];
 
     for (const reg of page.rows) {
-      let digestDue: boolean;
-      let date: string;
+      let digestDate: string | null;
       try {
-        digestDue = isDigestDue(reg, now);
-        date = localClock(reg.tz, now).date;
+        digestDate = digestDueDate(reg, now);
       } catch {
         log('registration_bad_tz', { id: await idTag(reg.installId) });
         continue;
@@ -259,7 +265,7 @@ export async function runScheduled(
         aqi: resolvePlace(place, stations, now, nearestCache),
       }));
 
-      if (digestDue && reg.places.length > 0) {
+      if (digestDate !== null && reg.places.length > 0) {
         const { body, placeKey } = digestBody(
           resolved.map(({ place, aqi }) => ({ key: place.key, name: place.name, aqi })),
         );
@@ -267,7 +273,7 @@ export async function runScheduled(
           installId: reg.installId,
           message: {
             to: reg.pushToken,
-            title: 'Morning air quality',
+            title: "Today's air quality",
             body,
             data: { type: 'digest', placeKey },
             channelId: 'alerts',
@@ -275,7 +281,7 @@ export async function runScheduled(
             ttl: DIGEST_TTL_SECONDS,
           },
         });
-        planned.push({ installId: reg.installId, kind: 'digest', date });
+        planned.push({ installId: reg.installId, kind: 'digest', date: digestDate });
       }
 
       for (const { place, aqi } of resolved) {

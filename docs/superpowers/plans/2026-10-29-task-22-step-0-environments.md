@@ -64,7 +64,7 @@ Rows marked **(owner)** were the owner's calls on 29 October 2026. The other row
 ### Task 0: Owner actions (before Task 1)
 
 - [x] **O1:** In the VS Code prompt, run `! pnpm --dir worker exec wrangler login` and approve in the browser. Expected after: `pnpm --dir worker exec wrangler whoami` shows the account.
-- [ ] **O2:** Create a Cloudflare API token from the "Edit Cloudflare Workers" template, plus **Account → D1 → Edit**, limited to this account. Add it as the repository secret `CLOUDFLARE_WORKERS_API_TOKEN`.
+- [x] **O2:** (Done 30 October, as a custom token: Workers Scripts Edit and D1 Edit, this account only.) Create a Cloudflare API token from the "Edit Cloudflare Workers" template, plus **Account → D1 → Edit**, limited to this account. Add it as the repository secret `CLOUDFLARE_WORKERS_API_TOKEN`.
 - [x] **O3 (after Task 5, step 2, when production exists):** `pnpm --dir worker exec wrangler secret put CONFIG_SIGNING_KEY`, pasting production's private key from the password manager.
 - [ ] **O4 (can wait until Step 4):** an Expo robot access token as the repository secret `EXPO_TOKEN`.
 
@@ -219,7 +219,7 @@ Manual. Each result goes into the PR body and the master plan's Step 0 (Task 6).
   - (d) Repeat the Task 11b gate, banner and data path checks: `dataPath` `proxy` → the stations come from the worker; a maintenance message → the banner.
   - Restore staging's config exactly as seeded.
 
-- [ ] **Step 6: Pipeline proof (after merge).**
+- [x] **Step 6: Pipeline proof (after merge).** Done 30 October: all three results as expected (master plan Step 0, as built).
   - The merge itself is the "trivial change": the run on `main` deploys staging, and the smoke check passes.
   - Run the workflow manually with `production` from `main` → it deploys.
   - Run it with `production` from a branch → it fails at the ref check.

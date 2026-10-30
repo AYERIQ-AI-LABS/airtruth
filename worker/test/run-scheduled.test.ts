@@ -184,7 +184,8 @@ describe('runScheduled', () => {
     const threshold = msgs.find((m) => (m.data as { type: string }).type === 'threshold');
     expect(digest).toMatchObject({
       to: PUSH_TOKEN,
-      title: 'Morning air quality',
+      // #69 (owner, 30 October): one title that is right at any digest time.
+      title: "Today's air quality",
       channelId: 'alerts',
       priority: 'default',
       ttl: 3600,
@@ -208,6 +209,18 @@ describe('runScheduled', () => {
     expect(await stateOf(ID, 'school')).toBeNull();
   });
 
+  // #69 D11: a 23:30 digest whose tick was missed goes out after midnight, dated
+  // the day it was due, so the next evening's digest still goes out.
+  test('a missed 23:30 digest is sent at 00:15, dated the day before, and the next one still goes', async () => {
+    await register(ID, { digestTime: '23:30' });
+    const w = world();
+    expect(await runScheduled(e, ist('00:15', '2026-10-26'), w)).toMatchObject({ digests: 1 });
+    expect(await lastDigest(ID)).toBe('2026-10-25');
+    const next = world();
+    expect(await runScheduled(e, ist('23:30', '2026-10-26'), next)).toMatchObject({ digests: 1 });
+    expect(await lastDigest(ID)).toBe('2026-10-26');
+  });
+
   test('a second run in the same window sends nothing', async () => {
     await register(ID);
     await setState(ID, 'home', 3, true);
@@ -222,7 +235,9 @@ describe('runScheduled', () => {
     expect(sentMessages(again)).toEqual([]);
   });
 
-  test('Expo down for one tick: the threshold push is retried next tick and sent once; the digest is not marked sent', async () => {
+  // Before #69 D11 the 15-minute window lost the failed digest; the 60-minute
+  // catch-up now retries it at the next tick, still once.
+  test('Expo down for one tick: the digest and the threshold push are retried next tick and each sent once', async () => {
     await register(ID);
     await setState(ID, 'home', 3, true);
     const down = world({}, undefined, 503);
@@ -236,11 +251,15 @@ describe('runScheduled', () => {
 
     const up = world();
     expect(await runScheduled(e, ist('07:45'), up)).toMatchObject({
-      digests: 0,
+      digests: 1,
       thresholdPushes: 1,
     });
+    expect(await lastDigest(ID)).toBe('2026-10-25');
     const after = world();
-    expect(await runScheduled(e, ist('08:00'), after)).toMatchObject({ thresholdPushes: 0 });
+    expect(await runScheduled(e, ist('08:00'), after)).toMatchObject({
+      digests: 0,
+      thresholdPushes: 0,
+    });
     expect(sentMessages(after)).toEqual([]);
   });
 

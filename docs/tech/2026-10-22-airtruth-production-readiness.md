@@ -114,7 +114,7 @@ Each row: the gap, why it matters, the fix, and the tier. "Plan" names the task 
 | E3 | No release process | Versions, changelogs and tags are manual | Changesets for versioning and CHANGELOG; signed `v*` tags trigger EAS production builds; GitHub Release with SBOM and notes | 0 | 22 |
 | E4 | Play policy requirements not called out | Rejection on submission | Target SDK 35 (Play requires it for new apps); 16 KB page size compatibility for native libraries (required for new apps on Android 15 and later); Play App Signing; Data safety and content rating completed | 0 | 22 |
 | E5 | No rollback drill | Rollback is theoretical | Pre-launch drill: halt a staged rollout, publish an OTA rollback, roll back the worker with `wrangler rollback` | 0 | 22 |
-| E6 | Worker deploys are manual | Drift between repo and production | GitHub Actions deploys the worker on merge to `main` (staging) and on `v*` tags (production) with `wrangler deploy`. **Closed by Task 22 step 0** (30 October 2026): `deploy-worker.yml` applies D1 migrations, deploys and checks `/v1/health`; production also by a manual run from `main`. The first CI deploy waits for the merge and the `CLOUDFLARE_WORKERS_API_TOKEN` secret | 0 | 22 |
+| E6 | Worker deploys are manual | Drift between repo and production | GitHub Actions deploys the worker on merge to `main` (staging) and on `v*` tags (production) with `wrangler deploy`. **Closed by Task 22 step 0** (30 October 2026): `deploy-worker.yml` applies D1 migrations, deploys and checks `/v1/health`; production also by a manual run from `main`. CI deployed staging and production for the first time on 30 October | 0 | 22 |
 
 ### 3.7 Governance, documentation, people
 
