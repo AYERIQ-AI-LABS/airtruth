@@ -49,6 +49,15 @@ Builds need an Expo login (`pnpm dlx eas-cli@25 login`) with access to the
 `ayeriq-ai-labs` account; the free tier allows 15 Android and 15 iOS builds a
 month.
 
+Push alerts need Firebase Cloud Messaging on Android (Firebase project
+`airtruth-97a08`, Analytics off). EAS hands `google-services.json` to every
+build as the secret file variable `GOOGLE_SERVICES_JSON` (development, preview
+and production environments; each `eas.json` profile names its `environment`),
+and `app.config.ts` reads its path. The file is not in the repository. The FCM
+V1 service-account key Expo sends with is uploaded under the project's Android
+credentials on expo.dev. A build without the file runs, but gets no push token,
+and Settings says alerts are not available on this build (Task 19).
+
 When you add or upgrade an Expo package, run `expo install` with
 `EXPO_OFFLINE=1` (PowerShell: `$env:EXPO_OFFLINE='1'; pnpm exec expo install …`).
 It then picks the versions that match the installed `expo`, and pnpm's

@@ -4,7 +4,7 @@ title: Privacy policy
 
 # AirTruth privacy policy
 
-Last updated: 29 October 2026
+Last updated: 31 October 2026
 
 ## Who we are
 
@@ -53,8 +53,8 @@ A registration that the app has not updated for 90 days is deleted from the serv
 
 ## Your rights
 
-- **Erasure.** Settings → Delete my alert registration deletes your registration from the server at once and turns your alerts off.
-- **Access and correction.** The server holds exactly the details listed above. Settings and Places show the choices among them, such as your places, their names and your alert times, and let you change them; the push token, the consent time and the ids are not shown, so the email below gets you the full copy. The server knows your installation only by its random install id, never by your name or email. While alerts are on, Settings → Data & privacy shows it as "Your alert id". To get a copy of what the server holds about you, email [privacy@ayeriq.com](mailto:privacy@ayeriq.com) and quote that id, and we will send it to you.
+- **Erasure.** Settings → Delete my alert registration turns your alerts off and deletes your registration from the server at once. If the phone is offline, it is deleted as soon as the phone is back online, and Settings says so.
+- **Access and correction.** The server holds exactly the details listed above. Settings and Places show the choices among them, such as your places, their names and your alert times, and let you change them; the push token, the consent time and the ids are not shown, so the email below gets you the full copy. The server knows your installation only by its random install id, never by your name or email. While the server holds a registration for your installation, Settings → Data & privacy shows it as "Your alert id". To get a copy of what the server holds about you, email [privacy@ayeriq.com](mailto:privacy@ayeriq.com) and quote that id, and we will send it to you.
 
 ## Children
 
