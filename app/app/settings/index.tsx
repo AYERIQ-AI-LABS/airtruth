@@ -57,7 +57,9 @@ export default function SettingsScreen() {
 
   const actions: Record<DataAction, () => Promise<void>> = {
     clear: () => clearCachedData(client, storage),
-    unregister: () => unregisterAlerts(),
+    unregister: async () => {
+      await unregisterAlerts();
+    },
   };
   // The result shows on the row that was tapped, where the eye already is, and
   // is announced for screen readers (phone check).
