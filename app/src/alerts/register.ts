@@ -1,4 +1,4 @@
-import { defaultSyncDeps, syncAlerts, turnAlertsOff, type SyncDeps } from './sync';
+import { defaultSyncDeps, syncAlerts, turnAlertsOff, within, type SyncDeps } from './sync';
 
 /** `pending`: the server copy is deleted on a later sync; `reset`: the server refused the id. */
 export type UnregisterResult = 'deleted' | 'pending' | 'reset';
@@ -15,7 +15,9 @@ export async function unregisterAlerts(deps: Partial<SyncDeps> = {}): Promise<Un
   const d = { ...defaultSyncDeps, ...deps };
   turnAlertsOff(d);
   d.alerts.getState().patch({ pushToken: null });
-  await d.notifications.deleteToken();
+  // Best effort and not awaited: offline it may wait for a network, and the
+  // DELETE and the note on the row must not wait with it.
+  void within(d.notifications.deleteToken(), d.timeoutMs, undefined);
   await syncAlerts(d);
   const { status, registered } = d.alerts.getState();
   if (status === 'reset') return 'reset';

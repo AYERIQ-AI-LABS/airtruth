@@ -75,6 +75,7 @@ function setup() {
     workerUrl: WORKER,
     now: () => clock,
     tz: () => 'Asia/Kolkata',
+    timeoutMs: 50,
   };
   return {
     deps,
@@ -447,4 +448,41 @@ test('turning alerts off with nothing on the server clears consentAt', async () 
   t.settings.getState().set('digestEnabled', false);
   await syncAlerts(t.deps);
   expect(t.alerts.getState().consentAt).toBeNull();
+});
+
+// Device check: FCM's getToken waits for a network, and a sync started during
+// a flap never settled, so every later sync queued behind it until the app was
+// killed. A token request that does not settle is a network failure.
+test('a token request that never settles fails the sync, and later syncs still run', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  t.notifications.getExpoPushToken.mockImplementationOnce(
+    () => new Promise<PushToken>(() => undefined),
+  );
+  await expect(syncAlerts(t.deps)).resolves.toBe('failed');
+  expect(t.alerts.getState().status).toBe('failed');
+  await expect(syncAlerts(t.deps)).resolves.toBe('registered');
+  expect(t.calls.map((c) => c.method)).toEqual(['PUT']);
+});
+
+test('a permission read that never settles skips the sync instead of blocking it', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  t.notifications.getPermission.mockImplementationOnce(
+    () => new Promise<{ granted: boolean; canAskAgain: boolean }>(() => undefined),
+  );
+  await expect(syncAlerts(t.deps)).resolves.toBe('skipped');
+  await expect(syncAlerts(t.deps)).resolves.toBe('registered');
+});
+
+test('unregister completes even when dropping the token never settles', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  await syncAlerts(t.deps);
+  t.notifications.deleteToken.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
+  await expect(unregisterAlerts(t.deps)).resolves.toBe('deleted');
+  expect(t.calls.map((c) => c.method)).toEqual(['PUT', 'DELETE']);
 });

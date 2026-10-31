@@ -25,6 +25,32 @@ export interface SyncDeps {
   workerUrl: string | null;
   now: () => number;
   tz: () => string;
+  /** How long a call into the OS may take before the sync gives up on it. */
+  timeoutMs: number;
+}
+
+/**
+ * FCM's getToken waits for a network, so a sync started during a flap never
+ * settled, and every later sync queued behind it until the app was killed
+ * (device check). Each OS call is bounded; past the bound it counts as failed.
+ */
+const OS_CALL_TIMEOUT_MS = 20_000;
+
+/** `promise`, or `fallback` once it has taken `ms` or rejected. */
+export function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
 }
 
 export const defaultSyncDeps: SyncDeps = {
@@ -37,6 +63,7 @@ export const defaultSyncDeps: SyncDeps = {
   workerUrl: WORKER_URL,
   now: Date.now,
   tz: () => deviceTimeZone(),
+  timeoutMs: OS_CALL_TIMEOUT_MS,
 };
 
 /** The digest and every place alert off: Delete my alert registration, and a reset. */
@@ -57,7 +84,7 @@ async function reset(deps: SyncDeps): Promise<'failed'> {
   deps.settings.getState().resetInstallId();
   turnAlertsOff(deps);
   deps.alerts.getState().patch({ ...DEFAULT_ALERTS, status: 'reset' });
-  await deps.notifications.deleteToken();
+  void within(deps.notifications.deleteToken(), deps.timeoutMs, undefined);
   return 'failed';
 }
 
@@ -108,7 +135,9 @@ async function runSync(deps: SyncDeps): Promise<SyncResult> {
     return 'skipped';
   }
 
-  const permission = await deps.notifications.getPermission().catch(() => ({ granted: false }));
+  const permission = await within(deps.notifications.getPermission(), deps.timeoutMs, null);
+  // An answer that never came says nothing about the permission; try again later.
+  if (permission === null) return 'skipped';
   if (!permission.granted) {
     patch({ status: 'permissionOff' });
     return 'skipped';
@@ -137,7 +166,9 @@ async function runSync(deps: SyncDeps): Promise<SyncResult> {
     return 'registered';
   };
   if (token !== null && unchanged(token)) return upToDate();
-  const fetched = await deps.notifications.getExpoPushToken();
+  const fetched = await within(deps.notifications.getExpoPushToken(), deps.timeoutMs, {
+    error: 'network',
+  } as const);
   if ('token' in fetched) {
     token = fetched.token;
     patch({ pushToken: token });
