@@ -93,8 +93,15 @@ export const notificationsPlatform: NotificationsPlatform = {
   },
 };
 
-/** A push that arrives while the app is open shows as a banner, silently (D16). */
+let bannersShown = false;
+
+/**
+ * A push that arrives while the app is open shows as a banner, silently (D16).
+ * Installed once per process, however often the root layout mounts.
+ */
 export function showForegroundBanners(): void {
+  if (bannersShown) return;
+  bannersShown = true;
   setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,

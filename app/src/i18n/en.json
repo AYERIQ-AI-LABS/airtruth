@@ -571,7 +571,14 @@
       "title": "Delete your alert registration?",
       "message": "Your morning digest and place alerts turn off.",
       "confirm": "Delete",
-      "done": "Alert registration deleted"
+      "done": "Alert registration deleted",
+      "pending": "Alerts are off. Your registration will be deleted from the server when the phone is back online."
+    },
+    "alertsStatus": {
+      "failed": "Alerts paused: could not reach the AirTruth server",
+      "reset": "Alert registration was reset; turn alerts on again",
+      "unavailable": "Alerts are not available on this build yet",
+      "noSecureStore": "Alerts need secure storage, which this phone does not provide"
     }
   }
 }

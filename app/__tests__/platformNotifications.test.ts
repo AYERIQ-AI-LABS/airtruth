@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 
+import type * as platform from '../src/platform/notifications';
 import { notificationsPlatform, showForegroundBanners } from '../src/platform/notifications';
 
 // Task 19 (plan R1, D16, R8). expo-notifications is mocked; the wrapper is the
@@ -101,4 +102,13 @@ test('the foreground handler shows a banner and a list entry, without sound or b
     shouldPlaySound: false,
     shouldSetBadge: false,
   });
+});
+
+test('the foreground handler is installed once, however often the layout mounts', () => {
+  jest.isolateModules(() => {
+    const fresh = jest.requireActual<typeof platform>('../src/platform/notifications');
+    fresh.showForegroundBanners();
+    fresh.showForegroundBanners();
+  });
+  expect(mocked.setNotificationHandler).toHaveBeenCalledTimes(1);
 });

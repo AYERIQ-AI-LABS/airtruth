@@ -3,6 +3,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import * as Font from 'expo-font';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
+import * as Notifications from 'expo-notifications';
 import { createMMKV } from 'react-native-mmkv';
 
 import appConfig from '../app.config';
@@ -93,4 +94,19 @@ test('MapLibre and NetInfo import under Jest, mocked', () => {
     '@react-native-community/netinfo',
   );
   expect(jest.isMockFunction(netinfo.addEventListener)).toBe(true);
+});
+
+// jest-expo's stand-in for the native emitter returns subscriptions without
+// remove(), so any screen test whose layout installs the alert listeners threw
+// on unmount (Task 19). jest.setup.js stubs the listener calls; the rest of
+// expo-notifications stays real.
+test('the expo-notifications mock returns removable subscriptions and keeps the other exports', async () => {
+  expect(() => Notifications.addPushTokenListener(() => undefined).remove()).not.toThrow();
+  expect(() =>
+    Notifications.addNotificationResponseReceivedListener(() => undefined).remove(),
+  ).not.toThrow();
+  expect(() => Notifications.setNotificationHandler(null)).not.toThrow();
+  expect(() => Notifications.setNotificationHandler(null)).not.toThrow();
+  await expect(Notifications.getLastNotificationResponseAsync()).resolves.toBeNull();
+  expect(typeof Notifications.setNotificationChannelAsync).toBe('function');
 });
