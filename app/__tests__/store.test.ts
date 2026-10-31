@@ -29,6 +29,7 @@ describe('settings', () => {
   test('defaults: general, system, digest off at 07:30, very_poor, crash reports off, not onboarded', () => {
     const {
       set: _set,
+      resetInstallId: _reset,
       installId: _id,
       ...values
     } = createSettingsStore(kv, {
@@ -120,6 +121,18 @@ describe('settings', () => {
     expect(s.mapEngine).toBeUndefined();
     expect(s.theme).toBe('dark');
     expect(stored('settings').state).not.toHaveProperty('mapEngine');
+  });
+
+  // Task 19, D10: a 403 means the server holds this id under another secret, so
+  // the install takes a new id along with the new secret (Task 8, D11).
+  test('resetInstallId draws a new valid id and persists it', () => {
+    const store = createSettingsStore(kv, { newId: counter('A') });
+    const before = store.getState().installId;
+    store.getState().resetInstallId();
+    const after = store.getState().installId;
+    expect(after).not.toBe(before);
+    expect(InstallIdSchema.safeParse(after).success).toBe(true);
+    expect(createSettingsStore(kv, { newId: counter('B') }).getState().installId).toBe(after);
   });
 
   test('a corrupt settings blob still ends hydrated', () => {

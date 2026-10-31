@@ -36,6 +36,8 @@ export type SettingKey = Exclude<keyof Settings, 'installId'>;
 
 export type SettingsState = Settings & {
   set<K extends SettingKey>(key: K, value: Settings[K]): void;
+  /** A new installId, after the worker refused the old one with 403 (Task 19, D10). */
+  resetInstallId(): void;
 };
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'installId'> = {
@@ -80,12 +82,13 @@ export function createSettingsStore(kv: KeyValueStore, deps: { newId?: () => str
           if (key === 'digestTime') DigestTimeSchema.parse(value);
           set({ [key]: value } as Pick<Settings, typeof key>);
         },
+        resetInstallId: () => set({ installId: newId() }),
       }),
       {
         name: KEY,
         version: 1,
         storage: zustandStorage<Settings>(kv),
-        partialize: ({ set: _set, ...settings }) => settings,
+        partialize: ({ set: _set, resetInstallId: _reset, ...settings }) => settings,
         // Another version reaches merge, which validates it, instead of being dropped.
         migrate: (persisted) => persisted as Settings,
         merge: (persisted, current) => {
