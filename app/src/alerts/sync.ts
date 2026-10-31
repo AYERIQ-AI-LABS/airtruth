@@ -49,8 +49,9 @@ export function turnAlertsOff(stores: Pick<SyncDeps, 'settings' | 'places'>): vo
 
 // A 403: the server holds this id under another secret, for example after the
 // Keystore lost ours. A new id and secret, alerts off, and the FCM token
-// dropped, so the orphaned row's pushes are refused and the worker deletes it
-// (D10, R3).
+// dropped (D10, R3). The orphaned row keeps the same Expo push token, which is
+// stable per installation, so once alerts are back on it reaches this phone
+// again until it idles out; only the worker can purge it (Task 8, D11).
 async function reset(deps: SyncDeps): Promise<'failed'> {
   await deps.secret.remove();
   deps.settings.getState().resetInstallId();
