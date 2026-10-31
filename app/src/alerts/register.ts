@@ -5,17 +5,18 @@ export type UnregisterResult = 'deleted' | 'pending' | 'reset';
 
 /**
  * "Delete my alert registration" (spec §11). Turns the digest and every place
- * alert off, so no sync can register again straight away (Task 18 D13), then
- * syncs, which sends the DELETE. Offline, the DELETE is retried by the next
- * sync (D11). The push token is dropped either way, so a server copy still
- * waiting to be deleted no longer reaches this phone (R6).
+ * alert off, so no sync can register again straight away (Task 18 D13), drops
+ * the push token, then syncs, which sends the DELETE. Offline, the DELETE is
+ * retried by the next sync (D11). The token goes first, so a server copy still
+ * waiting to be deleted no longer reaches this phone (R6), and a re-enable that
+ * syncs meanwhile fetches a new token rather than the one being deleted.
  */
 export async function unregisterAlerts(deps: Partial<SyncDeps> = {}): Promise<UnregisterResult> {
   const d = { ...defaultSyncDeps, ...deps };
   turnAlertsOff(d);
-  await syncAlerts(d);
-  await d.notifications.deleteToken();
   d.alerts.getState().patch({ pushToken: null });
+  await d.notifications.deleteToken();
+  await syncAlerts(d);
   const { status, registered } = d.alerts.getState();
   if (status === 'reset') return 'reset';
   return registered ? 'pending' : 'deleted';

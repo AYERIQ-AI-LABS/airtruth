@@ -101,8 +101,9 @@ async function runSync(deps: SyncDeps): Promise<SyncResult> {
     if (alerts.registered && deps.workerUrl !== null) {
       return remove(deps, { fetch: deps.fetch, workerUrl: deps.workerUrl });
     }
-    // The reset line stays until alerts are turned on again.
-    if (alerts.status !== 'reset') patch({ status: 'off' });
+    // Consent given for an attempt that never reached the server lapses with
+    // it (D7). The reset line stays until alerts are turned on again.
+    patch({ consentAt: null, ...(alerts.status === 'reset' ? {} : { status: 'off' }) });
     return 'skipped';
   }
 
@@ -128,19 +129,20 @@ async function runSync(deps: SyncDeps): Promise<SyncResult> {
   // whether anything changed (R1).
   let token = alerts.pushToken;
   const fresh = alerts.sentAt !== null && deps.now() - alerts.sentAt < HEARTBEAT_MS;
-  if (
-    token !== null &&
-    alerts.registered &&
-    fresh &&
-    JSON.stringify(build(token)) === alerts.sentBody
-  ) {
+  const unchanged = (t: string) =>
+    alerts.registered && fresh && JSON.stringify(build(t)) === alerts.sentBody;
+  const upToDate = (): 'registered' => {
     if (alerts.status !== 'registered') patch({ status: 'registered' });
     return 'registered';
-  }
+  };
+  if (token !== null && unchanged(token)) return upToDate();
   const fetched = await deps.notifications.getExpoPushToken();
   if ('token' in fetched) {
     token = fetched.token;
     patch({ pushToken: token });
+    // FCM reports its first token through the listener, which clears the
+    // cache; the same token is not worth another PUT (final review, I2).
+    if (unchanged(token)) return upToDate();
   } else if (fetched.error === 'unavailable') {
     patch({ status: 'unavailable' });
     return 'skipped';

@@ -401,3 +401,50 @@ test('unregister with nothing on the server makes no request', async () => {
   await expect(unregisterAlerts(t.deps)).resolves.toBe('deleted');
   expect(t.calls).toHaveLength(0);
 });
+
+// Final review, I1: the token is dropped before the DELETE, so a re-enable that
+// syncs meanwhile cannot send the token being deleted.
+test('unregister drops the push token before it syncs', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  await syncAlerts(t.deps);
+  const order: string[] = [];
+  t.notifications.deleteToken.mockImplementation(async () => void order.push('deleteToken'));
+  const fetch = t.deps.fetch;
+  await unregisterAlerts({
+    ...t.deps,
+    fetch: async (...args) => {
+      order.push('fetch');
+      return fetch(...args);
+    },
+  });
+  expect(order).toEqual(['deleteToken', 'fetch']);
+});
+
+// Final review, I2: FCM reports its first token through the listener during the
+// first enable, which clears the cache; the same token must not PUT again.
+test('a refetched token that has not changed sends nothing', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  await syncAlerts(t.deps);
+  t.alerts.getState().patch({ pushToken: null });
+  await expect(syncAlerts(t.deps)).resolves.toBe('registered');
+  expect(t.calls).toHaveLength(1);
+  expect(t.alerts.getState().pushToken).toBe(TOKEN);
+});
+
+// Final review, I3: consent recorded for an attempt that never reached the
+// server is cleared when alerts go off, so a later PUT records new consent (D7).
+test('turning alerts off with nothing on the server clears consentAt', async () => {
+  const t = setup();
+  t.addPlace();
+  digestOn(t);
+  t.setToken({ error: 'unavailable' });
+  await syncAlerts(t.deps);
+  expect(t.alerts.getState().consentAt).not.toBeNull();
+  t.settings.getState().set('digestEnabled', false);
+  await syncAlerts(t.deps);
+  expect(t.alerts.getState().consentAt).toBeNull();
+});
