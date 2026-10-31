@@ -12,7 +12,8 @@
       },
       "env": {
         "APP_VARIANT": "development"
-      }
+      },
+      "environment": "development"
     },
     "development-simulator": {
       "extends": "development",
@@ -27,7 +28,8 @@
       },
       "android": {
         "buildType": "apk"
-      }
+      },
+      "environment": "preview"
     },
     "production": {
       "env": {
@@ -35,7 +37,8 @@
       },
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "environment": "production"
     }
   }
 }

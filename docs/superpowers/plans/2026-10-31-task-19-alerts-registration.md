@@ -41,6 +41,22 @@
 | D17 | Notification icon | The `expo-notifications` plugin takes `icon: './assets/android-icon-monochrome.png'` (the adaptive icon's monochrome layer, already white on transparent). No `color`: the theme has no brand accent, so Android's default tint is used (mine). Without an icon, Android shows a white square in the status bar. |
 | D18 | tz | `Intl.DateTimeFormat().resolvedOptions().timeZone`, passed in; if it fails `RegistrationSchema`'s tz check, `Asia/Kolkata` (mine: the app is India-only). |
 
+## Review amendments (31 October)
+
+A fresh reviewer read the plan against the installed `expo-notifications` 58.1.6 and `expo-secure-store` 58.0.2. These override the rows above where they differ.
+
+| #   | Changes | Amendment |
+| --- | ------- | --------- |
+| R1  | D4, D6, Task 2, Task 4 | `getExpoPushTokenAsync` is a network call every time. `getExpoPushToken()` returns `{ token }` or `{ error: 'network' }` (code `ERR_NOTIFICATIONS_NETWORK_ERROR`) or `{ error: 'unavailable' }` (anything else, a missing projectId, iOS without APNs, a build without FCM). `useAlerts` caches the last good `pushToken`. A sync builds the body with the cached token; it fetches a new one only when there is none cached or a PUT is due (body changed or heartbeat due). A network error with a cached token sends with the cached one; with none cached it is `failed`, not `unavailable`. The hook also subscribes to the device token listener (`addPushTokenListener`): a rotation clears the cached token and syncs. Test: `token fetch throws while registered → status stays registered`. |
+| R2  | D3, D6, Task 5 | Permission revoked while alerts are enabled sets status `permissionOff`; Settings shows the existing `NotificationsOff` line for it, not only after a refused tap. Test: `permission revoked while registered shows the notifications-off line`. |
+| R3  | D10, D11 | A 403 on DELETE resets too (the row belongs to another secret). The reset also deletes the FCM token, so the orphaned row's pushes come back `DeviceNotRegistered` and the worker deletes it (receipts). `unregisterAlerts` returns `'deleted'`, `'pending'` or `'reset'`; `'reset'` shows the reset line. Test: `403 on DELETE resets and reports reset`. |
+| R4  | D9 | Only a failed **write** is `SecureStoreUnavailable`. A read that throws (a Keystore key lost after a restore) removes the entry and draws a fresh secret; the worker then answers 403 and R3/D10 reset cleanly. `keychainAccessible` only matters on iOS. Test: `a read that throws draws a new secret; a write that throws is unavailable`. |
+| R5  | D7 | `consentAt` is written to `useAlerts` before the body is built, so a PUT retried after a kill or a 5xx carries the same consent time. `sentBody`, `sentAt`, `registered` and `pushToken` are written only after a 204. |
+| R6  | D11, Task 4 | The plain DELETE (nothing deliverable) keeps the push token. Only `unregisterAlerts` deletes it, always and best effort, and clears the cached `pushToken`, so a pending server row stops reaching this phone even before the DELETE lands. |
+| R7  | Task 6 | The policy recheck also covers "Your rights": the alert id row now shows while a registration exists (D12), which can include a pending DELETE with alerts off. |
+| R8  | D16 | Taps are deduplicated by `notification.request.identifier`, because a cold-start response can also reach the listener. Device check (b) watches for a double navigation. |
+| R9  | Task 5, Task 1 | The hook watches the stores with `useSettings.subscribe` / `usePlaces.subscribe` over a JSON key of the fields that change a registration (digest on/off, time, threshold, and each place's key, kind, name, alerts and position), so a reorder or selection change does not sync. `appConfigFor` gains a second parameter for the google-services path. |
+
 ## Global Constraints
 
 - `@airtruth/aqi`'s `RegistrationSchema` is the only shape the app sends; build with it and test every built body against it.
