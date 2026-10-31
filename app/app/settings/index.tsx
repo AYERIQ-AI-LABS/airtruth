@@ -77,8 +77,16 @@ export default function SettingsScreen() {
       AccessibilityInfo.announceForAccessibility(text);
     });
   };
-  const doneNote = (key: DataAction) => (done?.key === key ? done.text : undefined);
   const statusLine = alertsStatusLine(alerts.status, enabled);
+  const doneNote = (key: DataAction) => {
+    if (done?.key !== key) return undefined;
+    // A delete still waiting for the network is said by the status line, once;
+    // when the later sync lands it, this row says so (device check).
+    if (done.text === t('settings.unregister.pending')) {
+      return alerts.registered ? undefined : t('settings.unregister.done');
+    }
+    return done.text;
+  };
 
   return (
     // The stack header handles the top inset, so no SafeAreaView here.

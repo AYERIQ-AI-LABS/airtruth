@@ -1,6 +1,6 @@
 import '../src/i18n';
 
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
 
@@ -317,7 +317,11 @@ Quote it if you email us about your data. Tap to copy.`),
   });
 
   test('Delete while offline says the server copy goes later (D11)', async () => {
-    jest.mocked(unregisterAlerts).mockResolvedValueOnce('pending');
+    // As the real one leaves it: the server may still hold the registration.
+    jest.mocked(unregisterAlerts).mockImplementationOnce(async () => {
+      useAlerts.setState({ status: 'failed', registered: true });
+      return 'pending';
+    });
     await open();
     await press('Delete my alert registration');
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
@@ -325,6 +329,29 @@ Quote it if you email us about your data. Tap to copy.`),
       await screen.findByText(
         'Alerts are off. Your registration will be deleted from the server when the phone is back online.',
       ),
+    ).toBeTruthy();
+  });
+
+  // Device check: the row's note followed the result at the moment of the tap,
+  // so it still promised a later deletion after the DELETE had landed, and it
+  // repeated the status line meanwhile.
+  test('a pending delete is said once, and the row says deleted once it lands', async () => {
+    jest.mocked(unregisterAlerts).mockImplementationOnce(async () => {
+      useAlerts.setState({ status: 'failed', registered: true });
+      return 'pending';
+    });
+    await open();
+    await press('Delete my alert registration');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    const pending =
+      'Alerts are off. Your registration will be deleted from the server when the phone is back online.';
+    expect(await screen.findAllByText(pending)).toHaveLength(1);
+    await act(async () => useAlerts.setState({ status: 'off', registered: false }));
+    expect(screen.queryByText(pending)).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete my alert registration, Alert registration deleted',
+      }),
     ).toBeTruthy();
   });
 
