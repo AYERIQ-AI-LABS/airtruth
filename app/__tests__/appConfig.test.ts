@@ -5,6 +5,10 @@ import appConfig, {
   WORKER_URLS,
 } from '../app.config';
 import { workerUrlFrom } from '../src/api/config';
+import { TOKENS } from '../src/theme/tokens';
+
+// The app has no Node types; the icon tests read PNG headers from disk.
+declare const __dirname: string;
 
 // Task 13, D11 (#13): approximate location is enough, so iOS ships no
 // "temporary full accuracy" text, and the app never asks for Always.
@@ -151,11 +155,13 @@ describe('push notifications (Task 19)', () => {
     expect(appConfig.plugins).toContain('./plugins/withFcmAutoInitOff');
   });
 
-  test('expo-notifications has the monochrome icon (D17)', () => {
+  // Task 22 step 1: its own file, the mark sized for the 24 dp status bar; the
+  // launcher's monochrome layer keeps the 66 dp safe zone and drew too small there.
+  test('expo-notifications has the notification icon (D17)', () => {
     const plugins = appConfig.plugins as unknown[];
     const entry = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications') as
       [string, Record<string, unknown>] | undefined;
-    expect(entry?.[1]).toEqual({ icon: './assets/android-icon-monochrome.png' });
+    expect(entry?.[1]).toEqual({ icon: './assets/notification-icon.png' });
   });
 
   test('every eas.json profile names its environment, so EAS passes its file variables', () => {
@@ -165,5 +171,66 @@ describe('push notifications (Task 19)', () => {
     expect(build.development?.environment).toBe('development');
     expect(build.preview?.environment).toBe('preview');
     expect(build.production?.environment).toBe('production');
+  });
+});
+
+// Task 22 step 1: the icon, its Android layers, the notification icon and the splash.
+describe('app icon and splash (Task 22 step 1)', () => {
+  const { readFileSync } = jest.requireActual<{ readFileSync(path: string): Uint8Array }>(
+    'node:fs',
+  );
+  // Width, height and colour type (2 RGB, 6 RGBA) from the PNG's IHDR chunk.
+  const png = (path: string) => {
+    const bytes = readFileSync(`${__dirname}/../${path}`);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return { width: view.getUint32(16), height: view.getUint32(20), colorType: bytes[25] };
+  };
+  const pluginOptions = (name: string) => {
+    const plugins = appConfig.plugins as unknown[];
+    const entry = plugins.find((p) => Array.isArray(p) && p[0] === name) as
+      [string, Record<string, unknown>] | undefined;
+    return entry?.[1];
+  };
+
+  test('the icon is a 1024 px square with no alpha, which the App Store rejects', () => {
+    expect(appConfig.icon).toBe('./assets/icon.png');
+    expect(png('assets/icon.png')).toEqual({ width: 1024, height: 1024, colorType: 2 });
+  });
+
+  test('the adaptive icon layers are 1024 px; the foreground and monochrome are transparent', () => {
+    const { adaptiveIcon } = appConfig.android ?? {};
+    expect(adaptiveIcon).toEqual({
+      backgroundColor: '#1e90ff',
+      foregroundImage: './assets/android-icon-foreground.png',
+      backgroundImage: './assets/android-icon-background.png',
+      monochromeImage: './assets/android-icon-monochrome.png',
+    });
+    expect(png('assets/android-icon-background.png')).toEqual({
+      width: 1024,
+      height: 1024,
+      colorType: 2,
+    });
+    for (const layer of ['foreground', 'monochrome']) {
+      expect(png(`assets/android-icon-${layer}.png`)).toEqual({
+        width: 1024,
+        height: 1024,
+        colorType: 6,
+      });
+    }
+  });
+
+  test('the notification icon is 96 px with alpha, the only channel the status bar draws', () => {
+    expect(png('assets/notification-icon.png')).toEqual({ width: 96, height: 96, colorType: 6 });
+  });
+
+  test('the splash shows the mark on each theme background', () => {
+    expect(pluginOptions('expo-splash-screen')).toEqual({
+      image: './assets/splash-icon.png',
+      imageWidth: 200,
+      resizeMode: 'contain',
+      backgroundColor: TOKENS.light.bg,
+      dark: { backgroundColor: TOKENS.dark.bg },
+    });
+    expect(png('assets/splash-icon.png')).toEqual({ width: 1024, height: 1024, colorType: 6 });
   });
 });

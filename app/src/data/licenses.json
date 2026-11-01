@@ -773,6 +773,13 @@
       "text": "97dce0da"
     },
     {
+      "name": "@expo/config-plugins",
+      "version": "58.0.11",
+      "license": "MIT",
+      "repository": "https://github.com/expo/expo",
+      "text": "97dce0da"
+    },
+    {
       "name": "@expo/config-types",
       "version": "58.0.3",
       "license": "MIT",
@@ -817,6 +824,13 @@
     {
       "name": "@expo/image-utils",
       "version": "0.12.5",
+      "license": "MIT",
+      "repository": "https://github.com/expo/expo",
+      "text": "97dce0da"
+    },
+    {
+      "name": "@expo/image-utils",
+      "version": "0.12.6",
       "license": "MIT",
       "repository": "https://github.com/expo/expo",
       "text": "97dce0da"
@@ -922,6 +936,13 @@
     {
       "name": "@expo/require-utils",
       "version": "58.0.4",
+      "license": "MIT",
+      "repository": "https://github.com/expo/expo",
+      "text": "58bb1155"
+    },
+    {
+      "name": "@expo/require-utils",
+      "version": "58.0.5",
       "license": "MIT",
       "repository": "https://github.com/expo/expo",
       "text": "58bb1155"
@@ -2357,6 +2378,13 @@
     {
       "name": "expo-sharing",
       "version": "58.0.20",
+      "license": "MIT",
+      "repository": "https://github.com/expo/expo",
+      "text": "97dce0da"
+    },
+    {
+      "name": "expo-splash-screen",
+      "version": "58.0.12",
       "license": "MIT",
       "repository": "https://github.com/expo/expo",
       "text": "97dce0da"
