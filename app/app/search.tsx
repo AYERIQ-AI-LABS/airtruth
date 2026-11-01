@@ -120,6 +120,7 @@ export default function SearchScreen() {
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <Stack.Screen options={{ title: t('search.title') }} />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         testID="search-scroll"
         keyboardShouldPersistTaps="handled"
         // Clear of the Android navigation bar (device check F2).

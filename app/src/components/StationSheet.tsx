@@ -151,7 +151,7 @@ export function StationSheet({
               },
             ]}
           >
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
               <View style={styles.top}>
                 <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
                   {station.name}

@@ -56,7 +56,9 @@ export function Sheet({
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>
-          <ScrollView style={styles.body}>{children}</ScrollView>
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.body}>
+            {children}
+          </ScrollView>
           <View style={styles.buttons}>
             <SheetButton label={t('settings.cancel')} onPress={onClose} />
             {action ? <SheetButton {...action} strong /> : null}

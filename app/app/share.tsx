@@ -80,7 +80,10 @@ export default function ShareScreen() {
       {/* The modal and header are set in the root layout, as Search's are: setting
           `presentation` from here remounts the screen and drops its state. */}
       <Stack.Screen options={{ title: t('share.title') }} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}
+      >
         {content === null ? (
           <Text style={[styles.message, { color: colors.text }]}>{t('share.nothing')}</Text>
         ) : (

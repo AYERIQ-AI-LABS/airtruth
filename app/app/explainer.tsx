@@ -27,6 +27,7 @@ export default function ExplainerScreen() {
         options={{ headerShown: true, presentation: 'modal', title: t('explainer.title') }}
       />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         testID="explainer-scroll"
         // Clear of the navigation bar, which shows the screen under it since Task 16 F2.
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
