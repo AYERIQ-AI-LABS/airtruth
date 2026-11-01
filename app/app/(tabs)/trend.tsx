@@ -32,6 +32,7 @@ export default function TrendScreen() {
   return (
     <Screen title={t('tabs.trend')} subtitle={subtitle}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         testID="trend-scroll"
         contentContainerStyle={styles.content}
         refreshControl={

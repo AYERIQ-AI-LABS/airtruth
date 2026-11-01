@@ -92,7 +92,10 @@ export default function SettingsScreen() {
     // The stack header handles the top inset, so no SafeAreaView here.
     <View testID="settings" style={[styles.root, { backgroundColor: colors.bg }]}>
       <Stack.Screen options={{ headerShown: true, title: t('settings.title') }} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}
+      >
         <Section title={t('settings.sections.advice')}>
           <Row
             label={t('settings.group.label')}

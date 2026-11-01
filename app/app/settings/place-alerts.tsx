@@ -25,7 +25,10 @@ export default function PlaceAlertsScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <Stack.Screen options={{ headerShown: true, title: t('settings.perPlace.title') }} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}
+      >
         {places.length === 0 ? (
           <Text style={[styles.text, { color: colors.muted }]}>{t('settings.perPlace.empty')}</Text>
         ) : (

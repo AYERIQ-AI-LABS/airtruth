@@ -61,7 +61,11 @@ export default function PlacesScreen() {
         onPress: () => router.push('/settings'),
       }}
     >
-      <Animated.ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+      >
         {snapshot === null && query.status === 'error' ? (
           <Banner
             tone="info"

@@ -26,6 +26,7 @@ export default function NowScreen() {
   return (
     <Screen>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         testID="now-scroll"
         contentContainerStyle={styles.content}
         refreshControl={

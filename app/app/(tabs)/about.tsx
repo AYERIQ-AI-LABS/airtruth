@@ -58,7 +58,7 @@ export default function AboutScreen() {
         onPress: () => router.push('/settings'),
       }}
     >
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <Card title={t('about.dataTitle')} testID="about-data">
           <Text style={body}>{t('about.dataBody')}</Text>
           {providers.map((p) => (

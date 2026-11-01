@@ -52,7 +52,7 @@ export function StepLayout({
           </Pressable>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View
           style={styles.art}
           accessibilityElementsHidden
