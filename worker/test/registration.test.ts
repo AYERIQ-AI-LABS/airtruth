@@ -18,6 +18,8 @@ const now = new Date(NOW_IST);
 const reg = (overrides: Record<string, unknown> = {}) =>
   RegistrationSchema.parse(rawRegistration(overrides));
 const DAY = 86_400_000;
+/** A registration with a push token of its own; a save deletes other installs with the same one. */
+const regOf = (id: string) => reg({ pushToken: `ExponentPushToken[${id}]` });
 
 let logs: string[];
 beforeEach(async () => {
@@ -145,6 +147,85 @@ describe('registration storage', () => {
     expect(await placeState('someoneelse000000')).toEqual(['home']);
   });
 
+  // One phone, one registration: Expo keeps a push token stable per install,
+  // so the row a 403 reset leaves behind (Task 19, D10) would keep pushing to
+  // the same phone, and would outlive "Delete my alert registration".
+  describe('one registration per push token', () => {
+    const OTHER = 'orphanedinstall0000000';
+    const THIRD = 'thirdinstall000000000';
+    const tokenOf = async (id: string) =>
+      (
+        await db
+          .prepare('SELECT push_token FROM registrations WHERE install_id = ?')
+          .bind(id)
+          .first<{ push_token: string }>()
+      )?.push_token ?? null;
+
+    test('migration indexes push_token', async () => {
+      const { results } = await db
+        .prepare("SELECT name FROM pragma_index_list('registrations')")
+        .all<{ name: string }>();
+      const cols = await Promise.all(
+        results.map(async ({ name }) =>
+          (
+            await db
+              .prepare(`SELECT name FROM pragma_index_info('${name}')`)
+              .all<{ name: string }>()
+          ).results
+            .map((c) => c.name)
+            .join(','),
+        ),
+      );
+      expect(cols).toContain('push_token');
+    });
+
+    test('a saved registration deletes other installs with the same push token, and their place_state', async () => {
+      await upsertRegistration(db, OTHER, 'hash-old', reg(), now);
+      await addPlaceState('home', OTHER);
+      expect(await upsertRegistration(db, INSTALL_ID, 'hash-new', reg(), now)).toBe('saved');
+      expect(await getSecretHash(db, OTHER)).toBeNull();
+      expect(await placeState(OTHER)).toEqual([]);
+      expect(await tokenOf(INSTALL_ID)).toBe(PUSH_TOKEN);
+      expect(logs.map((l) => JSON.parse(l) as { event: string; count?: number })).toContainEqual(
+        expect.objectContaining({ event: 'registration_replaced', count: 1 }),
+      );
+    });
+
+    test('installs with another push token are kept', async () => {
+      await upsertRegistration(
+        db,
+        THIRD,
+        'hash-3',
+        reg({ pushToken: 'ExponentPushToken[other]' }),
+        now,
+      );
+      await addPlaceState('home', THIRD);
+      await upsertRegistration(db, INSTALL_ID, 'hash-new', reg(), now);
+      expect(await getSecretHash(db, THIRD)).toBe('hash-3');
+      expect(await placeState(THIRD)).toEqual(['home']);
+    });
+
+    test('a forbidden upsert deletes no other install', async () => {
+      await upsertRegistration(
+        db,
+        INSTALL_ID,
+        'hash-a',
+        reg({ pushToken: 'ExponentPushToken[mine]' }),
+        now,
+      );
+      await upsertRegistration(db, OTHER, 'hash-old', reg(), now);
+      expect(await upsertRegistration(db, INSTALL_ID, 'hash-b', reg(), now)).toBe('forbidden');
+      expect(await getSecretHash(db, OTHER)).toBe('hash-old');
+    });
+
+    test('re-saving the same install keeps it', async () => {
+      await upsertRegistration(db, INSTALL_ID, 'hash-a', reg(), now);
+      expect(await upsertRegistration(db, INSTALL_ID, 'hash-a', reg(), now)).toBe('saved');
+      expect(await getSecretHash(db, INSTALL_ID)).toBe('hash-a');
+      expect(logs.some((l) => l.includes('registration_replaced'))).toBe(false);
+    });
+  });
+
   test('listRegistrations pages by cursor', async () => {
     const ids = [
       'id-e0000000000000',
@@ -153,7 +234,7 @@ describe('registration storage', () => {
       'id-b0000000000000',
       'id-d0000000000000',
     ];
-    for (const id of ids) await upsertRegistration(db, id, `hash-${id}`, reg(), now);
+    for (const id of ids) await upsertRegistration(db, id, `hash-${id}`, regOf(id), now);
     const seen: string[] = [];
     const cursors: (string | null)[] = [];
     let cursor: string | null = null;
@@ -173,7 +254,7 @@ describe('registration storage', () => {
 
   test('a corrupt places_json row is skipped and logged, and paging still reaches the rows after it', async () => {
     for (const id of ['id-a0000000000000', 'id-b0000000000000', 'id-c0000000000000']) {
-      await upsertRegistration(db, id, `hash-${id}`, reg(), now);
+      await upsertRegistration(db, id, `hash-${id}`, regOf(id), now);
     }
     await db
       .prepare('UPDATE registrations SET places_json = ? WHERE install_id = ?')
@@ -196,14 +277,14 @@ describe('registration storage', () => {
       db,
       'old-0000000000000',
       'h1',
-      reg(),
+      regOf('old'),
       new Date(now.getTime() - 91 * DAY),
     );
     await upsertRegistration(
       db,
       'new-0000000000000',
       'h2',
-      reg(),
+      regOf('new'),
       new Date(now.getTime() - 89 * DAY),
     );
     await addPlaceState('home', 'old-0000000000000');
