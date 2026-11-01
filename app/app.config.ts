@@ -58,8 +58,10 @@ const shared: ExpoConfig = {
   },
   android: {
     package: 'in.ayeriq.airtruth',
+    // The icon (Task 22 step 1): masters and the export notes are in docs/store/icon/.
+    // The colour is the gradient's start, for launchers that draw no background image.
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#1e90ff',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -87,11 +89,25 @@ const shared: ExpoConfig = {
       },
     ],
     // The small icon in the status bar and the shade; without one Android draws a
-    // white square. No color: the theme has no brand accent (Task 19, D17).
-    ['expo-notifications', { icon: './assets/android-icon-monochrome.png' }],
+    // white square. No color: the theme has no brand accent (Task 19, D17). Its own
+    // file, because the launcher's monochrome layer keeps the 66 dp safe zone and
+    // would draw too small at 24 dp (Task 22 step 1).
+    ['expo-notifications', { icon: './assets/notification-icon.png' }],
     // No FCM token from Google until alerts are turned on (Task 19, D15).
     './plugins/withFcmAutoInitOff',
     'expo-font',
+    // The mark on each theme's background while the app starts (Task 22 step 1). The
+    // image is a disc inside Android 12's round splash mask.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#f4f5f8',
+        dark: { backgroundColor: '#0f1115' },
+      },
+    ],
     'expo-status-bar',
     // MapLibre's Gradle properties and iOS Podfile setup (Task 16, D2).
     '@maplibre/maplibre-react-native',
