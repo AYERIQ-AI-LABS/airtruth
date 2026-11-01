@@ -20,7 +20,8 @@ const DEAD = {
 } as const;
 
 async function register(id: string, at: Date) {
-  const reg = RegistrationSchema.parse(rawRegistration());
+  // Each install its own token: a save deletes other installs with the same one.
+  const reg = RegistrationSchema.parse(rawRegistration({ pushToken: `ExponentPushToken[${id}]` }));
   expect(await upsertRegistration(db, id, `hash-${id}`, reg, at)).toBe('saved');
   await db
     .prepare(

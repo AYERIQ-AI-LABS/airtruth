@@ -92,6 +92,23 @@ export async function upsertRegistration(
     .run();
   if (result.meta.changes === 0) return 'forbidden';
 
+  // One phone, one registration. Expo keeps a push token stable per install,
+  // so a row left behind by a 403 reset (a lost Keystore secret, Task 19 D10)
+  // would push to the same phone twice and outlive the user's erasure. Only an
+  // owner's save gets here, so a refused PUT deletes nothing.
+  const [, replaced] = await db.batch([
+    db
+      .prepare(
+        'DELETE FROM place_state WHERE install_id IN (SELECT install_id FROM registrations WHERE push_token = ? AND install_id != ?)',
+      )
+      .bind(reg.pushToken, installId),
+    db
+      .prepare('DELETE FROM registrations WHERE push_token = ? AND install_id != ?')
+      .bind(reg.pushToken, installId),
+  ]);
+  const count = replaced?.meta.changes ?? 0;
+  if (count > 0) log('registration_replaced', { id: await idTag(installId), count });
+
   if (previous && previous.threshold_band !== threshold) {
     // Hysteresis state was judged against the old threshold: start afresh.
     await db.prepare('DELETE FROM place_state WHERE install_id = ?').bind(installId).run();
