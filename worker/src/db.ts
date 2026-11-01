@@ -75,37 +75,38 @@ export async function upsertRegistration(
     .prepare('SELECT threshold_band FROM registrations WHERE install_id = ?')
     .bind(installId)
     .first<{ threshold_band: number }>();
-  const result = await db
-    .prepare(UPSERT)
-    .bind(
-      installId,
-      secretHash,
-      reg.pushToken,
-      reg.tz,
-      reg.digestTime,
-      reg.digestEnabled ? 1 : 0,
-      threshold,
-      JSON.stringify(reg.places),
-      reg.consentAt,
-      now.toISOString(),
-    )
-    .run();
-  if (result.meta.changes === 0) return 'forbidden';
-
   // One phone, one registration. Expo keeps a push token stable per install,
   // so a row left behind by a 403 reset (a lost Keystore secret, Task 19 D10)
-  // would push to the same phone twice and outlive the user's erasure. Only an
-  // owner's save gets here, so a refused PUT deletes nothing.
-  const [, replaced] = await db.batch([
+  // would push to the same phone twice. The deletes run in the same batch (one
+  // transaction) as the upsert, and only while the row is the caller's, so a
+  // refused PUT deletes nothing and a failed batch changes nothing.
+  const owned = 'EXISTS (SELECT 1 FROM registrations WHERE install_id = ? AND secret_hash = ?)';
+  const [result, , replaced] = await db.batch([
+    db
+      .prepare(UPSERT)
+      .bind(
+        installId,
+        secretHash,
+        reg.pushToken,
+        reg.tz,
+        reg.digestTime,
+        reg.digestEnabled ? 1 : 0,
+        threshold,
+        JSON.stringify(reg.places),
+        reg.consentAt,
+        now.toISOString(),
+      ),
     db
       .prepare(
-        'DELETE FROM place_state WHERE install_id IN (SELECT install_id FROM registrations WHERE push_token = ? AND install_id != ?)',
+        `DELETE FROM place_state WHERE install_id IN (SELECT install_id FROM registrations WHERE push_token = ? AND install_id != ?) AND ${owned}`,
       )
-      .bind(reg.pushToken, installId),
+      .bind(reg.pushToken, installId, installId, secretHash),
     db
-      .prepare('DELETE FROM registrations WHERE push_token = ? AND install_id != ?')
-      .bind(reg.pushToken, installId),
+      .prepare(`DELETE FROM registrations WHERE push_token = ? AND install_id != ? AND ${owned}`)
+      .bind(reg.pushToken, installId, installId, secretHash),
   ]);
+  if (!result || result.meta.changes === 0) return 'forbidden';
+
   const count = replaced?.meta.changes ?? 0;
   if (count > 0) log('registration_replaced', { id: await idTag(installId), count });
 

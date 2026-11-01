@@ -100,11 +100,16 @@ async function register(
   overrides: Record<string, unknown> = {},
   at: Date = ist('07:00'),
 ) {
+  // A save deletes other installs with the same push token, so every install
+  // but ID (whose pushes the tests read by PUSH_TOKEN) gets one of its own.
+  const pushToken = installId === ID ? PUSH_TOKEN : `ExponentPushToken[${installId}]`;
   const reg = RegistrationSchema.parse(
-    rawRegistration({ places: [homePoint, schoolStation], ...overrides }),
+    rawRegistration({ places: [homePoint, schoolStation], pushToken, ...overrides }),
   );
   expect(await upsertRegistration(db, installId, `hash-${installId}`, reg, at)).toBe('saved');
 }
+const rowCount = async () =>
+  (await db.prepare('SELECT count(*) AS n FROM registrations').first<{ n: number }>())?.n ?? 0;
 const setState = (
   installId: string,
   key: string,
@@ -284,6 +289,8 @@ describe('runScheduled', () => {
         db.prepare('DELETE FROM meta'),
       ]);
       for (let i = 0; i < n; i++) await register(`install-${String(i).padStart(3, '0')}0000000000`);
+      // Each install must survive the others' saves, or few and many compare 1 with 1.
+      expect(await rowCount()).toBe(n);
       let count = 0;
       const real = new WeakMap<object, D1PreparedStatement>();
       const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => {
@@ -411,6 +418,8 @@ describe('runScheduled', () => {
   test('idle registrations are purged at the end of the run', async () => {
     await register('install-old0000000', {}, new Date(ist('07:30').getTime() - 91 * DAY));
     await register(ID);
+    // Both rows exist before the run, so only the idle purge can remove the old one.
+    expect(await rowCount()).toBe(2);
     await runScheduled(e, ist('07:30'), world());
     const ids = (
       await db.prepare('SELECT install_id FROM registrations').all<{ install_id: string }>()
