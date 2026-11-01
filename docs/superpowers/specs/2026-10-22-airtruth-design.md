@@ -59,7 +59,7 @@ The owner wants the first release on Google Play by 15 November 2026, before Del
 
 - Now with all its states (loading, stale, offline, no monitor nearby, location denied)
 - Places, Search, first run, Settings
-- Map with clustering and the detail sheet
+- Map with clustering and the detail sheet (MapLibre with OpenStreetMap tiles only)
 - Trend, 24-hour view only, with the best-window card
 - Alerts: the worker, morning digest, threshold pushes
 - About with full attribution, the AQI explainer, share image
@@ -71,6 +71,7 @@ The owner wants the first release on Google Play by 15 November 2026, before Del
 - Home screen widget
 - Trend 7-day and month views
 - US EPA scale toggle
+- Google Maps engine and the Settings engine toggle (moved from 1.0 by the owner on 1 November: Google's Maps SDK collects data when a map loads, so the privacy policy and Play data safety answers must change before it ships)
 
 **iOS, when the Apple Developer account exists:** the same code, released via TestFlight first. Nothing in 1.0 is Android-only in code; only the store release is.
 
@@ -275,7 +276,7 @@ All my calls, chosen to match the owner's existing TypeScript and React work:
 
 - **Expo** (latest SDK, managed workflow with config plugins), TypeScript strict, **Expo Router** for navigation, **EAS Build** for store builds.
 - **TanStack Query** for all API fetching and caching. **Zustand** with MMKV persistence for places, settings and cached readings.
-- **Two map engines behind one abstraction** (owner's direction, 22 October): **Google Maps** via react-native-maps and **MapLibre React Native** with OpenFreeMap's keyless OpenStreetMap vector tiles. The official store build includes a restricted Google Maps key, defaults to Google, and offers a Settings toggle to OpenStreetMap; a build without a key (any community build) gets MapLibre only. Both engines render the same GeoJSON features so markers, colours and stale opacity are identical. OpenStreetMap attribution is shown when MapLibre is active; Google's SDK shows its own. Details in the technology document, ADR-2.
+- **Two map engines behind one abstraction** (owner's direction, 22 October): **Google Maps** via react-native-maps and **MapLibre React Native** with OpenFreeMap's keyless OpenStreetMap vector tiles. The official store build includes a restricted Google Maps key, defaults to Google, and offers a Settings toggle to OpenStreetMap; a build without a key (any community build) gets MapLibre only. Both engines render the same GeoJSON features so markers, colours and stale opacity are identical. OpenStreetMap attribution is shown when MapLibre is active; Google's SDK shows its own. Details in the technology document, ADR-2. 1.0 ships MapLibre only; the Google engine comes in 1.1 (§5a).
 - **react-native-svg** for the trend chart and the colour bar, drawn by hand rather than a charting library, to keep the bundle small and the design controlled.
 - **expo-location**, **expo-notifications**, **react-native-view-shot** for share images (with **expo-sharing** for the share sheet and **expo-clipboard** for "Copy text"), **i18next** with **react-i18next** for languages.
 - Widgets: **react-native-android-widget** for Android; iOS via a WidgetKit extension added with a config plugin (the community `@bacons/apple-targets` or equivalent, evaluated at build time). This is the one area that needs native code and the riskiest item in the plan; it is built last.
