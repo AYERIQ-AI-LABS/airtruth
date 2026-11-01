@@ -50,7 +50,7 @@ packages/aqi/   Pure TypeScript domain logic shared by app and worker:
 worker/         Cloudflare Worker (Hono + D1): OAQ handshake proxy, alert
                 registration, 15-minute scheduler, Expo push.
 app/            Expo Router app (TypeScript, TanStack Query, Zustand, MMKV,
-                Google Maps or MapLibre behind one abstraction).
+                MapLibre behind a map abstraction; Google Maps comes in 1.1).
 docs/           Design spec, technology ADRs, production-readiness review,
                 implementation plan, mockups, OAQ request.
 docs/site/      The public site: privacy policy and licences, published at
@@ -76,8 +76,8 @@ Per-workspace instructions are added as each workspace lands:
 - `packages/aqi`: `pnpm --filter @airtruth/aqi test`
 - `worker`: `pnpm --filter @airtruth/worker test`; running it locally and deploying it are in [worker/README.md](worker/README.md)
 - `app`: `pnpm --filter @airtruth/app test`; running it in an EAS development build is in
-  [app/README.md](app/README.md) (MapLibre needs no key, Google Maps activates
-  when `GOOGLE_MAPS_API_KEY` is supplied)
+  [app/README.md](app/README.md) (MapLibre needs no key; the Google Maps
+  engine comes in 1.1)
 
 ## Running your own worker: getting an OAQ key
 
