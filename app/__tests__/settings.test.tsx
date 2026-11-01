@@ -1,6 +1,6 @@
 import '../src/i18n';
 
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
 
@@ -9,6 +9,7 @@ import { unregisterAlerts } from '../src/alerts/register';
 import { clearCachedData } from '../src/api/cache';
 import { availableEngines } from '../src/map/MapProvider';
 import { copyText } from '../src/platform/share';
+import { DEFAULT_ALERTS, useAlerts, type AlertsStatus } from '../src/store/alerts';
 import { usePlaces, type NewPlace } from '../src/store/places';
 import { createSettingsStore, useSettings } from '../src/store/settings';
 import { storage } from '../src/store/storage';
@@ -23,7 +24,7 @@ jest.mock('../src/alerts/permissions', () => ({
   ALERTS_CHANNEL: 'alerts',
   requestNotificationPermission: jest.fn(),
 }));
-jest.mock('../src/alerts/register', () => ({ unregisterAlerts: jest.fn(async () => undefined) }));
+jest.mock('../src/alerts/register', () => ({ unregisterAlerts: jest.fn(async () => 'deleted') }));
 jest.mock('../src/api/cache', () => ({ clearCachedData: jest.fn(async () => undefined) }));
 jest.mock('../src/platform/share', () => ({
   ...jest.requireActual('../src/platform/share'),
@@ -53,6 +54,7 @@ beforeEach(() => {
     mapEngine: undefined,
   });
   usePlaces.setState({ places: [], selectedKey: null });
+  useAlerts.setState({ ...DEFAULT_ALERTS });
   jest.mocked(requestNotificationPermission).mockReset();
   jest.mocked(clearCachedData).mockClear();
   jest.mocked(unregisterAlerts).mockClear();
@@ -212,15 +214,18 @@ describe('Data & privacy', () => {
   const ID = 'test-install-id-0001';
   const ALERT_ID = new RegExp(`^Your alert id, ${ID}`);
 
-  test('the alert id is hidden while alerts are off', async () => {
-    useSettings.setState({ installId: ID });
-    usePlaces.getState().add(place('Home', false));
+  // Task 19, D12: it shows while a registration exists on the server, which a
+  // pending DELETE keeps after alerts are off (Task 21b binding).
+  test('the alert id is hidden while nothing is registered, even with alerts on', async () => {
+    useSettings.setState({ installId: ID, digestEnabled: true });
+    usePlaces.getState().add(place('Home', true));
     await open();
     expect(screen.queryByText('Your alert id')).toBeNull();
   });
 
-  test('the alert id shows while the digest is on', async () => {
+  test('the alert id shows while registered', async () => {
     useSettings.setState({ installId: ID, digestEnabled: true });
+    useAlerts.setState({ registered: true });
     await open();
     expect(
       screen.getByRole('button', {
@@ -234,6 +239,7 @@ Quote it if you email us about your data. Tap to copy.`,
   // one-letter column, so it goes under the label, in the note.
   test('the alert id is under the label, not in the value column', async () => {
     useSettings.setState({ installId: ID, digestEnabled: true });
+    useAlerts.setState({ registered: true });
     await open();
     expect(screen.queryByText(ID)).toBeNull();
     expect(
@@ -242,15 +248,16 @@ Quote it if you email us about your data. Tap to copy.`),
     ).toBeTruthy();
   });
 
-  test('the alert id shows while one place has alerts on', async () => {
+  test('the alert id shows while a DELETE is pending with alerts off', async () => {
     useSettings.setState({ installId: ID });
-    usePlaces.getState().add(place('Home', true));
+    useAlerts.setState({ registered: true, status: 'failed' });
     await open();
     expect(screen.getByRole('button', { name: ALERT_ID })).toBeTruthy();
   });
 
   test('tapping the alert id copies it', async () => {
     useSettings.setState({ installId: ID, digestEnabled: true });
+    useAlerts.setState({ registered: true });
     await open();
     await press(ALERT_ID);
     expect(copyText).toHaveBeenCalledWith(ID);
@@ -309,6 +316,55 @@ Quote it if you email us about your data. Tap to copy.`),
     );
   });
 
+  test('Delete while offline says the server copy goes later (D11)', async () => {
+    // As the real one leaves it: the server may still hold the registration.
+    jest.mocked(unregisterAlerts).mockImplementationOnce(async () => {
+      useAlerts.setState({ status: 'failed', registered: true });
+      return 'pending';
+    });
+    await open();
+    await press('Delete my alert registration');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText(
+        'Alerts are off. Your registration will be deleted from the server when the phone is back online.',
+      ),
+    ).toBeTruthy();
+  });
+
+  // Device check: the row's note followed the result at the moment of the tap,
+  // so it still promised a later deletion after the DELETE had landed, and it
+  // repeated the status line meanwhile.
+  test('a pending delete is said once, and the row says deleted once it lands', async () => {
+    jest.mocked(unregisterAlerts).mockImplementationOnce(async () => {
+      useAlerts.setState({ status: 'failed', registered: true });
+      return 'pending';
+    });
+    await open();
+    await press('Delete my alert registration');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    const pending =
+      'Alerts are off. Your registration will be deleted from the server when the phone is back online.';
+    expect(await screen.findAllByText(pending)).toHaveLength(1);
+    await act(async () => useAlerts.setState({ status: 'off', registered: false }));
+    expect(screen.queryByText(pending)).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete my alert registration, Alert registration deleted',
+      }),
+    ).toBeTruthy();
+  });
+
+  test('Delete that meets a reset shows the reset line (R3)', async () => {
+    jest.mocked(unregisterAlerts).mockResolvedValueOnce('reset');
+    await open();
+    await press('Delete my alert registration');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText('Alert registration was reset; turn alerts on again'),
+    ).toBeTruthy();
+  });
+
   test('the confirmation sheet follows the app theme, not the phone', async () => {
     useSettings.setState({ theme: 'light' });
     await open();
@@ -332,4 +388,45 @@ test('the digest switch reads the no-places note in its name (final review M3)',
   expect(
     screen.getByRole('switch', { name: 'Morning digest, Add a place to get it in your digest' }),
   ).toBeTruthy();
+});
+
+// Task 19, D6 and R2: what the last sync found, under the digest switch.
+describe('alerts status line', () => {
+  test.each<[AlertsStatus, string]>([
+    ['failed', 'Alerts paused: could not reach the AirTruth server'],
+    ['reset', 'Alert registration was reset; turn alerts on again'],
+    ['unavailable', 'Alerts are not available on this build yet'],
+    ['noSecureStore', 'Alerts need secure storage, which this phone does not provide'],
+  ])('%s shows its line', async (status, line) => {
+    useSettings.setState({ digestEnabled: true });
+    usePlaces.getState().add(place('Home', false));
+    useAlerts.setState({ status });
+    await open();
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  test('registered and off show no line', async () => {
+    useAlerts.setState({ status: 'registered' });
+    await open();
+    expect(screen.queryByText(/Alerts paused|was reset|not available|secure storage/)).toBeNull();
+  });
+
+  test('permission revoked while registered shows the notifications-off line (R2)', async () => {
+    useSettings.setState({ digestEnabled: true });
+    usePlaces.getState().add(place('Home', false));
+    useAlerts.setState({ status: 'permissionOff', registered: true });
+    await open();
+    expect(screen.getByText('Notifications are off for AirTruth.')).toBeTruthy();
+  });
+
+  test('a failed DELETE with alerts off reads as pending, not paused', async () => {
+    useAlerts.setState({ status: 'failed', registered: true });
+    await open();
+    expect(
+      screen.getByText(
+        'Alerts are off. Your registration will be deleted from the server when the phone is back online.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Alerts paused/)).toBeNull();
+  });
 });

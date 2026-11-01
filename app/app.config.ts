@@ -86,7 +86,11 @@ const shared: ExpoConfig = {
         locationFullAccuracyPermission: false,
       },
     ],
-    'expo-notifications',
+    // The small icon in the status bar and the shade; without one Android draws a
+    // white square. No color: the theme has no brand accent (Task 19, D17).
+    ['expo-notifications', { icon: './assets/android-icon-monochrome.png' }],
+    // No FCM token from Google until alerts are turned on (Task 19, D15).
+    './plugins/withFcmAutoInitOff',
     'expo-font',
     'expo-status-bar',
     // MapLibre's Gradle properties and iOS Podfile setup (Task 16, D2).
@@ -109,11 +113,16 @@ const shared: ExpoConfig = {
   },
 };
 
-/** The config one variant builds: `shared` plus its worker URL and config key. */
-export function appConfigFor(variant: AppVariant): ExpoConfig {
+/**
+ * The config one variant builds: `shared` plus its worker URL and config key.
+ * `googleServicesFile` is the path EAS gives its secret file variable
+ * GOOGLE_SERVICES_JSON; without it there is no FCM, so no push token (Task 19, D1).
+ */
+export function appConfigFor(variant: AppVariant, googleServicesFile?: string): ExpoConfig {
   const worker = variant === 'local' ? null : variant === 'production' ? 'production' : 'staging';
   return {
     ...shared,
+    android: { ...shared.android, ...(googleServicesFile ? { googleServicesFile } : {}) },
     extra: {
       ...shared.extra,
       ...(worker ? { workerUrl: WORKER_URLS[worker] } : {}),
@@ -122,4 +131,7 @@ export function appConfigFor(variant: AppVariant): ExpoConfig {
   };
 }
 
-export default appConfigFor(appVariant(process.env.APP_VARIANT, process.env.EAS_BUILD === 'true'));
+export default appConfigFor(
+  appVariant(process.env.APP_VARIANT, process.env.EAS_BUILD === 'true'),
+  process.env.GOOGLE_SERVICES_JSON || undefined,
+);

@@ -84,10 +84,11 @@ export default tseslint.config(
   },
 
   // CommonJS files: the Expo app's root-level .js configs (no "type": "module"
-  // there; Expo requires CommonJS for babel/metro config) and any .cjs file.
+  // there; Expo requires CommonJS for babel/metro config), its local config plugins,
+  // which Expo loads with require(), and any .cjs file.
   // require() is the module system in these files, so the TS rule against it is off.
   {
-    files: ['app/*.js', '**/*.cjs'],
+    files: ['app/*.js', 'app/plugins/*.js', '**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

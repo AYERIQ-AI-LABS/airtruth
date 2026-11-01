@@ -20,6 +20,22 @@ jest.mock('expo-crypto', () => ({
   getRandomValues: (array) => require('node:crypto').getRandomValues(array),
 }));
 
+// jest-expo's stand-in for the native emitter hands back subscriptions without
+// remove(), and setNotificationHandler removes the previous one, so a layout
+// that installs the alert listeners threw on its second mount or unmount
+// (Task 19). Stub the listener calls; the rest of expo-notifications stays real.
+jest.mock('expo-notifications', () => {
+  const subscription = () => ({ remove: () => undefined });
+  return {
+    ...jest.requireActual('expo-notifications'),
+    addPushTokenListener: subscription,
+    addNotificationResponseReceivedListener: subscription,
+    setNotificationHandler: () => undefined,
+    getLastNotificationResponseAsync: () => Promise.resolve(null),
+    clearLastNotificationResponseAsync: () => Promise.resolve(),
+  };
+});
+
 // jest-expo's expo-constants mock has an empty expoConfig ({}), so the app
 // version and the config's extra (the config public key) were missing in every
 // test. Give it app.config.ts's object, as a device build has (Task 11b, P10;

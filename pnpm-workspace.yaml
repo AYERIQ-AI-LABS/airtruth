@@ -27,3 +27,11 @@ audit:
   ignore:
     - GHSA-86w9-cpqp-85rv
     - GHSA-mrhx-c7xc-m3w5
+
+# node-forge 1.4.0 (via @expo/cli and @expo/code-signing-certificates, dev
+# tooling only) has five high advisories published 27 October 2026
+# (GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g, GHSA-8hrf-8g6f-7xwp,
+# GHSA-hqq3-7jhf-c5jx, GHSA-5x38-2vff-x55p). 1.4.2 fixes them within the same
+# major; drop this once Expo depends on it.
+overrides:
+  node-forge: ^1.4.2

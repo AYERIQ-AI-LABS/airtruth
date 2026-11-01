@@ -176,7 +176,7 @@ Reached from About or a gear in Places:
 - Map engine: Google, OpenStreetMap. Shown only when the build has a Google Maps key; otherwise OpenStreetMap is used silently.
 - AQI scale: Indian (CPCB), US EPA. Indian is the default and the band names and advice always follow the Indian scale; the US toggle only changes the number and colour shown, with a label "US AQI".
 - Units: fixed to µg/m³ and mg/m³ as the API provides; no toggle.
-- Clear cached data. Your alert id (the install id, shown while alerts are on, tap to copy; quoted in access requests to `privacy@ayeriq.com`; Task 21b, D3). Delete my alert registration (see section 11).
+- Clear cached data. Your alert id (the install id, shown while the server holds a registration, tap to copy; Task 19, D12; quoted in access requests to `privacy@ayeriq.com`; Task 21b, D3). Delete my alert registration (see section 11).
 
 ### 7.9 AQI explainer
 
@@ -265,7 +265,7 @@ The worker is a Cloudflare Worker (free tier is ample) in the same repo under `/
 - **Health and limits.** `GET /v1/health` reports whether D1 answers and how old the last feed round and cron run are (503 past 30 minutes), for an external uptime check. Every route has a per-IP rate limit (60 a minute for alerts, 300 for the read routes) as an abuse ceiling. Push receipts are read on the next tick, and a device Expo reports as gone is deleted. Logs are JSON lines and counts go to Workers Analytics Engine; neither carries an install id, a token or a place.
 - Storage is Cloudflare D1 (SQLite), not KV: the free tier of KV allows only 1,000 writes a day, which a launch-week spike would exceed, while D1 allows 100,000. Registrations untouched for 90 days are deleted. If the free Workers CPU limit is hit by the scheduler, the fallback is the paid Workers plan at about USD 5 a month, which is a hosting cost, not monetisation.
 
-The app registers only after the user turns alerts on, and the Settings screen has "Delete my alert registration", which calls DELETE and clears the local token.
+The app registers only after the user turns alerts on, and only while there is something to push: the digest or a place's alerts on, at least one saved place, and notifications allowed. When nothing is left to push it deletes the registration. It sends the registration again when anything in it changes, and at least every 7 days, so an active install never reaches the 90-day idle deletion. Firebase Messaging's auto-init is off, so the phone asks for a push token only once alerts are turned on. The Settings screen has "Delete my alert registration", which calls DELETE and clears the local token; offline, the DELETE is retried when the phone is back online, and Settings says so (Task 19).
 
 If the worker is down, the app still works: it falls back to the direct handshake without a key (which works today) and shows a one-line notice in Settings that alerts are paused.
 

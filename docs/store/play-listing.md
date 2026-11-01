@@ -20,7 +20,7 @@ Task 21b wrote the target audience and data safety answers (S10, and the Play ha
 
 - **Shared with third parties:** no. Expo's push service, Google's Firebase Cloud Messaging and Cloudflare process data on our behalf, which Play does not count as sharing.
 - **Encrypted in transit:** yes (HTTPS only).
-- **Users can ask for their data to be deleted:** yes. In the app: Settings → Delete my alert registration, which takes effect at once. By email: privacy@ayeriq.com.
+- **Users can ask for their data to be deleted:** yes. In the app: Settings → Delete my alert registration, which takes effect at once (or as soon as the phone is back online). By email: privacy@ayeriq.com.
 - **Retention:** a registration that the app has not updated for 90 days is deleted automatically.
 - **Not collected:** name, email, phone number, contacts, photos, health data, financial data, browsing history, analytics, crash logs and advertising ids. The app's own location use stays on the phone (policy: What stays on your phone).
 - **Independent security review:** no.

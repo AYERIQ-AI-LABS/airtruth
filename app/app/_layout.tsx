@@ -4,6 +4,7 @@ import { Stack, ThemeProvider } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAlertSync } from '../src/alerts/useAlertSync';
 import { ApiProviders } from '../src/api/ApiProviders';
 import { UpdateRequiredScreen } from '../src/components/UpdateRequired';
 import { RemoteConfigProvider, useUpdateRequired } from '../src/config/useRemoteConfig';
@@ -24,6 +25,8 @@ function Root() {
   const { name } = useTheme();
   const updateRequired = useUpdateRequired();
   const onboarded = useSettings((s) => s.onboarded);
+  // The alert registration follows the stores, and a tapped push opens Now (Task 19).
+  useAlertSync();
   return (
     <ThemeProvider value={navigationTheme(name)}>
       {updateRequired ? (

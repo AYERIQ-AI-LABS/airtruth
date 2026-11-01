@@ -26,6 +26,8 @@ test('covers the libraries that need notices', () => {
     'Firebase Cloud Messaging',
     'AndroidX',
     'MMKV',
+    // expo-secure-store's Android code (Task 19).
+    'AndroidX Biometric',
   ]) {
     expect(names.some((n) => n.startsWith(required))).toBe(true);
   }

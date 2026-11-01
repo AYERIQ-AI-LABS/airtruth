@@ -6,7 +6,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { unregisterAlerts } from '../../src/alerts/register';
+import { unregisterAlerts, type UnregisterResult } from '../../src/alerts/register';
 import { useAlertSwitch } from '../../src/alerts/useAlertSwitch';
 import { clearCachedData } from '../../src/api/cache';
 import { ChoiceSheet } from '../../src/components/ChoiceSheet';
@@ -18,6 +18,7 @@ import { TimePicker } from '../../src/components/TimePicker';
 import { digestTimeText } from '../../src/format';
 import { availableEngines, resolveEngine, type MapEngine } from '../../src/map/MapProvider';
 import { copyText } from '../../src/platform/share';
+import { useAlerts, type AlertsStatus } from '../../src/store/alerts';
 import { usePlaces } from '../../src/store/places';
 import { useSettings, type ThresholdBand } from '../../src/store/settings';
 import { storage } from '../../src/store/storage';
@@ -47,27 +48,45 @@ export default function SettingsScreen() {
   const digest = useAlertSwitch();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirming, setConfirming] = useState<DataAction | null>(null);
-  const [done, setDone] = useState<DataAction | null>(null);
+  const [done, setDone] = useState<{ key: DataAction; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const alerts = useAlerts();
   const close = () => setSheet(null);
 
   const engines = availableEngines();
   const engine = resolveEngine(settings.mapEngine, engines);
   const alertsOn = places.filter((p) => p.alerts).length;
+  const enabled = settings.digestEnabled || alertsOn > 0;
 
-  const actions: Record<DataAction, () => Promise<void>> = {
-    clear: () => clearCachedData(client, storage),
-    unregister: () => unregisterAlerts(),
+  // Each action resolves to the line its row shows when it is done.
+  const actions: Record<DataAction, () => Promise<string>> = {
+    clear: async () => {
+      await clearCachedData(client, storage);
+      return t('settings.clear.done');
+    },
+    unregister: async () => {
+      const result = await unregisterAlerts();
+      return t(UNREGISTER_NOTES[result]);
+    },
   };
   // The result shows on the row that was tapped, where the eye already is, and
   // is announced for screen readers (phone check).
   const run = (key: DataAction) => {
-    void actions[key]().then(() => {
-      setDone(key);
-      AccessibilityInfo.announceForAccessibility(t(`settings.${key}.done`));
+    void actions[key]().then((text) => {
+      setDone({ key, text });
+      AccessibilityInfo.announceForAccessibility(text);
     });
   };
-  const doneNote = (key: DataAction) => (done === key ? t(`settings.${key}.done`) : undefined);
+  const statusLine = alertsStatusLine(alerts.status, enabled);
+  const doneNote = (key: DataAction) => {
+    if (done?.key !== key) return undefined;
+    // A delete still waiting for the network is said by the status line, once;
+    // when the later sync lands it, this row says so (device check).
+    if (done.text === t('settings.unregister.pending')) {
+      return alerts.registered ? undefined : t('settings.unregister.done');
+    }
+    return done.text;
+  };
 
   return (
     // The stack header handles the top inset, so no SafeAreaView here.
@@ -94,7 +113,12 @@ export default function SettingsScreen() {
             value={settings.digestEnabled}
             onChange={(on) => void digest.change(on, (v) => settings.set('digestEnabled', v))}
           />
-          {digest.blocked ? <NotificationsOff /> : null}
+          {digest.blocked || alerts.status === 'permissionOff' ? <NotificationsOff /> : null}
+          {statusLine ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.status, { color: colors.text }]}>
+              {t(statusLine)}
+            </Text>
+          ) : null}
           <Row
             label={t('settings.digestTime')}
             value={digestTimeText(t, settings.digestTime)}
@@ -149,9 +173,9 @@ export default function SettingsScreen() {
             note={doneNote('clear')}
             onPress={() => setConfirming('clear')}
           />
-          {/* The install id, while alerts are on, so an access request can name the
-              registration (Task 21b, D3). */}
-          {settings.digestEnabled || alertsOn > 0 ? (
+          {/* The install id, while the server may hold a registration, so an access
+              request can name it (Task 21b, D3; Task 19, D12). */}
+          {alerts.registered ? (
             <Row
               label={t('settings.alertId.label')}
               // Under the label, not as the value: 32 characters at the right squeezed
@@ -229,6 +253,28 @@ export default function SettingsScreen() {
   );
 }
 
+const UNREGISTER_NOTES = {
+  deleted: 'settings.unregister.done',
+  pending: 'settings.unregister.pending',
+  reset: 'settings.alertsStatus.reset',
+} as const satisfies Record<UnregisterResult, string>;
+
+const STATUS_LINES = {
+  failed: 'settings.alertsStatus.failed',
+  reset: 'settings.alertsStatus.reset',
+  unavailable: 'settings.alertsStatus.unavailable',
+  noSecureStore: 'settings.alertsStatus.noSecureStore',
+} as const satisfies Partial<Record<AlertsStatus, string>>;
+
+/**
+ * What the last alert sync found, as an i18n key (Task 19, D6). A failure with
+ * alerts off is a DELETE still waiting, not paused alerts (D11).
+ */
+function alertsStatusLine(status: AlertsStatus, enabled: boolean) {
+  if (status === 'failed' && !enabled) return 'settings.unregister.pending';
+  return status in STATUS_LINES ? STATUS_LINES[status as keyof typeof STATUS_LINES] : undefined;
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
@@ -246,4 +292,5 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
   section: { marginTop: 16 },
   heading: { fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 },
+  status: { fontSize: 14, marginTop: 8 },
 });

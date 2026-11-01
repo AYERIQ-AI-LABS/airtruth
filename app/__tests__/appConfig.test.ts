@@ -135,3 +135,35 @@ describe('build variants', () => {
     },
   );
 });
+
+// Task 19, D1: FCM needs google-services.json in the Android build. EAS hands it
+// over as a secret file variable, so the path comes from GOOGLE_SERVICES_JSON and
+// nothing is set without it (Jest, Metro, local prebuilds).
+describe('push notifications (Task 19)', () => {
+  test('googleServicesFile comes from GOOGLE_SERVICES_JSON', () => {
+    expect(appConfigFor('development', '/tmp/eas/google-services.json').android).toMatchObject({
+      googleServicesFile: '/tmp/eas/google-services.json',
+    });
+    expect(appConfigFor('development').android).not.toHaveProperty('googleServicesFile');
+  });
+
+  test('the FCM auto-init plugin is listed (D15)', () => {
+    expect(appConfig.plugins).toContain('./plugins/withFcmAutoInitOff');
+  });
+
+  test('expo-notifications has the monochrome icon (D17)', () => {
+    const plugins = appConfig.plugins as unknown[];
+    const entry = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications') as
+      [string, Record<string, unknown>] | undefined;
+    expect(entry?.[1]).toEqual({ icon: './assets/android-icon-monochrome.png' });
+  });
+
+  test('every eas.json profile names its environment, so EAS passes its file variables', () => {
+    const { build } = jest.requireActual<{
+      build: Record<string, { environment?: string; extends?: string }>;
+    }>('../eas.json');
+    expect(build.development?.environment).toBe('development');
+    expect(build.preview?.environment).toBe('preview');
+    expect(build.production?.environment).toBe('production');
+  });
+});
