@@ -1,0 +1,40 @@
+# Smoke flow (Task 22 step 2): first run with "Pick a city instead", then every
+# tab that needs live data. Runs on a preview build (staging worker, live OAQ):
+#   maestro test .maestro/smoke.yaml
+appId: in.ayeriq.airtruth
+name: Smoke
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: 'Know the air before you step out.'
+    timeout: 30000
+- tapOn: 'Continue'
+- tapOn: 'Pick a city instead'
+- tapOn: 'Search cities and monitors'
+- inputText: 'Delhi'
+# The first search fetches every provider's stations.
+- extendedWaitUntil:
+    visible: 'Cities'
+    timeout: 60000
+# The city row's label is "Delhi, AQI n, Band. n reporting monitors"; the regex
+# matches the whole label, so "New Delhi" and station rows do not match.
+- tapOn: 'Delhi, .*'
+- tapOn: 'Not now'
+- tapOn: 'Start'
+- extendedWaitUntil:
+    visible:
+      id: 'now-content'
+    timeout: 60000
+# The hero's label: "AQI 333, Very Poor, average of 59 monitors in Delhi, ...".
+- assertVisible: "AQI \\d+, (Good|Satisfactory|Moderate|Poor|Very Poor|Severe), .*Delhi.*"
+- tapOn: 'Map'
+- assertVisible:
+    id: 'map-area'
+- tapOn: 'Trend'
+- assertVisible:
+    id: 'trend-scroll'
+- tapOn: 'About'
+- assertVisible: '.*OAQ.*'

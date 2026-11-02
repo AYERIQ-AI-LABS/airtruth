@@ -280,7 +280,7 @@ All my calls, chosen to match the owner's existing TypeScript and React work:
 - **react-native-svg** for the trend chart and the colour bar, drawn by hand rather than a charting library, to keep the bundle small and the design controlled.
 - **expo-location**, **expo-notifications**, **react-native-view-shot** for share images (with **expo-sharing** for the share sheet and **expo-clipboard** for "Copy text"), **i18next** with **react-i18next** for languages.
 - Widgets: **react-native-android-widget** for Android; iOS via a WidgetKit extension added with a config plugin (the community `@bacons/apple-targets` or equivalent, evaluated at build time). This is the one area that needs native code and the riskiest item in the plan; it is built last.
-- Testing: **Jest** with React Native Testing Library for unit and component tests. The AQI computation, validity rules, nearest-monitor logic, and best-window logic have thorough unit tests. **Maestro** for a smoke flow on both platforms in CI.
+- Testing: **Jest** with React Native Testing Library for unit and component tests. The AQI computation, validity rules, nearest-monitor logic, and best-window logic have thorough unit tests. **Maestro** for a smoke flow in CI, on an Android emulator for 1.0; iOS joins when the Apple Developer account exists.
 - Worker: TypeScript on Cloudflare Workers with **Hono**, tested with Vitest and Miniflare.
 - CI: GitHub Actions running typecheck, lint, tests, and the advice-content schema check on every pull request; EAS builds on tags.
 

@@ -65,6 +65,18 @@ one-day release-age rule does not reject them. Online, `expo start` and
 `expo-doctor` may report packages one patch behind; do not answer that with
 `expo install --fix`.
 
+The Maestro smoke flow (`.maestro/smoke.yaml` at the repository root) runs a
+first launch through to the About tab on a preview APK, with live data from
+staging. CI runs it in `smoke.yml`. Locally it needs Java 17, the
+[Maestro CLI](https://github.com/mobile-dev-inc/maestro/releases) and an Android
+emulator, not a phone that blocks `pm clear` (such as OnePlus), because the flow
+clears the app first:
+
+```bash
+adb install -r airtruth-preview.apk
+maestro test .maestro/smoke.yaml
+```
+
 ## Rules
 
 - Routes live in `app/` (Expo Router). Everything else lives in `src/`.
