@@ -36,6 +36,17 @@ jobs:
       MAESTRO_CLI_NO_ANALYTICS: '1'
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
     steps:
+      # The native build and the emulator image do not both fit on the runner's
+      # free disk (first run: "No space left on device"), so drop preinstalled
+      # toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+            /usr/local/julia* /opt/microsoft /opt/google/chrome /usr/lib/jvm
+          df -h /
+
       - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -62,6 +73,14 @@ jobs:
           pnpm exec expo prebuild --platform android --no-install
           cd android
           ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/airtruth.apk"
+
+      # Gradle's intermediates and native objects are several GB; the emulator
+      # needs that room next.
+      - name: Drop the build intermediates
+        run: |
+          rm -rf app/android ~/.gradle/caches/transforms-* ~/.gradle/caches/*/transforms
+          df -h /
 
       - name: Install Maestro
         run: |
@@ -88,7 +107,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             adb shell settings put global hide_error_dialogs 1
-            adb install -r app/android/app/build/outputs/apk/release/app-release.apk
+            adb install -r "$RUNNER_TEMP/airtruth.apk"
             maestro test .maestro/smoke.yaml --debug-output maestro-debug || maestro test .maestro/smoke.yaml --debug-output maestro-debug
 
       - if: failure()
