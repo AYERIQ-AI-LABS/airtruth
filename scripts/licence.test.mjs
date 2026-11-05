@@ -26,6 +26,10 @@ const USER_FACING = [
   'docs/site/licence.md',
   'docs/site/terms.md',
   'app/src/i18n/en.json',
+  // Contributors tick a licence box in the translation template (final review I1).
+  '.github/ISSUE_TEMPLATE/bug.yml',
+  '.github/ISSUE_TEMPLATE/translation.yml',
+  '.github/ISSUE_TEMPLATE/wrong-advice.yml',
 ];
 
 test('every workspace package is AGPL-3.0-only', () => {
