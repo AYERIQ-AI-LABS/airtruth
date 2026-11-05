@@ -3,6 +3,7 @@ import {
   HOST_URL,
   LICENCE_URL,
   PRIVACY_URL,
+  REPO_URL,
   reportProblemUrl,
   SITE_URL,
   SUPPORT_EMAIL,
@@ -10,6 +11,11 @@ import {
 } from '../src/links';
 
 describe('links', () => {
+  // The repository is public from 1.0 (owner, 5 November 2026; Task 22 step 3, D6).
+  it('links the public source repository', () => {
+    expect(REPO_URL).toBe('https://github.com/AYERIQ-AI-LABS/airtruth');
+  });
+
   it('puts the terms on our own site (Task 21b, D14)', () => {
     expect(TERMS_URL).toBe('https://airtruth.ayeriq.com/terms');
   });

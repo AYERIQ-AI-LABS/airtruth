@@ -12,6 +12,7 @@ import {
   HOST_URL,
   LICENCE_URL,
   PRIVACY_URL,
+  REPO_URL,
   reportProblemUrl,
   TERMS_URL,
 } from '../../src/links';
@@ -19,7 +20,7 @@ import { APP_VERSION } from '../../src/platform/constants';
 import { useTheme } from '../../src/theme/useTheme';
 
 /** The cards with external links. */
-type CardKey = 'data' | 'made' | 'help';
+type CardKey = 'data' | 'privacy' | 'made' | 'help';
 
 /**
  * About (spec §7.6, Task 21): attribution first, then how the number is made, then
@@ -84,11 +85,19 @@ export default function AboutScreen() {
             <LinkChip label={t('about.scale')} onPress={() => router.push('/explainer')} />
           </View>
         </Card>
+        {/* The Play listing's privacy promise, shortened (Task 22 step 3, D5). */}
+        <Card title={t('about.privacyTitle')} testID="about-privacy">
+          <Text style={body}>{t('about.privacyBody')}</Text>
+          <View style={styles.chips}>
+            <LinkChip label={t('about.privacyPolicy')} onPress={open('privacy', PRIVACY_URL)} />
+          </View>
+          {failure('privacy')}
+        </Card>
         <Card title={t('about.madeTitle')} testID="about-made">
           <Text style={body}>{t('about.madeBody')}</Text>
           <View style={styles.chips}>
             <LinkChip label={t('about.codeLicence')} onPress={open('made', LICENCE_URL)} />
-            <LinkChip label={t('about.privacy')} onPress={open('made', PRIVACY_URL)} />
+            <LinkChip label={t('about.source')} onPress={open('made', REPO_URL)} />
             <LinkChip label={t('about.terms')} onPress={open('made', TERMS_URL)} />
             <LinkChip label={t('about.licences')} onPress={() => router.push('/licenses')} />
             <LinkChip
