@@ -35,11 +35,13 @@ image. AirTruth is a client for this data, not a data source of its own.
 
 | What                                  | Licence                                                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Code in this repository               | [MIT](LICENSE)                                                                                                |
+| Code in this repository               | [AGPL-3.0](LICENSE)                                                                                           |
 | Air quality data displayed by the app | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [DATA-LICENSE.md](DATA-LICENSE.md) |
 
-The data licence is why AirTruth is non-commercial, and why forks that keep
-OAQ as the source must stay non-commercial and keep the attribution.
+The code licence means a fork stays open source under the same licence,
+including a modified worker that others use over the network. The data
+licence is why AirTruth is non-commercial, and why forks that keep OAQ as the
+source must stay non-commercial and keep the attribution.
 
 ## Repository layout
 

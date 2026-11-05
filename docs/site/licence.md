@@ -4,23 +4,20 @@ title: Licences
 
 # Licences
 
-## The app's code: MIT
+## The app's code: GNU AGPL-3.0
 
-AirTruth's source code is released under the MIT licence:
+AirTruth's source code is released under the [GNU Affero General Public License, version 3](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0). Copyright (C) 2026 AYERIQ AI LABS. The full text is at that link and in the [`LICENSE`](https://github.com/AYERIQ-AI-LABS/airtruth/blob/main/LICENSE) file of the [source repository](https://github.com/AYERIQ-AI-LABS/airtruth).
 
-> MIT License
->
-> Copyright (c) 2026 AYERIQ AI LABS
->
-> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
->
-> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
->
-> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+In plain words, which the licence text overrides wherever they differ:
+
+- **You may** use, study, copy, change and share the code, for any purpose.
+- **If you share it**, changed or not, you must share it under the same licence, keep the copyright and licence notices, and give the people you share it with the source code.
+- **If you run a changed copy as a service** that other people use over a network, such as your own AirTruth worker, you must offer those people the source of your changed version.
+- **There is no warranty.** The code is provided as is (sections 15 and 16 of the licence).
 
 ## The air quality data: CC BY-NC-SA 4.0
 
-The MIT licence covers the code only, not the readings the app shows. Those come from [OAQ](https://oaq.notf.in/), run by the Rainmatter Foundation with Aurassure, which publishes them under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+The AGPL-3.0 covers the code only, not the readings the app shows. Those come from [OAQ](https://oaq.notf.in/), run by the Rainmatter Foundation with Aurassure, which publishes them under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
 Anyone who uses the data must:
 

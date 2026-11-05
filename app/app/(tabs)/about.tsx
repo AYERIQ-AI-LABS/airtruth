@@ -87,7 +87,7 @@ export default function AboutScreen() {
         <Card title={t('about.madeTitle')} testID="about-made">
           <Text style={body}>{t('about.madeBody')}</Text>
           <View style={styles.chips}>
-            <LinkChip label={t('about.mit')} onPress={open('made', LICENCE_URL)} />
+            <LinkChip label={t('about.codeLicence')} onPress={open('made', LICENCE_URL)} />
             <LinkChip label={t('about.privacy')} onPress={open('made', PRIVACY_URL)} />
             <LinkChip label={t('about.terms')} onPress={open('made', TERMS_URL)} />
             <LinkChip label={t('about.licences')} onPress={() => router.push('/licenses')} />

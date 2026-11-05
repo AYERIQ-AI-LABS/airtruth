@@ -46,7 +46,7 @@ Things that would make this a failure even if it technically works:
 ## 5. Constraints
 
 - **Data licence.** OAQ data is CC BY-NC-SA 4.0. The app must be non-commercial, must attribute OAQ, Rainmatter Foundation, Aurassure, and each of the five networks by their official attribution strings from the providers endpoint, and must state that derived data carries the same licence.
-- **Code licence.** MIT. The README states both licences and that the MIT code licence does not extend to the data.
+- **Code licence.** GNU AGPL-3.0 (`AGPL-3.0-only`), replacing MIT before the repository went public (owner, 5 November 2026; Task 22 step 3 plan, O2). Copies must stay open source, including a modified worker run as a service. Contributors also grant AYERIQ AI LABS the right to release their contributions under other terms (`CONTRIBUTING.md`; O4). The README states both licences and that the code licence does not extend to the data.
 - **API access.** The handshake endpoint accepts an API key. It also works without one today. For a public app the key will be requested from OAQ. The key must not ship inside the app binary or the public repo (see section 11).
 - **Store policies.** Health-adjacent content needs a disclaimer. Location and notification permissions need plain-language justification. Both stores require a privacy policy URL.
 - **Coverage.** Hyperlocal sensors exist mainly in Bengaluru, Bhubaneswar, Rourkela, Delhi NCR, and a handful of other cities. Elsewhere, CPCB reference stations are the only source, and many cities have none within 25 km. The app must handle "no monitor nearby" as a normal state, not an error.
@@ -150,7 +150,7 @@ States:
 - A paragraph on sensor versus reference station accuracy.
 - AQI scale: the six CPCB bands with ranges and colours, and a note that the app computes AQI from concentrations.
 - Health advice sources.
-- Made by AYERIQ AI LABS, MIT licence, version, "Report a problem", privacy policy link. Until the owner decides whether the repository is public at 1.0, every link works without it: the licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com` (owner, 27 October; Task 21, D2). A GitHub link and the issue templates can follow from the site once the repository is public, with no app update. Until then the app says "MIT licensed", not "open source" (owner, 27 October; Task 21b, D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
+- Made by AYERIQ AI LABS, AGPL-3.0 licence, version, "Report a problem", privacy policy link. The licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com`, so users need no GitHub account (owner, 27 October; Task 21, D2). The repository is public from 1.0 under the AGPL-3.0, so the app says "Open source": `AirTruth {version} · Open source` and "Free. No ads, no tracking. Open source under the AGPL-3.0." (owner, 5 November 2026; Task 22 step 3 plan, O1, D4, reversing Task 21b D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
 - "Host a monitor in your area" linking to OAQ's page.
 
 ### 7.7 First run
@@ -304,7 +304,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 - Worker hostname: the free `airtruth.<account>.workers.dev` for 1.0. Registering airtruth.in and pointing the worker and privacy policy at it is recommended before iOS release; the app reads the worker URL from config so moving it later is a one-line change plus an app update.
 - Monorepo with `/app` (Expo) and `/worker` (Cloudflare), shared `/packages/aqi` for the AQI computation and advice content so the worker and the app use the same code.
 - README covers: what it is, screenshots, how to run, how the data licence constrains forks, how to get an OAQ key for your own worker, and the attribution requirements.
-- LICENSE (MIT) and DATA-LICENSE.md (CC BY-NC-SA 4.0 explanation).
+- LICENSE (AGPL-3.0) and DATA-LICENSE.md (CC BY-NC-SA 4.0 explanation).
 - CONTRIBUTING.md, issue templates (bug, wrong advice, translation), a code of conduct.
 - Design doc and plans under `docs/superpowers/`.
 
