@@ -26,6 +26,7 @@ const USER_FACING = [
   'docs/site/licence.md',
   'docs/site/terms.md',
   'app/src/i18n/en.json',
+  'docs/store/play-listing.md',
 ];
 
 test('every workspace package is AGPL-3.0-only', () => {

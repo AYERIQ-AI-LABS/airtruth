@@ -113,7 +113,7 @@ test('the privacy card states the promise', async () => {
   await show([...BUNDLED_PROVIDERS]);
   expect(
     screen.getByText(
-      'AirTruth asks for location and notifications, and works without either. Your location stays on this phone unless you turn on alerts; then the only locations sent are your saved places, rounded to about 110 m. No account, no analytics, no ads, no trackers. "Delete my alert registration" in Settings removes everything the server holds about you. The code is open, so anyone can check.',
+      'AirTruth asks for location and notifications, and works without either. Your exact location stays on this phone unless you turn on alerts; then the only locations sent are your saved places, rounded to about 110 m. No account, no analytics, no ads, no trackers. "Delete my alert registration" in Settings removes everything the server holds about you. The code is open, so anyone can check.',
     ),
   ).toBeTruthy();
 });
