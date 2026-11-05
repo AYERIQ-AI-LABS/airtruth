@@ -13,6 +13,11 @@ There are no ads, no purchases, no accounts and no analytics. Readings come
 straight from the data source to your phone; the only thing that leaves the
 device is an alert registration, and only if you turn alerts on.
 
+<p>
+  <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Delhi, AQI 375, Very Poor, with the day's advice" width="240">
+  <img src="docs/store/screenshots/2-now-satisfactory-dark.png" alt="Now in the dark theme: Hyderabad, AQI 55, Satisfactory" width="240">
+</p>
+
 ## Your privacy
 
 AirTruth asks for location and notifications, and works without either. Your

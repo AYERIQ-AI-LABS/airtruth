@@ -17,9 +17,9 @@ Play accepts 2 to 8 phone screenshots, rejects any with alpha or with a long sid
 
 ## Captures
 
-| Date            | Build                               | Severe city     | Satisfactory city  |
-| --------------- | ----------------------------------- | --------------- | ------------------ |
-| 5 November 2026 | preview, manual `smoke` run on PR B | Delhi (AQI 423) | Hyderabad (AQI 63) |
+| Date                             | Build                                                 | Severe city                                                    | Satisfactory city                   |
+| -------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
+| 5 November 2026, 12:55–13:10 IST | preview, manual `smoke` run on PR B (run 41980263427) | Delhi, Very Poor (AQI 375; Severe at 423 when picked at 11:30) | Hyderabad, Satisfactory (AQI 55–62) |
 
 The AQI values are the city averages from the staging feed when the cities were picked, computed with `@airtruth/aqi`; the screenshots show whatever the feed said a few minutes later. If no city is Severe on the day, use a Very Poor one, keep the file name and record the band here.
 

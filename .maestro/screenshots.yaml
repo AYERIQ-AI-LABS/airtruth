@@ -28,13 +28,20 @@ name: Store screenshots
       id: 'now-content'
     timeout: 60000
 
-# The theme: About → Settings → Theme.
-- tapOn: 'About'
+# The theme: About → Settings → Theme. Tab taps retry, because a tap can land
+# while the screen is still laying out.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: 'About'
+    retryTapIfNoChange: true
 - tapOn: 'Settings'
 - tapOn: 'Theme.*'
 - tapOn: ${THEME}
 - back
-- tapOn: 'Now'
+- tapOn:
+    text: 'Now'
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
       id: 'now-content'
@@ -44,7 +51,9 @@ name: Store screenshots
 - takeScreenshot: now-severe-${THEME}
 
 # A second place in a cleaner city, then Places and its Now.
-- tapOn: 'Places'
+- tapOn:
+    text: 'Places'
+    retryTapIfNoChange: true
 - tapOn: 'Add a place'
 - tapOn: 'Search cities and monitors'
 - inputText: ${CLEAN_CITY}
@@ -68,19 +77,28 @@ name: Store screenshots
 - takeScreenshot: now-satisfactory-${THEME}
 
 # Back to the severe city for Map and Trend.
-- tapOn: 'Places'
+- tapOn:
+    text: 'Places'
+    retryTapIfNoChange: true
 - tapOn: '${SEVERE_CITY}.*'
 - extendedWaitUntil:
     visible:
       id: 'now-content'
     timeout: 60000
-- tapOn: 'Map'
+- tapOn:
+    text: 'Map'
+    retryTapIfNoChange: true
 - assertVisible:
     id: 'map-area'
-- waitForAnimationToEnd:
-    timeout: 10000
+# The map tiles load after the screen settles; give them eight seconds.
+- extendedWaitUntil:
+    visible: 'never shown: a pause for the map tiles'
+    timeout: 8000
+    optional: true
 - takeScreenshot: map-${THEME}
-- tapOn: 'Trend'
+- tapOn:
+    text: 'Trend'
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
       id: 'trend-scroll'
@@ -89,9 +107,12 @@ name: Store screenshots
     timeout: 5000
 - takeScreenshot: trend-${THEME}
 
-# About, scrolled so "Your privacy" is in view.
-- tapOn: 'About'
+# About, scrolled so the whole "Your privacy" card is in view: its link, centred.
+- tapOn:
+    text: 'About'
+    retryTapIfNoChange: true
 - scrollUntilVisible:
-    element: 'Your privacy'
+    element: 'Privacy policy.*'
     direction: DOWN
+    centerElement: true
 - takeScreenshot: about-${THEME}
