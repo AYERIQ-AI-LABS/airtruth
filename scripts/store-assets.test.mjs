@@ -3,7 +3,7 @@
 // whose long side is more than twice its short side.
 // Run: node --test scripts/store-assets.test.mjs
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -25,4 +25,29 @@ test('the feature graphic is 1024×500 with no alpha', () => {
     height: 500,
     colorType: 2,
   });
+});
+
+// Play takes at most eight phone screenshots, uploaded in this order (D8).
+const SCREENSHOTS = [
+  '1-now-severe-light.png',
+  '2-now-satisfactory-dark.png',
+  '3-places-light.png',
+  '4-map-dark.png',
+  '5-trend-light.png',
+  '6-about-dark.png',
+  '7-now-severe-dark.png',
+  '8-map-light.png',
+];
+const shots = join(store, 'screenshots');
+
+test('eight phone screenshots, named in listing order', () => {
+  const found = existsSync(shots) ? readdirSync(shots).filter((f) => f.endsWith('.png')) : [];
+  assert.deepEqual(found.sort(), SCREENSHOTS);
+});
+
+// 9:16 at 1080 px: under Play's 2:1 limit, and what promoted placements need (D7).
+test('every screenshot is 1080×1920 with no alpha', () => {
+  for (const name of SCREENSHOTS) {
+    assert.deepEqual(png(join(shots, name)), { width: 1080, height: 1920, colorType: 2 }, name);
+  }
 });

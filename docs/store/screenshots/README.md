@@ -1,0 +1,60 @@
+# Store screenshots
+
+The eight phone screenshots uploaded to Google Play, in listing order (Task 22 step 3, D7–D9). They are real readings, captured from the preview build (staging worker, live OAQ data) on an emulator, never mocked.
+
+| File                          | Screen                             | Theme |
+| ----------------------------- | ---------------------------------- | ----- |
+| `1-now-severe-light.png`      | Now, a city in Severe              | Light |
+| `2-now-satisfactory-dark.png` | Now, a city in Satisfactory        | Dark  |
+| `3-places-light.png`          | Places with both cities            | Light |
+| `4-map-dark.png`              | Map around the Severe city         | Dark  |
+| `5-trend-light.png`           | Trend for the Severe city          | Light |
+| `6-about-dark.png`            | About, with "Your privacy" in view | Dark  |
+| `7-now-severe-dark.png`       | Now, the Severe city               | Dark  |
+| `8-map-light.png`             | Map around the Severe city         | Light |
+
+Play accepts 2 to 8 phone screenshots, rejects any with alpha or with a long side more than twice the short side, and needs 9:16 at 1080 px or more for promoted placements. So every file is 1080×1920 RGB. `scripts/store-assets.test.mjs` checks the names, sizes and alpha channel.
+
+## Captures
+
+| Date            | Build                               | Severe city     | Satisfactory city  |
+| --------------- | ----------------------------------- | --------------- | ------------------ |
+| 5 November 2026 | preview, manual `smoke` run on PR B | Delhi (AQI 423) | Hyderabad (AQI 63) |
+
+The AQI values are the city averages from the staging feed when the cities were picked, computed with `@airtruth/aqi`; the screenshots show whatever the feed said a few minutes later. If no city is Severe on the day, use a Very Poor one, keep the file name and record the band here.
+
+## How to capture
+
+1. **Emulator** (once): an AVD `airtruth-shots` at 1080×1920, 420 dpi, API 34 Google APIs x86_64, under `D:\Android\avd`:
+
+   ```powershell
+   'no' | D:\Android\cmdline-tools\latest\bin\avdmanager.bat create avd -n airtruth-shots -k 'system-images;android-34;google_apis;x86_64' -d pixel_2
+   # then in D:\Android\avd\airtruth-shots.avd\config.ini:
+   #   hw.lcd.width=1080  hw.lcd.height=1920  hw.lcd.density=420  skin.name=1080x1920  skin.path=_no_skin
+   D:\Android\emulator\emulator.exe -avd airtruth-shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+   ```
+
+2. **Preview APK**: start the `smoke` workflow by hand on the branch (`gh workflow run smoke.yml --ref <branch>`). A manual run builds the preview APK on Linux, as the nightly run does, and keeps it as the `preview-apk` artifact for three days: `gh run download <run id> -n preview-apk`. Install it with `adb install -r airtruth.apk`. Do not build it on Windows: React Native's native build loops in CMake ("build.ninja still dirty") over pnpm's linked folders, and a deep worktree path breaks it first.
+
+3. **Status bar** in demo mode, so every shot shows 09:30, a full battery and full Wi-Fi, and no notifications:
+
+   ```bash
+   adb shell settings put global hide_error_dialogs 1
+   adb shell settings put global sysui_demo_allowed 1
+   adb shell am broadcast -a com.android.systemui.demo -e command enter
+   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0930
+   adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+   adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide
+   adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+   ```
+
+4. **Run the flow** once per theme, writing to a folder outside the repository:
+
+   ```bash
+   maestro test -e SEVERE_CITY=Delhi -e CLEAN_CITY=Hyderabad -e THEME=Light --test-output-dir <folder> .maestro/screenshots.yaml
+   maestro test -e SEVERE_CITY=Delhi -e CLEAN_CITY=Hyderabad -e THEME=Dark  --test-output-dir <folder> .maestro/screenshots.yaml
+   ```
+
+   Each run writes `now-severe`, `now-satisfactory`, `places`, `map`, `trend` and `about`, suffixed with the theme.
+
+5. **Pick and flatten** the eight files above, renamed to their listing names, and save them as RGB PNGs (no alpha). Emulator screenshots carry an alpha channel; `sharp(file).removeAlpha().png()` drops it.

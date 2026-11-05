@@ -1,0 +1,97 @@
+# Store screenshots (Task 22 step 3, D8, D9). Not part of CI: run it by hand on the
+# 1080×1920 emulator with the preview build, once per theme. docs/store/screenshots/
+# README.md has the setup, the status-bar demo mode and the run commands.
+#   maestro test -e SEVERE_CITY=Delhi -e CLEAN_CITY=Hyderabad -e THEME=Light \
+#     --test-output-dir <folder outside the repo> .maestro/screenshots.yaml
+appId: in.ayeriq.airtruth
+name: Store screenshots
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: 'Know the air before you step out.'
+    timeout: 30000
+- tapOn: 'Continue'
+- tapOn: 'Pick a city instead'
+- tapOn: 'Search cities and monitors'
+- inputText: ${SEVERE_CITY}
+- extendedWaitUntil:
+    visible: 'Cities'
+    timeout: 60000
+- tapOn: '${SEVERE_CITY}, .*'
+- tapOn: 'Not now'
+- tapOn: 'Start'
+- extendedWaitUntil:
+    visible:
+      id: 'now-content'
+    timeout: 60000
+
+# The theme: About → Settings → Theme.
+- tapOn: 'About'
+- tapOn: 'Settings'
+- tapOn: 'Theme.*'
+- tapOn: ${THEME}
+- back
+- tapOn: 'Now'
+- extendedWaitUntil:
+    visible:
+      id: 'now-content'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: now-severe-${THEME}
+
+# A second place in a cleaner city, then Places and its Now.
+- tapOn: 'Places'
+- tapOn: 'Add a place'
+- tapOn: 'Search cities and monitors'
+- inputText: ${CLEAN_CITY}
+- extendedWaitUntil:
+    visible: 'Cities'
+    timeout: 60000
+- tapOn: '${CLEAN_CITY}, .*'
+- extendedWaitUntil:
+    visible: '${CLEAN_CITY}.*'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: places-${THEME}
+- tapOn: '${CLEAN_CITY}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'now-content'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: now-satisfactory-${THEME}
+
+# Back to the severe city for Map and Trend.
+- tapOn: 'Places'
+- tapOn: '${SEVERE_CITY}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'now-content'
+    timeout: 60000
+- tapOn: 'Map'
+- assertVisible:
+    id: 'map-area'
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: map-${THEME}
+- tapOn: 'Trend'
+- extendedWaitUntil:
+    visible:
+      id: 'trend-scroll'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: trend-${THEME}
+
+# About, scrolled so "Your privacy" is in view.
+- tapOn: 'About'
+- scrollUntilVisible:
+    element: 'Your privacy'
+    direction: DOWN
+- takeScreenshot: about-${THEME}

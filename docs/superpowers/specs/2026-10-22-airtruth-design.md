@@ -150,7 +150,8 @@ States:
 - A paragraph on sensor versus reference station accuracy.
 - AQI scale: the six CPCB bands with ranges and colours, and a note that the app computes AQI from concentrations.
 - Health advice sources.
-- Made by AYERIQ AI LABS, AGPL-3.0 licence, version, "Report a problem", privacy policy link. The licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com`, so users need no GitHub account (owner, 27 October; Task 21, D2). The repository is public from 1.0 under the AGPL-3.0, so the app says "Open source": `AirTruth {version} · Open source` and "Free. No ads, no tracking. Open source under the AGPL-3.0." (owner, 5 November 2026; Task 22 step 3 plan, O1, D4, reversing Task 21b D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
+- Your privacy (between "How the number is made" and "Made by"): the Play listing's privacy promise, shortened, with the one "Privacy policy" link (Task 22 step 3, D5).
+- Made by AYERIQ AI LABS, AGPL-3.0 licence, "Source code" (the public repository), version, "Report a problem". The licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com`, so users need no GitHub account (owner, 27 October; Task 21, D2). The repository is public from 1.0 under the AGPL-3.0, so the app says "Open source": `AirTruth {version} · Open source` and "Free. No ads, no tracking. Open source under the AGPL-3.0." (owner, 5 November 2026; Task 22 step 3 plan, O1, D4, reversing Task 21b D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
 - "Host a monitor in your area" linking to OAQ's page.
 
 ### 7.7 First run
@@ -313,7 +314,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 - Name: AirTruth. Subtitle: "India's air, honestly." (owner can change).
 - Category: Weather on both stores.
 - Free, no in-app purchases, no ads. Both listings credit OAQ, Rainmatter Foundation, Aurassure and the networks, and link to the repo.
-- Screenshots: Now (Severe day), Places, Trend, Map, in both themes.
+- Screenshots: eight, Play's maximum, at 1080×1920 (Play rejects anything longer than 2:1): Now on a Severe day and on a Satisfactory one, Places, Map, Trend and About, alternating light and dark, plus Now (Severe) and Map in the other theme. A 1024×500 feature graphic. All in `docs/store/` (Task 22 step 3, D7–D10).
 - Google Play first: production release 15 November. App Store when the Apple Developer account exists; the iOS build is produced by EAS from the same code and tested on TestFlight.
 - Before submission: trademark search for "AirTruth" in classes 9 and 42 on ipindia.gov.in.
 - Before building, not before submission: write to OAQ to tell them about the app, ask for an API key, and ask about rate limits and acceptable use for a public client where every install fetches the five station feeds on open. The data client is written so that switching from direct OAQ access to worker-proxied access is a configuration change, in case OAQ asks for that. The email is the first task in the plan.
