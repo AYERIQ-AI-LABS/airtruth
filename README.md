@@ -10,8 +10,9 @@ pregnancy), saved places, a live map of every monitor in the country, a
 turns Very Poor. Android ships first; the code builds for iOS from day one.
 
 There are no ads, no purchases, no accounts and no analytics. Readings come
-straight from the data source to your phone; the only thing that leaves the
-device is an alert registration, and only if you turn alerts on.
+from OAQ to your phone, and the app works out the AQI there. Those requests
+carry no coordinates, and the AirTruth server keeps nothing about you unless
+you turn alerts on; then the app sends it an alert registration.
 
 <p>
   <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Delhi, AQI 375, Very Poor, with the day's advice" width="240">

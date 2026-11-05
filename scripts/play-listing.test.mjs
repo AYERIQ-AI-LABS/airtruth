@@ -64,3 +64,20 @@ test('the listing text has no emoji and no all-caps lines', () => {
     }
   }
 });
+
+// Spec §5: the networks are credited with their official attribution strings, the
+// bundled ones in app/src/api/providers.ts (final review: "(CSTEP)" was dropped).
+test('the full description carries every network attribution string', () => {
+  const full = block('Full description') ?? '';
+  const providers = readFileSync(join(root, 'app', 'src', 'api', 'providers.ts'), 'utf8');
+  const strings = [...providers.matchAll(/attribution:\s*(['"])(.+?)\1/g)].map((m) => m[2]);
+  assert.ok(strings.length >= 5, 'no attribution strings found');
+  for (const s of strings) assert.ok(full.includes(s), s);
+});
+
+// Review Focus 1: every refresh sends requests that carry the IP address and reveal
+// the rough area (privacy policy), so no copy may say only the registration leaves.
+test('the README does not say the alert registration is all that leaves the phone', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  assert.doesNotMatch(readme, /only\s+thing\s+that\s+leaves\s+the\s+device/);
+});
