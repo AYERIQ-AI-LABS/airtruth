@@ -6,7 +6,7 @@ title: Licences
 
 ## The app's code: GNU AGPL-3.0
 
-AirTruth's source code is released under the [GNU Affero General Public License, version 3](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0). Copyright (C) 2026 AYERIQ AI LABS. The full text is at that link and in the [`LICENSE`](https://github.com/AYERIQ-AI-LABS/airtruth/blob/main/LICENSE) file of the [source repository](https://github.com/AYERIQ-AI-LABS/airtruth).
+AirTruth's source code is released under the [GNU Affero General Public License, version 3](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0). Copyright (C) 2026 AYERIQ AI LABS. The full text is at that link and in the `LICENSE` file of the [source repository](https://github.com/AYERIQ-AI-LABS/airtruth).
 
 In plain words, which the licence text overrides wherever they differ:
 

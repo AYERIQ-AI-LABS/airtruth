@@ -56,3 +56,9 @@ test('the site names the AGPL and links the full text', () => {
   assert.match(page, /AGPL-3\.0/);
   assert.ok(page.includes('https://www.gnu.org/licenses/agpl-3.0.html'));
 });
+
+// site.yml fails the build on any "/airtruth/" in the site, its guard against GitHub
+// Pages paths, so the licence page links the repository root (PR #106 CI).
+test('the site licence page links the repository root, not a path inside it', () => {
+  assert.doesNotMatch(read('docs/site/licence.md'), /\/airtruth\//);
+});
