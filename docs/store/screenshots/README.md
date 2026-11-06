@@ -31,18 +31,20 @@ The AQI values are the city averages from the staging feed when the cities were 
    'no' | D:\Android\cmdline-tools\latest\bin\avdmanager.bat create avd -n airtruth-shots -k 'system-images;android-34;google_apis;x86_64' -d pixel_2
    # then in D:\Android\avd\airtruth-shots.avd\config.ini:
    #   hw.lcd.width=1080  hw.lcd.height=1920  hw.lcd.density=420  skin.name=1080x1920  skin.path=_no_skin
-   D:\Android\emulator\emulator.exe -avd airtruth-shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+   D:\Android\emulator\emulator.exe -avd airtruth-shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu host
    ```
 
-2. **Preview APK**: start the `smoke` workflow by hand on the branch (`gh workflow run smoke.yml --ref <branch>`). A manual run builds the preview APK on Linux, as the nightly run does, and keeps it as the `preview-apk` artifact for three days: `gh run download <run id> -n preview-apk`. Install it with `adb install -r airtruth.apk`. Do not build it on Windows: React Native's native build loops in CMake ("build.ninja still dirty") over pnpm's linked folders, and a deep worktree path breaks it first.
+   Use `-gpu host`: with SwiftShader (`swiftshader_indirect`) the Map tab draws no map. If the app says "Could not load air quality data", check `adb shell ping -c 1 8.8.8.8`; an emulator left running can lose its network, and only a restart (`adb emu kill`, then boot again) brings it back.
 
-3. **Status bar** in demo mode, so every shot shows 09:30, a full battery and full Wi-Fi, and no notifications:
+2. **Preview APK**: start the `smoke` workflow by hand on the branch (`gh workflow run smoke.yml --ref <branch>`). A manual run builds the preview APK on Linux, as the nightly run does, and keeps it as the `preview-apk` artifact for three days: `gh run download <run id> -n preview-apk`. Install it with `adb install airtruth.apk`, after `adb uninstall in.ayeriq.airtruth` if an EAS-signed build is on the emulator: Android refuses an update signed with another key, and the old app then stays in place unnoticed. Do not build it on Windows: React Native's native build loops in CMake ("build.ninja still dirty") over pnpm's linked folders, and a deep worktree path breaks it first.
+
+3. **Status bar** in demo mode, so every shot shows a full battery and full Wi-Fi and no notifications. Set the clock to the real time just before each run (`hhmm` below, in IST), so it agrees with the app's "Checked at" line:
 
    ```bash
    adb shell settings put global hide_error_dialogs 1
    adb shell settings put global sysui_demo_allowed 1
    adb shell am broadcast -a com.android.systemui.demo -e command enter
-   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0930
+   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm <HHMM now>
    adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
    adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide
    adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
