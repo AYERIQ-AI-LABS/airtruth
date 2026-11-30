@@ -12,15 +12,15 @@
   },
   "dependencies": {
     "@airtruth/aqi": "workspace:*",
-    "hono": "^4.13.13",
+    "hono": "^4.13.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.4.7",
-    "@cloudflare/workers-types": "^5.20261019.1",
-    "fast-check": "^4.10.2",
+    "@cloudflare/vitest-plugin": "^1.9.2",
+    "@cloudflare/workers-types": "^5.20261125.1",
+    "fast-check": "^4.11.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.0.5",
-    "wrangler": "^4.152.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.168.0"
   }
 }
