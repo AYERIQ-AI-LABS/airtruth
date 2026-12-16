@@ -77,7 +77,7 @@ The owner wants the first release on Google Play by 15 November 2026, before Del
 
 **2.0:** Hindi (UI strings and reviewed health advice), then regional languages.
 
-Google Play note: the owner's Play account is personal and was created before November 2023, so the mandatory 14-day closed test for new personal accounts does not apply. The plan still puts an installable build on the internal test track in week one and updates it continuously, so review and device testing happen throughout rather than at the end.
+Google Play note: the Play Console account is an organisation account (owner, 16 December 2026; earlier versions of this spec said personal). Google documents the mandatory 14-day closed test for personal accounts created after 13 November 2023 only, so it should not apply; confirm on the Play Console dashboard before planning the production release. The plan still puts an installable build on the internal test track in week one and updates it continuously, so review and device testing happen throughout rather than at the end.
 
 ## 6. The people and the moments
 
