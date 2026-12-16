@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Cloudflare Worker for AirTruth: OAQ handshake proxy, alert registration, scheduler and Expo push",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
