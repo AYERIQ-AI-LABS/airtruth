@@ -1,6 +1,6 @@
 import i18n from '../src/i18n';
 
-import { dayPeriod, istClock, type BestWindow, type DayPeriod } from '@airtruth/aqi';
+import { BANDS, dayPeriod, istClock, type BestWindow, type DayPeriod } from '@airtruth/aqi';
 import fc from 'fast-check';
 
 import { aqiText, averageText, formatTime, windowCopy } from '../src/trend/copy';
@@ -100,6 +100,19 @@ describe('windowCopy (D5, D6, D15; review item 10)', () => {
     expect(sentence(quiet)).toBe('10 pm to 1 am, when it dipped to Moderate.');
   });
 
+  test.each([
+    ['very_poor', 'Very Poor'],
+    ['severe', 'Severe'],
+  ] as const)('a %s window never suggests outdoor time (owner, 17 December)', (band, name) => {
+    const day = window(ist('14:30'), ist('16:15'), band);
+    expect(sentence(windowCopy(day, ist('17:15'), now, t))).toBe(
+      `2:30 pm to 4:15 pm, when it dipped to ${name}. It climbs sharply after 5:15 pm.`,
+    );
+    expect(sentence(windowCopy(day, null, now, t))).toBe(
+      `2:30 pm to 4:15 pm, when it dipped to ${name}.`,
+    );
+  });
+
   test('names the band in words', () => {
     const copy = windowCopy(window(ist('06:00'), ist('09:00'), 'very_poor'), null, now, t);
     expect(sentence(copy)).toContain('dipped to Very Poor.');
@@ -119,7 +132,7 @@ describe('windowCopy (D5, D6, D15; review item 10)', () => {
         fc.integer({ min: 0, max: 24 * 60 - 1 }),
         fc.integer({ min: 105, max: 600 }),
         fc.option(fc.integer({ min: 15, max: 300 }), { nil: null }),
-        fc.constantFrom<BestWindow['band']>('good', 'moderate', 'severe'),
+        fc.constantFrom<BestWindow['band']>(...BANDS.map((b) => b.band)),
         (startAgo, length, climbAfter, band) => {
           const start = new Date(now.getTime() - startAgo * MIN);
           const end = new Date(start.getTime() + length * MIN);
@@ -130,7 +143,8 @@ describe('windowCopy (D5, D6, D15; review item 10)', () => {
           expect(text.startsWith(`${formatTime(start, t)} to ${formatTime(end, t)}, when`)).toBe(
             true,
           );
-          const phrase = PHRASES[dayPeriod(start)];
+          const indoors = band === 'very_poor' || band === 'severe';
+          const phrase = indoors ? null : PHRASES[dayPeriod(start)];
           if (phrase === null) expect(text).not.toContain('Plan outdoor time');
           else expect(text.endsWith(`Plan outdoor time for ${phrase}.`)).toBe(true);
           expect(text.includes('It climbs sharply after')).toBe(climb !== null);
