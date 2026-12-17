@@ -8,8 +8,11 @@ name: Store screenshots
 ---
 - launchApp:
     clearState: true
+    # Location is allowed, so Now has no "Location is off" card; README.md sets the
+    # emulator's position in the severe city first.
     permissions:
       all: deny
+      location: allow
 - extendedWaitUntil:
     visible: 'Know the air before you step out.'
     timeout: 30000

@@ -15,8 +15,8 @@ carry no coordinates, and the AirTruth server keeps nothing about you unless
 you turn alerts on; then the app sends it an alert registration.
 
 <p>
-  <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Delhi, AQI 375, Very Poor, with the day's advice" width="240">
-  <img src="docs/store/screenshots/2-now-satisfactory-dark.png" alt="Now in the dark theme: Hyderabad, AQI 55, Satisfactory" width="240">
+  <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Ayodhya, AQI 432, Severe, with the day's advice" width="240">
+  <img src="docs/store/screenshots/2-now-satisfactory-dark.png" alt="Now in the dark theme: Hyderabad, AQI 68, Satisfactory" width="240">
 </p>
 
 ## Your privacy

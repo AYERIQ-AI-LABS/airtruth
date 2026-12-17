@@ -17,11 +17,13 @@ Play accepts 2 to 8 phone screenshots, rejects any with alpha or with a long sid
 
 ## Captures
 
-| Date                             | Build                                                 | Severe city                                                    | Satisfactory city                   |
-| -------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
-| 5 November 2026, 12:55–13:10 IST | preview, manual `smoke` run on PR B (run 41980263427) | Delhi, Very Poor (AQI 375; Severe at 423 when picked at 11:30) | Hyderabad, Satisfactory (AQI 55–62) |
+| Date                                                     | Build                                                 | Severe city                                                    | Satisfactory city                   |
+| -------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
+| 5 November 2026, 12:55–13:10 IST                         | preview, manual `smoke` run on PR B (run 41980263427) | Delhi, Very Poor (AQI 375; Severe at 423 when picked at 11:30) | Hyderabad, Satisfactory (AQI 55–62) |
+| 16 December 2026, 11:30–11:37 IST (files 4, 5 and 8)     | preview, manual `smoke` run 49725227836               | Delhi, Very Poor (AQI 318; no large city was Severe)           | not shown                           |
+| 17 December 2026, 9:17–9:31 IST (files 1, 2, 3, 6 and 7) | the same build                                        | Ayodhya, Severe (AQI 432, 14 monitors)                         | Hyderabad, Satisfactory (AQI 62–68) |
 
-The AQI values are the city averages from the staging feed when the cities were picked, computed with `@airtruth/aqi`; the screenshots show whatever the feed said a few minutes later. If no city is Severe on the day, use a Very Poor one, keep the file name and record the band here.
+The files come from the two December captures (owner, 17 December): Delhi's map and trend show more monitors and a clearer day than Ayodhya's. The AQI values are the city averages from the staging feed when the cities were picked, computed with `@airtruth/aqi`; the screenshots show whatever the feed said a few minutes later. If no city is Severe on the day, use a Very Poor one, keep the file name and record the band here.
 
 ## How to capture
 
@@ -46,11 +48,20 @@ The AQI values are the city averages from the staging feed when the cities were 
    adb shell am broadcast -a com.android.systemui.demo -e command enter
    adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm <HHMM now>
    adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
-   adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide
+   adb shell am broadcast -a com.android.systemui.demo -e command network -e fully true -e wifi show -e level 4 -e mobile hide
    adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
    ```
 
-4. **Run the flow** once per theme, writing to a folder outside the repository:
+   Without `-e fully true` the Wi-Fi icon carries a "no internet" mark.
+
+4. **Location**: the flow allows location, so Now shows no "Location is off" card. Switch it on and put the emulator in the severe city (longitude first; this is Ayodhya):
+
+   ```bash
+   adb shell cmd location set-location-enabled true
+   adb emu geo fix 82.1998 26.7956
+   ```
+
+5. **Run the flow** once per theme, writing to a folder outside the repository:
 
    ```bash
    maestro test -e SEVERE_CITY=Delhi -e CLEAN_CITY=Hyderabad -e THEME=Light --test-output-dir <folder> .maestro/screenshots.yaml
@@ -59,4 +70,4 @@ The AQI values are the city averages from the staging feed when the cities were 
 
    Each run writes `now-severe`, `now-satisfactory`, `places`, `map`, `trend` and `about`, suffixed with the theme.
 
-5. **Pick and flatten** the eight files above, renamed to their listing names, and save them as RGB PNGs (no alpha). Emulator screenshots carry an alpha channel; `sharp(file).removeAlpha().png()` drops it.
+6. **Pick and flatten** the eight files above, renamed to their listing names, and save them as RGB PNGs (no alpha). Emulator screenshots carry an alpha channel; `sharp(file).removeAlpha().png()` drops it.
