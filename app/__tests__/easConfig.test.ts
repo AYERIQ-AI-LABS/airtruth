@@ -45,15 +45,21 @@ test('preview is an internal APK and production an app bundle', () => {
   expect(profiles.production?.android?.buildType).toBe('app-bundle');
 });
 
-// expo-updates is not installed yet (P5), and autoIncrement needs a remote or
-// static version source (P6); both wait for Task 22 step 4.
-test('no profile sets a channel or autoIncrement yet (P5, P6)', () => {
+// expo-updates is not installed yet (P5); Task 22 step 4b adds the channels.
+test('no profile sets a channel yet (P5)', () => {
   for (const profile of Object.values(profiles)) {
     expect(profile).not.toHaveProperty('channel');
-    expect(profile).not.toHaveProperty('autoIncrement');
   }
 });
 
-test('the version source stays local', () => {
-  expect(eas.cli.appVersionSource).toBe('local');
+// Play refuses a versionCode it has seen. EAS keeps the count, because it cannot
+// write a new number into app.config.ts (P6); only store builds use one up.
+test('only production takes a new build number', () => {
+  const counting = Object.keys(profiles).filter((name) => profiles[name]?.autoIncrement);
+  expect(counting).toEqual(['production']);
+  expect(profiles.production?.autoIncrement).toBe(true);
+});
+
+test('EAS holds the build number', () => {
+  expect(eas.cli.appVersionSource).toBe('remote');
 });
