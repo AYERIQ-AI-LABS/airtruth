@@ -101,6 +101,7 @@ describe('windowCopy (D5, D6, D15; review item 10)', () => {
   });
 
   test.each([
+    ['poor', 'Poor'],
     ['very_poor', 'Very Poor'],
     ['severe', 'Severe'],
   ] as const)('a %s window never suggests outdoor time (owner, 17 December)', (band, name) => {
@@ -143,7 +144,7 @@ describe('windowCopy (D5, D6, D15; review item 10)', () => {
           expect(text.startsWith(`${formatTime(start, t)} to ${formatTime(end, t)}, when`)).toBe(
             true,
           );
-          const indoors = band === 'very_poor' || band === 'severe';
+          const indoors = ['poor', 'very_poor', 'severe'].includes(band);
           const phrase = indoors ? null : PHRASES[dayPeriod(start)];
           if (phrase === null) expect(text).not.toContain('Plan outdoor time');
           else expect(text.endsWith(`Plan outdoor time for ${phrase}.`)).toBe(true);

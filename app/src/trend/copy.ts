@@ -62,11 +62,11 @@ export function averageText(
 
 // The advice for these bands says to stay indoors, so the best window of a bad day must not
 // suggest going out (owner, 17 December).
-const INDOOR_BANDS: readonly Band[] = ['very_poor', 'severe'];
+const INDOOR_BANDS: readonly Band[] = ['poor', 'very_poor', 'severe'];
 
 /**
  * The four whole-sentence keys, so word order lives in the string (review item 10). The
- * Night pair has no "Plan outdoor time"; Very Poor and Severe windows use it too.
+ * Night pair has no "Plan outdoor time"; Poor, Very Poor and Severe windows use it too.
  */
 export type WindowSentenceKey =
   | 'trend.window.sentence'
@@ -86,7 +86,7 @@ export interface WindowCopy {
  * The best-window card: "{start} to {end}, when it dipped to {band}. It climbs sharply after
  * {climb}. Plan outdoor time for {period}." The climb sentence is left out when nothing
  * climbs, and the period sentence when the window starts at night (owner, D5) or its band is
- * Very Poor or Severe. The title names the IST day of the start: the data is a rolling 24
+ * Poor, Very Poor or Severe. The title names the IST day of the start: the data is a rolling 24
  * hours (D6). Render it with
  * `<Trans i18nKey={key} values={values} components={{ b: <Text style={bold} /> }} />`.
  */
