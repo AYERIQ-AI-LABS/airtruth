@@ -57,3 +57,12 @@ test('no profile sets a channel or autoIncrement yet (P5, P6)', () => {
 test('the version source stays local', () => {
   expect(eas.cli.appVersionSource).toBe('local');
 });
+
+// Task 22 step 4: a submit can only reach the internal track, as a draft, and
+// the Play key stays on EAS; production is promoted by hand in Play Console.
+test('production submits a draft to the internal track with the key held by EAS', () => {
+  const { submit } = eas as { submit?: Record<string, unknown> };
+  expect(submit).toEqual({
+    production: { android: { track: 'internal', releaseStatus: 'draft' } },
+  });
+});
