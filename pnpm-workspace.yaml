@@ -35,3 +35,10 @@ audit:
 # major; drop this once Expo depends on it.
 overrides:
   node-forge: ^1.4.2
+  # cross-spawn <7.1.1 (GHSA-ghv9-86vm-4v8m critical, GHSA-m6qr-m48x-3xhh,
+  # GHSA-w3gc-668g-rf8f) and ws <7.5.14 / <8.23.0 (GHSA-37g9-w4hg-h9qr), pulled
+  # in by expo and react-native. Same-major fixes; drop each once Expo and
+  # React Native depend on a fixed version.
+  cross-spawn@7: ^7.1.1
+  ws@7: ^7.5.14
+  ws@8: ^8.23.0

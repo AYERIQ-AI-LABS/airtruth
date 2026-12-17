@@ -21,7 +21,7 @@ ask for an API key and to check that our usage pattern is acceptable to you.
   nearest to the user, with health advice for sensitive groups, saved places,
   a map of all stations, a 24-hour trend, and push alerts (a morning digest
   and a threshold warning).
-- Free, non-commercial, no ads, no purchases, no analytics. Source code is MIT
+- Free, non-commercial, no ads, no purchases, no analytics. Source code is AGPL-3.0
   on GitHub (github.com/AYERIQ-AI-LABS/airtruth); the data licence (CC BY-NC-SA 4.0)
   is explained in the repository, which tells forks they must keep the
   attribution and stay non-commercial.

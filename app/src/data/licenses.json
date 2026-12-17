@@ -1957,7 +1957,7 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
       "repository": "https://github.com/moxystudio/node-cross-spawn",
       "text": "7f946a84"
@@ -4043,14 +4043,14 @@
     },
     {
       "name": "ws",
-      "version": "7.5.13",
+      "version": "7.5.15",
       "license": "MIT",
       "repository": "https://github.com/websockets/ws",
       "text": "bd54ba21"
     },
     {
       "name": "ws",
-      "version": "8.21.0",
+      "version": "8.23.2",
       "license": "MIT",
       "repository": "https://github.com/websockets/ws",
       "text": "8b2028ed"
