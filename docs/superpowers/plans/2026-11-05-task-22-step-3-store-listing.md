@@ -142,7 +142,7 @@ Run: `pnpm --filter @airtruth/app exec jest __tests__/about.test.tsx __tests__/l
 
 Strings (exact copy):
 - `about.privacyTitle`: `Your privacy`
-- `about.privacyBody`: `AirTruth asks for location and notifications, and works without either. Your location stays on this phone unless you turn on alerts; then the only locations sent are your saved places, rounded to about 110 m. No account, no analytics, no ads, no trackers. "Delete my alert registration" in Settings removes everything the server holds about you. The code is open, so anyone can check.`
+- `about.privacyBody`: `AirTruth asks for location and notifications, and works without either. Your exact location stays on this phone unless you turn on alerts; then the only locations sent are your saved places, rounded to about 110 m. No account, no analytics, no ads, no trackers. "Delete my alert registration" in Settings removes everything the server holds about you. The code is open, so anyone can check.`
 - `about.privacyPolicy`: `Privacy policy`
 - `about.source`: `Source code`
 
@@ -205,7 +205,7 @@ Honest numbers
 AirTruth computes the AQI on your phone with CPCB's breakpoints, from the latest 15-minute readings rather than CPCB's 24-hour average, and says so. It always tells you whether you are reading a regulatory reference station or a nearby community sensor, and it tells you when a reading is old instead of hiding it.
 
 Privacy and security
-AirTruth asks for two permissions only: your location while you use the app, and notifications. It works without either; you can pick a city instead. Your location never leaves your phone unless you turn on alerts, and then the only locations sent are your saved places, each rounded to about 110 m. There are no analytics, no advertising and no trackers. There is no account and no email sign-up. Everything the AirTruth server holds about you is deleted with one tap in Settings. The code is open source, so anyone can check these claims: https://github.com/AYERIQ-AI-LABS/airtruth
+AirTruth asks for two permissions only: your location while you use the app, and notifications. It works without either; you can pick a city instead. Your exact location never leaves your phone unless you turn on alerts, and then the only locations sent are your saved places, each rounded to about 110 m. There are no analytics, no advertising and no trackers. There is no account and no email sign-up. Everything the AirTruth server holds about you is deleted with one tap in Settings. The code is open source, so anyone can check these claims: https://github.com/AYERIQ-AI-LABS/airtruth
 
 Where the data comes from
 OAQ, India's Open Air Quality Platform, built by the Rainmatter Foundation and Aurassure, with readings from CPCB (State & Central Pollution Control Board, Government of India), Google AirView+ community sensors, OAQ Bengaluru, Airnet (Center for Study of Science, Technology and Policy) and Aurassure's University Clean Air Network. The data is published under CC BY-NC-SA 4.0.

@@ -26,6 +26,7 @@ const USER_FACING = [
   'docs/site/licence.md',
   'docs/site/terms.md',
   'app/src/i18n/en.json',
+  'docs/store/play-listing.md',
   // Contributors tick a licence box in the translation template (final review I1).
   '.github/ISSUE_TEMPLATE/bug.yml',
   '.github/ISSUE_TEMPLATE/translation.yml',

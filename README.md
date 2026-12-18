@@ -10,8 +10,25 @@ pregnancy), saved places, a live map of every monitor in the country, a
 turns Very Poor. Android ships first; the code builds for iOS from day one.
 
 There are no ads, no purchases, no accounts and no analytics. Readings come
-straight from the data source to your phone; the only thing that leaves the
-device is an alert registration, and only if you turn alerts on.
+from OAQ to your phone, and the app works out the AQI there. Those requests
+carry no coordinates, and the AirTruth server keeps nothing about you unless
+you turn alerts on; then the app sends it an alert registration.
+
+<p>
+  <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Ayodhya, AQI 432, Severe, with the day's advice" width="240">
+  <img src="docs/store/screenshots/2-now-satisfactory-dark.png" alt="Now in the dark theme: Hyderabad, AQI 68, Satisfactory" width="240">
+</p>
+
+## Your privacy
+
+AirTruth asks for location and notifications, and works without either. Your
+exact location stays on your phone unless you turn on alerts; then the only
+locations sent are your saved places, rounded to about 110 m. No account, no
+analytics, no ads, no trackers. "Delete my alert registration" in Settings
+removes everything the server holds about you. The code is open, so anyone
+can check.
+
+Full policy: <https://airtruth.ayeriq.com/privacy-policy>.
 
 ## Data by OAQ (Rainmatter Foundation and Aurassure)
 

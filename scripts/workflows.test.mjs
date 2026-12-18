@@ -66,3 +66,16 @@ test('release.yml refuses a tag that is not on main before it builds', () => {
   assert.ok(guard, 'a require-on-main step');
   assert.ok(names.indexOf(guard.name) < names.indexOf('Queue the production build'));
 });
+
+// Task 22 step 3, D9: a manual smoke run also hands over the preview APK it built,
+// for the store screenshots; scheduled and push runs do not keep it.
+test('smoke.yml uploads the preview APK on manual runs only, after building it', () => {
+  const { steps } = Object.values(workflow('smoke.yml').jobs)[0];
+  const names = steps.map((s) => s.name ?? s.uses ?? s.run);
+  const upload = steps.find((s) => s.name === 'Keep the preview APK');
+  assert.ok(upload, 'no "Keep the preview APK" step');
+  assert.match(upload.uses, /^actions\/upload-artifact@/);
+  assert.equal(upload.if, "github.event_name == 'workflow_dispatch'");
+  assert.equal(upload.with.path, '${{ runner.temp }}/airtruth.apk');
+  assert.ok(names.indexOf('Build the preview APK') < names.indexOf('Keep the preview APK'));
+});
