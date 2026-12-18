@@ -41,6 +41,12 @@ testing a worker or config change on a phone before it reaches production:
 pnpm dlx eas-cli@25 build --profile preview --platform android               # staging APK
 ```
 
+EAS holds the build number (Android `versionCode`) and raises it on every
+`production` build, because Play refuses a number it has already seen. Do not
+set `versionCode` in `app.config.ts`: EAS ignores it. The version people see
+(`1.0.0`) still comes from `app.config.ts`. `pnpm dlx eas-cli@25 build:version:get`
+prints the current number.
+
 The `production` profile builds the Play app bundle. `release.yml` queues it on
 every `v*` tag once the `EXPO_TOKEN` repository secret is set; the first one
 must be run by hand, so EAS creates the upload key.
