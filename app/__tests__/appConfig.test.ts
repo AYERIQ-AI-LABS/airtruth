@@ -55,6 +55,32 @@ test('Android backup is off', () => {
   expect(appConfig.android?.allowBackup).toBe(false);
 });
 
+// Libraries and the Expo template declare permissions the app never uses; Play lists
+// them on the store page, and the listing promises two (location and notifications).
+test('Android blocks the permissions the app never uses', () => {
+  const blocked = appConfig.android?.blockedPermissions ?? [];
+  expect(blocked).toEqual(
+    expect.arrayContaining([
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.USE_FINGERPRINT',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+      'android.permission.ACCESS_WIFI_STATE',
+      'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+      'android.permission.READ_APP_BADGE',
+      'com.sec.android.provider.badge.permission.WRITE',
+    ]),
+  );
+  expect(blocked).toHaveLength(24);
+  expect(new Set(blocked).size).toBe(blocked.length);
+  // Never block what the app needs.
+  for (const needed of ['LOCATION', 'POST_NOTIFICATIONS', 'INTERNET', 'NETWORK_STATE', 'c2dm']) {
+    expect(blocked.filter((p) => p.includes(needed))).toEqual([]);
+  }
+});
+
 // #20: predictive back is off for 1.0 (owner decision, 27 October; Task 16 plan, D16).
 // Turned on for a day: on Android 13, Back on the tabs and in Search left the app,
 // because RN 0.88 routes back to JS under enableOnBackInvokedCallback only on Android 16+.
