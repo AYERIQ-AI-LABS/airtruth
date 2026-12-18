@@ -45,6 +45,18 @@ The `production` profile builds the Play app bundle. `release.yml` queues it on
 every `v*` tag once the `EXPO_TOKEN` repository secret is set; the first one
 must be run by hand, so EAS creates the upload key.
 
+The `production` submit profile uploads a finished build to Play's internal
+testing track as a draft, to be rolled out in Play Console:
+
+```bash
+pnpm dlx eas-cli@25 submit --profile production --platform android           # pick the build
+```
+
+EAS holds the Google service-account key it submits with (expo.dev, under the
+project's Android credentials). Never commit that key. The service account
+should have no production release permission: production is promoted by hand in
+Play Console.
+
 Builds need an Expo login (`pnpm dlx eas-cli@25 login`) with access to the
 `ayeriq-ai-labs` account; the free tier allows 15 Android and 15 iOS builds a
 month.
