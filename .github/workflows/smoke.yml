@@ -75,6 +75,15 @@ jobs:
           ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/airtruth.apk"
 
+      # The listing promises two permissions, and libraries add their own through
+      # their manifests, so check what the built APK really declares.
+      - name: Check the declared permissions
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          "$aapt2" dump permissions "$RUNNER_TEMP/airtruth.apk" > "$RUNNER_TEMP/permissions.txt"
+          cat "$RUNNER_TEMP/permissions.txt"
+          node scripts/apk-permissions.mjs "$RUNNER_TEMP/permissions.txt"
+
       # A manual run hands over the APK for the store screenshots, which cannot be
       # built on Windows (docs/store/screenshots/README.md; Task 22 step 3, D9).
       - name: Keep the preview APK

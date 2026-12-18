@@ -121,4 +121,6 @@ Expected rating: Everyone / IARC 3+. After submission, record the rating the cer
 - **Independent security review:** no.
 - **IP address: not collected.** The AirTruth server uses each request's IP address only for rate limiting, in memory while it answers the request, which Play counts as ephemeral processing. Cloudflare's per-request invocation logs are off (`[observability.logs] invocation_logs = false` in `worker/wrangler.toml`, guarded by a test), and the worker's own log lines never contain it (owner, 29 October; policy: What leaves your phone and when).
 
+**Declared permissions.** The release build declares nine permissions (`scripts/apk-permissions.mjs` lists them with reasons): fine and coarse location, notifications, internet, network state, vibrate, and three that push delivery and AndroidX need. The user is asked for location and notifications only. `smoke.yml` fails if a build declares anything else, so a new permission is a decision made here first.
+
 The answers above describe 1.0. A version that adds Google Maps (Task 16b, moved to 1.1) or a crash reporter updates the policy and this file first.
