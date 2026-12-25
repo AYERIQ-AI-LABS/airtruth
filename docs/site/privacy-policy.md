@@ -4,7 +4,7 @@ title: Privacy policy
 
 # AirTruth privacy policy
 
-Last updated: 31 October 2026
+Last updated: 25 December 2026
 
 ## Who we are
 
@@ -37,7 +37,7 @@ Like any request on the internet, each one carries your phone's IP address. None
 - your time zone and digest time, and whether the digest is on;
 - the alert level you chose (Poor, Very Poor or Severe);
 - the time you turned alerts on, as the record of your consent;
-- for each saved place: a random id the app gives it, the name you gave it (such as "Home" or "Office"), whether its alerts are on, and either its position rounded to about 110 metres or the network and id of the monitor you saved.
+- for each saved place: a random id the app gives it, the name you gave it (such as "Home" or "Office"), whether its alerts are on, and either its position rounded to about 110 metres or the network and id of the monitor you saved. For a place you saved as a city, the position is a central point for that city, not where you were.
 
 The place names appear in the pushes you receive. Turning alerts on is your consent to this. Nothing on this list is sent while alerts are off.
 
