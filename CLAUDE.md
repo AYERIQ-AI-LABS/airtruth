@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-AirTruth: a free, non-commercial, open-source Indian AQI app. Pre-release; 1.0 targets Google Play on 15 November 2026. Android ships first, but all app code must also build for iOS.
+AirTruth: a free, non-commercial, open-source Indian AQI app. 1.0 is live on Google Play (launched December 2026), so changes must stay compatible with the installed app. Android ships first, but all app code must also build for iOS.
 
 ## Commands
 
