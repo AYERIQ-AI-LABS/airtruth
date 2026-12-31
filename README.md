@@ -122,7 +122,8 @@ report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Status
 
-Pre-release. Target: 1.0 on Google Play by 15 November 2026. The plan is at
+Version 1.0 is live on Google Play for Android (launched December 2026). The
+plan it was built from is at
 [docs/superpowers/plans/2026-10-22-airtruth-1.0.md](docs/superpowers/plans/2026-10-22-airtruth-1.0.md).
 
 ---
