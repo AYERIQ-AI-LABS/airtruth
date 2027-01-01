@@ -346,8 +346,8 @@ importers:
         version: 5.0.16(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     devDependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: 26.2.1
-        version: 26.2.1
+        specifier: 27.7.0
+        version: 27.7.0
       '@react-native/jest-preset':
         specifier: ^0.88.0
         version: 0.88.0(@babel/core@7.29.7(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)
@@ -1848,6 +1848,10 @@ packages:
 
   '@maplibre/maplibre-gl-style-spec@26.2.1':
     resolution: {integrity: sha512-QFKCXkOeSzOr8jF75jm6kySOg+dUvOehPhRi68gcOYPHb7U5JloUq0dJW0Y5/fZV8ygfT0Vp2RWodvq+fyxFWA==}
+    hasBin: true
+
+  '@maplibre/maplibre-gl-style-spec@27.7.0':
+    resolution: {integrity: sha512-RzPpbOPGxU1pycKYMDxnw+zY1SwqMi7Se2eJ07zxjE/xBg4xPktxdva3NdFBBqQVWE/RiMq2e2R/Avi8MbpDWg==}
     hasBin: true
 
   '@maplibre/maplibre-react-native@11.5.0':
@@ -8054,6 +8058,15 @@ snapshots:
   '@mapbox/unitbezier@1.0.0': {}
 
   '@maplibre/maplibre-gl-style-spec@26.2.1':
+    dependencies:
+      '@mapbox/jsonlint-lines-primitives': 2.0.3
+      '@mapbox/unitbezier': 1.0.0
+      json-stringify-pretty-compact: 4.0.0
+      minimist: 1.2.8
+      quickselect: 3.0.0
+      tinyqueue: 3.0.0
+
+  '@maplibre/maplibre-gl-style-spec@27.7.0':
     dependencies:
       '@mapbox/jsonlint-lines-primitives': 2.0.3
       '@mapbox/unitbezier': 1.0.0
