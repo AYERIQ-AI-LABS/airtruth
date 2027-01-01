@@ -29,11 +29,11 @@ create by default. Create them under Issues → Labels: `triage`,
 
 ## Rulesets → New branch ruleset: `main`
 
-**Blocked for now (23 October 2026).** The `AYERIQ-AI-LABS` organisation is
-on the free plan, and GitHub rejects rulesets and branch protection on a
-private repository on that plan (the API returns 403). `main` is therefore
-unprotected, and "every change goes through a PR" is a process rule until the
-repository goes public with v1 (or the plan changes). Apply this table then.
+**Applied on 1 January 2027**, the day the repository went public (ruleset
+id 31027799). Until then `main` was unprotected: the `AYERIQ-AI-LABS`
+organisation is on the free plan, and GitHub rejects rulesets on a private
+repository on that plan. The two required checks are pinned to the GitHub
+Actions app, so no other integration can report them.
 
 | Setting                                                            | Value                                                                                                                                           |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -94,35 +94,37 @@ still goes through a PR with green checks; do not toggle protection off.
 
 ## Settings → Code security
 
-| Setting                         | Value                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Private vulnerability reporting | On (see `SECURITY.md`)                                                                                                                                                                                                                                                                                                                                                                                       |
-| Dependency graph                | On                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Dependabot alerts               | On                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Dependabot security updates     | On                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Dependabot version updates      | On (config in `.github/dependabot.yml`)                                                                                                                                                                                                                                                                                                                                                                      |
-| Code scanning                   | Not available: the repository is private without GitHub Advanced Security, so GitHub rejects CodeQL result uploads. `.github/workflows/codeql.yml` still runs CodeQL on every PR and fails via `scripts/codeql-gate.mjs` on any security or error-level finding (see `accepted-risks.md`, S4). When the repository goes public with v1, enable code scanning here and switch the workflow back to uploading. |
-| Secret scanning                 | On                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Push protection                 | On                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Setting                         | Value                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Private vulnerability reporting | On (see `SECURITY.md`)                                                                                                                                                                                                                                                                                                                                                                   |
+| Dependency graph                | On                                                                                                                                                                                                                                                                                                                                                                                       |
+| Dependabot alerts               | On                                                                                                                                                                                                                                                                                                                                                                                       |
+| Dependabot security updates     | On                                                                                                                                                                                                                                                                                                                                                                                       |
+| Dependabot version updates      | On (config in `.github/dependabot.yml`)                                                                                                                                                                                                                                                                                                                                                  |
+| Code scanning                   | Not switched on yet (#46). The repository has been public since 1 January 2027, so GitHub now accepts CodeQL result uploads, but `.github/workflows/codeql.yml` still writes the SARIF to disk and fails via `scripts/codeql-gate.mjs` on any security or error-level finding (see `accepted-risks.md`, S4). #46 enables code scanning here and switches the workflow back to uploading. |
+| Secret scanning                 | On                                                                                                                                                                                                                                                                                                                                                                                       |
+| Push protection                 | On                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Settings → Actions
 
-| Setting                                                  | Value                                                                                                                                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions permissions                                      | Allow `ayeriq` actions and reusable workflows, actions created by GitHub, actions by Marketplace verified creators, **and the specified action `pnpm/action-setup@*`** (pnpm's action is not from a verified creator and CI needs it) |
-| Workflow permissions                                     | Read repository contents and packages permissions                                                                                                                                                                                     |
-| Allow GitHub Actions to create and approve pull requests | Off                                                                                                                                                                                                                                   |
-| Require approval for all outside collaborators           | On                                                                                                                                                                                                                                    |
+| Setting                                                  | Value                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions permissions                                      | Allow actions created by GitHub, actions by Marketplace verified creators, **and the specified actions** `pnpm/action-setup@*`, `ReactiveCircus/android-emulator-runner@*`, `cloudflare/wrangler-action@*` and `gradle/actions/setup-gradle@*`. These are the third-party actions the workflows use. pnpm's action is not from a verified creator; the other three are listed so that CI does not depend on their verified status |
+| Workflow permissions                                     | Read repository contents and packages permissions                                                                                                                                                                                                                                                                                                                                                                                 |
+| Allow GitHub Actions to create and approve pull requests | Off                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Require approval for all outside collaborators           | On                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 When a workflow adds another third-party action, add it to the specified
 list in the same PR.
 
 ## Settings → Environments (from Task 22)
 
-Not available yet: GitHub Environments in a private repository need a paid
-plan, and the organisation is on the free plan (Task 22 step 0, P3). Until
-the repository goes public (#51), the deploy secrets are repository secrets
-and production is guarded by its ref instead: `deploy-worker.yml` deploys
+Not set up yet. GitHub Environments in a private repository need a paid
+plan (Task 22 step 0, P3), so while the repository was private the deploy
+secrets were made repository secrets. The repository has been public since
+1 January 2027 and Environments are now available, but the secrets have not
+been moved, because only the owner can enter their values again. Until they
+are moved, production is guarded by its ref instead: `deploy-worker.yml` deploys
 production only from a `v*` tag on a commit already on `main`, or a manual
 run on `main` (`scripts/deploy-ref.mjs`). It refuses a manual production run
 from any other branch and any manual run from a tag, and `release.yml`
@@ -137,8 +139,7 @@ Repository secrets:
 | `CLOUDFLARE_ACCOUNT_ID`        | `deploy-worker.yml`, `site.yml` | the account id                                                      |
 | `EXPO_TOKEN`                   | `release.yml`                   | an Expo robot or personal token for `ayeriq-ai-labs`                |
 
-When the repository is public, move them into `staging` and `production`
-environments, give `production` the owner as required reviewer and limit it
+To finish this, move them into `staging` and `production` environments, give `production` the owner as required reviewer and limit it
 to `main` and `v*` tags.
 
 ## Settings → Pages
@@ -157,12 +158,12 @@ is deployed to the Cloudflare Pages project `airtruth-site` by
 
 ## Checklist for the owner
 
-- [ ] The CODEOWNERS file shows no errors (open `.github/CODEOWNERS` on GitHub; errors are flagged at the top)
+- [x] The CODEOWNERS file shows no errors (the API reports none, 1 January 2027)
 - [x] Labels `triage`, `advice-content`, `translation`, `dependencies`, `ci` created (23 October 2026)
-- [ ] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now). Blocked until the repository is public or the plan changes; see the note under Rulesets
-- [ ] Required checks `ci` and `codeql` selected after the first workflow runs
-- [ ] Actions policy includes `pnpm/action-setup@*`
-- [ ] Private vulnerability reporting enabled
-- [ ] Secret scanning and push protection enabled
-- [ ] All three merge methods allowed; head-branch deletion enabled
+- [x] Ruleset `main` created with the table above (approvals 0, code-owner review and most-recent-push approval off, for now) (1 January 2027)
+- [x] Required checks `ci` and `codeql` selected (1 January 2027)
+- [x] Actions policy includes `pnpm/action-setup@*` (1 January 2027)
+- [x] Private vulnerability reporting enabled (1 January 2027)
+- [x] Secret scanning and push protection enabled (1 January 2027)
+- [x] All three merge methods allowed; head-branch deletion enabled (1 January 2027)
 - [ ] When a second maintainer joins: teams `@AYERIQ-AI-LABS/maintainers` and `@AYERIQ-AI-LABS/advice-reviewers` created and CODEOWNERS switched to them; approvals 1, code-owner review on, most-recent-push approval on; medical reviewer added to `@AYERIQ-AI-LABS/advice-reviewers`
