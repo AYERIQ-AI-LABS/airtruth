@@ -21,24 +21,39 @@ hoistPattern:
   - '*'
   - '!@types/jsdom'
 
-# Dev-tooling advisories reached only through @expo/cli, not the app bundle.
-# Accepted in docs/governance/accepted-risks.md (S4); revisit on every Expo SDK bump and at Task 22.
+# The first two are dev-tooling advisories reached only through @expo/cli, not
+# the app bundle. The last two are domutils 3 under react-native-svg's
+# css-select: the fix is only in domutils 4, which is ESM-only and on a newer
+# domhandler, so css-select 5 cannot use it, and the app never calls the
+# SVG-from-text components that reach it.
+# Accepted in docs/governance/accepted-risks.md (S4); revisit on every Expo SDK
+# bump and every react-native-svg bump.
 audit:
   ignore:
     - GHSA-86w9-cpqp-85rv
     - GHSA-mrhx-c7xc-m3w5
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
 
-# node-forge 1.4.0 (via @expo/cli and @expo/code-signing-certificates, dev
-# tooling only) has five high advisories published 27 October 2026
+# node-forge (via @expo/cli and @expo/code-signing-certificates, dev tooling
+# only): 1.4.0 had five high advisories published 27 October 2026
 # (GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g, GHSA-8hrf-8g6f-7xwp,
-# GHSA-hqq3-7jhf-c5jx, GHSA-5x38-2vff-x55p). 1.4.2 fixes them within the same
-# major; drop this once Expo depends on it.
+# GHSA-hqq3-7jhf-c5jx, GHSA-5x38-2vff-x55p), and versions below 1.5.0 have
+# eight more published in December 2026 (GHSA-q5xr-2c22-5qfr,
+# GHSA-4f2g-8g52-xpr2, GHSA-hvfg-x766-5wj9, GHSA-6pgf-8pq2-6hv6,
+# GHSA-fmgx-xj44-xhxr, GHSA-6jp5-wpxx-g65c, GHSA-wh4r-fjr5-fj52,
+# GHSA-7v6x-962f-pq9p). 1.5.0 fixes all of them within the same major; drop
+# this once Expo depends on it.
 overrides:
-  node-forge: ^1.4.2
+  node-forge: ^1.5.0
   # cross-spawn <7.1.1 (GHSA-ghv9-86vm-4v8m critical, GHSA-m6qr-m48x-3xhh,
-  # GHSA-w3gc-668g-rf8f) and ws <7.5.14 / <8.23.0 (GHSA-37g9-w4hg-h9qr), pulled
-  # in by expo and react-native. Same-major fixes; drop each once Expo and
-  # React Native depend on a fixed version.
+  # GHSA-w3gc-668g-rf8f) and ws <7.5.16 / <8.23.4 (GHSA-37g9-w4hg-h9qr,
+  # GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525), pulled in by expo and
+  # react-native. Same-major fixes; drop each once Expo and React Native depend
+  # on a fixed version.
   cross-spawn@7: ^7.1.1
-  ws@7: ^7.5.14
-  ws@8: ^8.23.0
+  ws@7: ^7.5.16
+  ws@8: ^8.23.4
+  # js-yaml 4 <4.3.3 (GHSA-2xrw-5p2q-h55j), under @expo/cli's xcpretty, dev
+  # tooling only. Same-major fix; drop once Expo depends on it.
+  js-yaml@4: ^4.3.3
