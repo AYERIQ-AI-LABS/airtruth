@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "AirTruth Expo app: nearest-monitor AQI, map, trend and alerts, computed on the device",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",

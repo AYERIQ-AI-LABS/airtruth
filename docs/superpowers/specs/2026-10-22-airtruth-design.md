@@ -46,7 +46,7 @@ Things that would make this a failure even if it technically works:
 ## 5. Constraints
 
 - **Data licence.** OAQ data is CC BY-NC-SA 4.0. The app must be non-commercial, must attribute OAQ, Rainmatter Foundation, Aurassure, and each of the five networks by their official attribution strings from the providers endpoint, and must state that derived data carries the same licence.
-- **Code licence.** MIT. The README states both licences and that the MIT code licence does not extend to the data.
+- **Code licence.** GNU AGPL-3.0 (`AGPL-3.0-only`), replacing MIT before the repository went public (owner, 5 November 2026; Task 22 step 3 plan, O2). Copies must stay open source, including a modified worker run as a service. Contributors also grant AYERIQ AI LABS the right to release their contributions under other terms (`CONTRIBUTING.md`; O4). The README states both licences and that the code licence does not extend to the data.
 - **API access.** The handshake endpoint accepts an API key. It also works without one today. For a public app the key will be requested from OAQ. The key must not ship inside the app binary or the public repo (see section 11).
 - **Store policies.** Health-adjacent content needs a disclaimer. Location and notification permissions need plain-language justification. Both stores require a privacy policy URL.
 - **Coverage.** Hyperlocal sensors exist mainly in Bengaluru, Bhubaneswar, Rourkela, Delhi NCR, and a handful of other cities. Elsewhere, CPCB reference stations are the only source, and many cities have none within 25 km. The app must handle "no monitor nearby" as a normal state, not an error.
@@ -77,7 +77,7 @@ The owner wants the first release on Google Play by 15 November 2026, before Del
 
 **2.0:** Hindi (UI strings and reviewed health advice), then regional languages.
 
-Google Play note: the owner's Play account is personal and was created before November 2023, so the mandatory 14-day closed test for new personal accounts does not apply. The plan still puts an installable build on the internal test track in week one and updates it continuously, so review and device testing happen throughout rather than at the end.
+Google Play note: the Play Console account is an organisation account (owner, 16 December 2026; earlier versions of this spec said personal). Google documents the mandatory 14-day closed test for personal accounts created after 13 November 2023 only, so it should not apply; confirm on the Play Console dashboard before planning the production release. The plan still puts an installable build on the internal test track in week one and updates it continuously, so review and device testing happen throughout rather than at the end.
 
 ## 6. The people and the moments
 
@@ -141,7 +141,7 @@ States:
 - For the place currently selected in Now.
 - Segments: 24 h, 7 days, this month. 24 h uses the last24h endpoint. 7 days and month use the daily history files.
 - Line chart of AQI in one colour (as the approved mockup), band thresholds as faint horizontal lines labelled with their band, touch to scrub (the time, the AQI and, for screen readers, the band). Times are India Standard Time, the stations' own clock. The line breaks where the data has an outage.
-- "Best window today" card (or "yesterday" when the rolling 24 hours put it there): the contiguous span of at least two hours with the lowest average, widened while each neighbouring reading is no worse than the worst reading of that lowest span (owner decision, 26 October: widening through the whole band could make one steady Moderate day a single 18-hour window), and a sentence about when it climbs, said only when the climb comes within 3 hours of the window's end (owner decision, 26 October). A window never spans a gap of more than 30 minutes in the data (one missed reading is tolerated). The sentence ends "Plan outdoor time for {period}", the period of the window's start: morning, early afternoon, afternoon or evening. A window that starts at night (21:00 to 04:59) leaves that sentence out (owner decision, 26 October).
+- "Best window today" card (or "yesterday" when the rolling 24 hours put it there): the contiguous span of at least two hours with the lowest average, widened while each neighbouring reading is no worse than the worst reading of that lowest span (owner decision, 26 October: widening through the whole band could make one steady Moderate day a single 18-hour window), and a sentence about when it climbs, said only when the climb comes within 3 hours of the window's end (owner decision, 26 October). A window never spans a gap of more than 30 minutes in the data (one missed reading is tolerated). The sentence ends "Plan outdoor time for {period}", the period of the window's start: morning, early afternoon, afternoon or evening. A window that starts at night (21:00 to 04:59) leaves that sentence out (owner decision, 26 October), and so does a window whose band is Poor, Very Poor or Severe, because the health advice for those bands says to stay indoors (owner decision, 17 December).
 - Peak, low, average for the range.
 
 ### 7.6 About
@@ -150,7 +150,8 @@ States:
 - A paragraph on sensor versus reference station accuracy.
 - AQI scale: the six CPCB bands with ranges and colours, and a note that the app computes AQI from concentrations.
 - Health advice sources.
-- Made by AYERIQ AI LABS, MIT licence, version, "Report a problem", privacy policy link. Until the owner decides whether the repository is public at 1.0, every link works without it: the licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com` (owner, 27 October; Task 21, D2). A GitHub link and the issue templates can follow from the site once the repository is public, with no app update. Until then the app says "MIT licensed", not "open source" (owner, 27 October; Task 21b, D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
+- Your privacy (between "How the number is made" and "Made by"): the Play listing's privacy promise, shortened, with the one "Privacy policy" link (Task 22 step 3, D5).
+- Made by AYERIQ AI LABS, AGPL-3.0 licence, "Source code" (the public repository), version, "Report a problem". The licence and the policy are pages on `airtruth.ayeriq.com`, and "Report a problem" opens an email to `airtruth@ayeriq.com`, so users need no GitHub account (owner, 27 October; Task 21, D2). The repository is public from 1.0 under the AGPL-3.0, so the app says "Open source": `AirTruth {version} · Open source` and "Free. No ads, no tracking. Open source under the AGPL-3.0." (owner, 5 November 2026; Task 22 step 3 plan, O1, D4, reversing Task 21b D4). The card also links Terms (`airtruth.ayeriq.com/terms`) and the Open-source licences screen, which lists every npm package and the main native Android libraries with their licence texts (Task 21b).
 - "Host a monitor in your area" linking to OAQ's page.
 
 ### 7.7 First run
@@ -304,7 +305,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 - Worker hostname: the free `airtruth.<account>.workers.dev` for 1.0. Registering airtruth.in and pointing the worker and privacy policy at it is recommended before iOS release; the app reads the worker URL from config so moving it later is a one-line change plus an app update.
 - Monorepo with `/app` (Expo) and `/worker` (Cloudflare), shared `/packages/aqi` for the AQI computation and advice content so the worker and the app use the same code.
 - README covers: what it is, screenshots, how to run, how the data licence constrains forks, how to get an OAQ key for your own worker, and the attribution requirements.
-- LICENSE (MIT) and DATA-LICENSE.md (CC BY-NC-SA 4.0 explanation).
+- LICENSE (AGPL-3.0) and DATA-LICENSE.md (CC BY-NC-SA 4.0 explanation).
 - CONTRIBUTING.md, issue templates (bug, wrong advice, translation), a code of conduct.
 - Design doc and plans under `docs/superpowers/`.
 
@@ -313,7 +314,7 @@ English only in version 1. All UI strings live in i18next JSON from day one and 
 - Name: AirTruth. Subtitle: "India's air, honestly." (owner can change).
 - Category: Weather on both stores.
 - Free, no in-app purchases, no ads. Both listings credit OAQ, Rainmatter Foundation, Aurassure and the networks, and link to the repo.
-- Screenshots: Now (Severe day), Places, Trend, Map, in both themes.
+- Screenshots: eight, Play's maximum, at 1080×1920 (Play rejects anything longer than 2:1): Now on a Severe day and on a Satisfactory one, Places, Map, Trend and About, alternating light and dark, plus Now (Severe) and Map in the other theme. A 1024×500 feature graphic. All in `docs/store/` (Task 22 step 3, D7–D10).
 - Google Play first: production release 15 November. App Store when the Apple Developer account exists; the iOS build is produced by EAS from the same code and tested on TestFlight.
 - Before submission: trademark search for "AirTruth" in classes 9 and 42 on ipindia.gov.in.
 - Before building, not before submission: write to OAQ to tell them about the app, ask for an API key, and ask about rate limits and acceptable use for a public client where every install fetches the five station feeds on open. The data client is written so that switching from direct OAQ access to worker-proxied access is a configuration change, in case OAQ asks for that. The email is the first task in the plan.

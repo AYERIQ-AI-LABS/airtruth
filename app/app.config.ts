@@ -44,6 +44,44 @@ export function appVariant(raw: string | undefined, onEasBuild = false): AppVari
   return variant;
 }
 
+// Permissions that libraries and the Expo template declare and the app never uses.
+// Play lists every declared permission on the store page, and the listing promises
+// two (location and notifications). scripts/apk-permissions.mjs checks the built APK.
+export const BLOCKED_PERMISSIONS = [
+  // React Native's debug overlay; the Expo template declares it for every build.
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  // expo-file-system's legacy storage; the share image is written to the app's cache.
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+  // expo-secure-store's biometric option; the app never asks for authentication.
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
+  // expo-notifications restores scheduled local notifications after a restart; the
+  // app has none, its pushes come from the worker.
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  // NetInfo's Wi-Fi details (network name, signal); the app reads online or offline only.
+  'android.permission.ACCESS_WIFI_STATE',
+  // expo-application's install referrer; never read.
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+  // Launcher icon badges (expo-notifications' ShortcutBadger); the app sets no badge.
+  'android.permission.READ_APP_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+];
+
 const shared: ExpoConfig = {
   name: 'AirTruth',
   slug: 'airtruth',
@@ -75,6 +113,7 @@ const shared: ExpoConfig = {
     // No Android backup of the app's data, so uninstalling removes everything the
     // privacy policy lists (Task 21b, D8).
     allowBackup: false,
+    blockedPermissions: BLOCKED_PERMISSIONS,
   },
   plugins: [
     'expo-router',

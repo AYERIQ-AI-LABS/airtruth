@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 25.0.0",
-    "appVersionSource": "local"
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -32,6 +32,7 @@
       "environment": "preview"
     },
     "production": {
+      "autoIncrement": true,
       "env": {
         "APP_VARIANT": "production"
       },
@@ -39,6 +40,14 @@
         "buildType": "app-bundle"
       },
       "environment": "production"
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
     }
   }
 }

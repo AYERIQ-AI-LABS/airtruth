@@ -10,8 +10,25 @@ pregnancy), saved places, a live map of every monitor in the country, a
 turns Very Poor. Android ships first; the code builds for iOS from day one.
 
 There are no ads, no purchases, no accounts and no analytics. Readings come
-straight from the data source to your phone; the only thing that leaves the
-device is an alert registration, and only if you turn alerts on.
+from OAQ to your phone, and the app works out the AQI there. Those requests
+carry no coordinates, and the AirTruth server keeps nothing about you unless
+you turn alerts on; then the app sends it an alert registration.
+
+<p>
+  <img src="docs/store/screenshots/1-now-severe-light.png" alt="Now: Ayodhya, AQI 432, Severe, with the day's advice" width="240">
+  <img src="docs/store/screenshots/2-now-satisfactory-dark.png" alt="Now in the dark theme: Hyderabad, AQI 68, Satisfactory" width="240">
+</p>
+
+## Your privacy
+
+AirTruth asks for location and notifications, and works without either. Your
+exact location stays on your phone unless you turn on alerts; then the only
+locations sent are your saved places, rounded to about 110 m. No account, no
+analytics, no ads, no trackers. "Delete my alert registration" in Settings
+removes everything the server holds about you. The code is open, so anyone
+can check.
+
+Full policy: <https://airtruth.ayeriq.com/privacy-policy>.
 
 ## Data by OAQ (Rainmatter Foundation and Aurassure)
 
@@ -35,11 +52,13 @@ image. AirTruth is a client for this data, not a data source of its own.
 
 | What                                  | Licence                                                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Code in this repository               | [MIT](LICENSE)                                                                                                |
+| Code in this repository               | [AGPL-3.0](LICENSE)                                                                                           |
 | Air quality data displayed by the app | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [DATA-LICENSE.md](DATA-LICENSE.md) |
 
-The data licence is why AirTruth is non-commercial, and why forks that keep
-OAQ as the source must stay non-commercial and keep the attribution.
+The code licence means a fork stays open source under the same licence,
+including a modified worker that others use over the network. The data
+licence is why AirTruth is non-commercial, and why forks that keep OAQ as the
+source must stay non-commercial and keep the attribution.
 
 ## Repository layout
 
@@ -103,7 +122,8 @@ report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Status
 
-Pre-release. Target: 1.0 on Google Play by 15 November 2026. The plan is at
+Version 1.0 is live on Google Play for Android (launched December 2026). The
+plan it was built from is at
 [docs/superpowers/plans/2026-10-22-airtruth-1.0.md](docs/superpowers/plans/2026-10-22-airtruth-1.0.md).
 
 ---

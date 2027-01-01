@@ -1,6 +1,7 @@
 # Data licence
 
-AirTruth's **code** is released under the MIT licence (see [LICENSE](LICENSE)).
+AirTruth's **code** is released under the GNU Affero General Public License,
+version 3 (AGPL-3.0, see [LICENSE](LICENSE)).
 That licence covers the source code in this repository only. It does **not**
 cover the air quality data the app displays.
 
@@ -36,8 +37,10 @@ In short, anyone who uses the data must:
 
 ## What this means for forks
 
-You may fork, modify and redistribute the code under the MIT licence. If your
-fork displays OAQ data, you must:
+You may fork, modify and redistribute the code under the AGPL-3.0. Your fork's
+code must stay under the same licence, and if you run a modified copy as a
+service (a worker, for example), you must offer its source to the people who
+use it. If your fork displays OAQ data, you must also:
 
 1. keep the attribution to OAQ, the Rainmatter Foundation, Aurassure and the
    monitoring networks visible to users;

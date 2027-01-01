@@ -88,6 +88,23 @@ the group, what is wrong and the source you are relying on.
 - CI must pass: typecheck, lint, tests, dependency audit and CodeQL.
 - A maintainer reviews every PR. Expect questions about tests and edge cases.
 
+## Licensing of contributions
+
+AirTruth's code is released under the GNU AGPL-3.0 (see [LICENSE](LICENSE)).
+By opening a pull request, you agree that:
+
+1. your contribution is licensed under the AGPL-3.0-only, like the rest of
+   the code;
+2. you also grant AYERIQ AI LABS a perpetual, worldwide, non-exclusive,
+   royalty-free and irrevocable licence to use, change and distribute your
+   contribution, and to release it under other licence terms as well. This
+   keeps AirTruth able to ship on app stores whose terms conflict with the
+   AGPL and to offer the code under other terms in future;
+3. the contribution is your own work, or you otherwise have the right to
+   grant the above.
+
+You keep the copyright in your contribution.
+
 ## Translations
 
 1.0 ships in English. Translation contributions are welcome through the

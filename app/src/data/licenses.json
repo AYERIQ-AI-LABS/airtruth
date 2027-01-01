@@ -1957,7 +1957,7 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
       "repository": "https://github.com/moxystudio/node-cross-spawn",
       "text": "7f946a84"
@@ -2727,7 +2727,7 @@
     },
     {
       "name": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "license": "MIT",
       "repository": "https://github.com/nodeca/js-yaml",
       "text": "c40e69c2"
@@ -3084,7 +3084,7 @@
     },
     {
       "name": "node-forge",
-      "version": "1.4.2",
+      "version": "1.7.0",
       "license": "(BSD-3-Clause OR GPL-2.0)",
       "repository": "https://github.com/digitalbazaar/forge",
       "text": "e021b0ac"
@@ -4043,14 +4043,14 @@
     },
     {
       "name": "ws",
-      "version": "7.5.13",
+      "version": "7.5.16",
       "license": "MIT",
       "repository": "https://github.com/websockets/ws",
       "text": "bd54ba21"
     },
     {
       "name": "ws",
-      "version": "8.21.0",
+      "version": "8.23.4",
       "license": "MIT",
       "repository": "https://github.com/websockets/ws",
       "text": "8b2028ed"

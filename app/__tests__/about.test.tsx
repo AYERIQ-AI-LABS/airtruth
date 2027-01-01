@@ -11,6 +11,7 @@ import {
   HOST_URL,
   LICENCE_URL,
   PRIVACY_URL,
+  REPO_URL,
   reportProblemUrl,
   TERMS_URL,
 } from '../src/links';
@@ -76,6 +77,7 @@ test('cards in order', async () => {
     'Where the data comes from',
     'Sensors vs reference stations',
     'How the number is made',
+    'Your privacy',
     'Made by AYERIQ AI LABS',
     'Help the network',
   ]);
@@ -93,19 +95,45 @@ test('names the health advice sources', async () => {
 
 test('shows the version', async () => {
   await show([...BUNDLED_PROVIDERS]);
-  expect(screen.getByText('AirTruth 1.0.0 · MIT licensed')).toBeTruthy();
+  expect(screen.getByText('AirTruth 1.0.0 · Open source')).toBeTruthy();
+});
+
+// The code is AGPL-3.0 and the repository public from 1.0 (owner, 5 November 2026),
+// which replaces Task 21b D4's "MIT licensed" until the repository is public.
+test('says the code is open source under the AGPL, and never MIT', async () => {
+  await show([...BUNDLED_PROVIDERS]);
+  expect(
+    screen.getByText('Free. No ads, no tracking. Open source under the AGPL-3.0.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/\bMIT\b/)).toBeNull();
+});
+
+// The privacy promise, shortened from the Play listing (Task 22 step 3, D5).
+test('the privacy card states the promise', async () => {
+  await show([...BUNDLED_PROVIDERS]);
+  expect(
+    screen.getByText(
+      'AirTruth asks for location and notifications, and works without either. Your exact location stays on this phone unless you turn on alerts; then the only locations sent are your saved places, rounded to about 110 m. No account, no analytics, no ads, no trackers. "Delete my alert registration" in Settings removes everything the server holds about you. The code is open, so anyone can check.',
+    ),
+  ).toBeTruthy();
+});
+
+test('the policy has one link', async () => {
+  await show([...BUNDLED_PROVIDERS]);
+  expect(screen.getAllByRole('link', { name: /privacy/i })).toHaveLength(1);
 });
 
 test('leaves the version out when the build has none', async () => {
   mockVersion = null;
   await show([...BUNDLED_PROVIDERS]);
-  expect(screen.getByText('AirTruth · MIT licensed')).toBeTruthy();
+  expect(screen.getByText('AirTruth · Open source')).toBeTruthy();
 });
 
 test.each([
   ['CC BY-NC-SA 4.0', DATA_LICENCE_URL],
-  ['MIT licence', LICENCE_URL],
-  ['Privacy', PRIVACY_URL],
+  ['AGPL-3.0 licence', LICENCE_URL],
+  ['Privacy policy', PRIVACY_URL],
+  ['Source code', REPO_URL],
   ['Terms', TERMS_URL],
   ['Report a problem', reportProblemUrl('1.0.0')],
   ['Host a monitor in your area', HOST_URL],
@@ -141,7 +169,7 @@ test('the message clears when a link then opens', async () => {
   await show([...BUNDLED_PROVIDERS]);
   await fireEvent.press(screen.getByRole('link', { name: 'Report a problem' }));
   await waitFor(() => expect(screen.getByText('Could not open the link.')).toBeTruthy());
-  await fireEvent.press(screen.getByRole('link', { name: 'Privacy' }));
+  await fireEvent.press(screen.getByRole('link', { name: 'Privacy policy' }));
   expect(screen.queryByText('Could not open the link.')).toBeNull();
 });
 
@@ -156,13 +184,6 @@ test('See the scale opens the explainer', async () => {
   await show([...BUNDLED_PROVIDERS]);
   await fireEvent.press(screen.getByRole('link', { name: 'See the scale' }));
   expect(mockPush).toHaveBeenCalledWith('/explainer');
-});
-
-// Owner, 27 October (Task 21b, D4): "MIT licensed" until the repository is public.
-test('says MIT licensed, not open source, until the repository is public', async () => {
-  await show([...BUNDLED_PROVIDERS]);
-  expect(screen.getByText('Free. No ads, no tracking. MIT licensed.')).toBeTruthy();
-  expect(screen.queryByText(/open source/i)).toBeNull();
 });
 
 test('Open-source licences opens the licences screen', async () => {

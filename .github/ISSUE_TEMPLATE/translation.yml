@@ -41,5 +41,5 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I understand translations are contributed under the MIT licence.
+        - label: I agree my translation is contributed under the AGPL-3.0-only, with the grant in CONTRIBUTING.md (Licensing of contributions).
           required: true
