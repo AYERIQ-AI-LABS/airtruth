@@ -162,7 +162,7 @@ On the OnePlus EB2101 (Android 13) development build, with Metro serving this br
 | Check | Outcome |
 | ----- | ------- |
 | Fresh install (never asked) | Pass: `denied`, `canAskAgain: true`, no prompt. |
-| `request()` | Pass: the prompt offers Precise and Approximate (D11); granted → `reading` at Knowledge Park V, Greater Noida, 3.7 km, AQI 161, `failedProviders: []`. Now shows `loading` while the prompt is open. |
+| `request()` | Pass: the prompt offers Precise and Approximate (D11); granted → `reading` at the nearest monitor, 3.7 km, AQI 161, `failedProviders: []`. Now shows `loading` while the prompt is open. |
 | Location services off on open | Pass: `services_off`, no system dialog. |
 | `request()` with services off | Pass: Google Play services' dialog appears; "No thanks" resolves `unavailable` and keeps `services_off`. The dialog also asks to turn on Google Location Accuracy (see below). |
 | `refresh()` after services on | Pass: no prompt, no dialog; with no network it times out to `no_fix` at 10 s. |
