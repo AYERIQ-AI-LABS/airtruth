@@ -116,7 +116,10 @@ Secrets, set once per worker with `pnpm exec wrangler secret put <NAME>`
   password manager; rotation is in Task 24's `secret-rotation.md`. Without
   this secret `/v1/config` answers 503.
 - `OAQ_API_KEY`: only for the OAQ session proxy (see the root README for
-  how to ask OAQ for a key). Not set yet.
+  how to get a key). Set on staging and production since 1 January 2027.
+  The key expires on 1 January 2028. Regenerating it on the OAQ account page
+  invalidates the old key at once, so set the new one on both workers in the
+  same sitting (#148).
 - `EXPO_ACCESS_TOKEN`: optional, needed only with Expo's enhanced push
   security. Not set yet.
 
