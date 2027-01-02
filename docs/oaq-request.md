@@ -1,29 +1,33 @@
-# OAQ request: API key and acceptable use
+# OAQ: API key and acceptable use
 
-AirTruth asks OAQ for an API key and checks that its usage pattern is
-acceptable. The owner (AYERIQ AI LABS) sends the request by email. The email
-itself is private correspondence and is not kept in this repository. This
-page records its status and outcome (#50).
+This page was opened for an email from the owner (AYERIQ AI LABS) asking OAQ
+for an API key and checking that AirTruth's usage pattern is acceptable. The
+email was never sent. On 1 January 2027 the owner decided it was not needed,
+because OAQ publishes the answer to every question it asked on
+<https://oaq.notf.in>. This page records those answers (#50).
 
-## What the request asks
+## Outcome
 
-1. An API key for the AirTruth worker.
-2. Any rate limits or fair-use expectations for a public client.
-3. Whether OAQ would rather all client traffic came through the worker.
-4. The attribution strings for AirView+ and OAQ Bengaluru, which
-   `meta/providers.json` does not list. Until OAQ answers, the app shows the
-   provisional strings in `BUNDLED_PROVIDERS` (`app/src/api/providers.ts`).
+| Question                                   | Outcome                                                                                                                                    | Source                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| An API key for the worker                  | Self-issued by the owner from the OAQ account page on 1 January 2027. It expires on 1 January 2028.                                        | Account page, "API & Developer Access" |
+| Rate limits and fair use                   | 100 requests per minute per key. Nothing is stated for the keyless handshake.                                                              | Account page                           |
+| Direct client traffic or a proxy           | Direct calls are the documented design: "Client applications must perform a one-time Handshake" for a 24-hour signature.                   | API documentation page                 |
+| Whether an app like this is welcome        | OAQ describes itself as a data layer for developers to "build their own focused tools, dashboards, and impact-driven applications".        | FAQ page                               |
+| Attribution for AirView+ and OAQ Bengaluru | The documentation gives wording for both. The app still shows the provisional strings in `BUNDLED_PROVIDERS` (`app/src/api/providers.ts`). | Tracked in #147                        |
 
-## Status
+These answers were read from the site's pages on 1 January 2027. Nobody at
+OAQ has confirmed them.
 
-| Item        | Value                                                   |
-| ----------- | ------------------------------------------------------- |
-| Sent        | Not yet (checked 1 January 2027)                        |
-| Route       | —                                                       |
-| Reply       | —                                                       |
-| Constraints | —                                                       |
-| API key     | None. The worker and the app use the keyless handshake. |
+## The key
 
-When OAQ replies, copy any constraint into the issues it affects, and update
-this table. If a key is issued, store it only as the worker secret
-`OAQ_API_KEY`, never in the repository or the app.
+- The key is stored only as the worker secret `OAQ_API_KEY`, on staging and
+  on production. It is never in the repository or the app.
+- Both workers completed a handshake with the key set on 1 January 2027. The
+  handshake endpoint answers 200 to a made-up token as well, so a successful
+  handshake does not prove that OAQ recognises the key.
+- The app still uses the keyless handshake when the worker cannot give it a
+  session. That handshake was verified on 23 October 2026.
+- The key must be regenerated before 1 January 2028. Regenerating it
+  invalidates the old key at once, so both worker secrets change in the same
+  sitting (#148).

@@ -103,9 +103,11 @@ Per-workspace instructions are added as each workspace lands:
 The app fetches OAQ feeds directly using a signed session that the worker
 obtains with an OAQ API key. If you deploy your own worker:
 
-1. Write to OAQ (<https://oaq.notf.in>) and ask for an API key for a
-   non-commercial client. [docs/oaq-request.md](docs/oaq-request.md) is the
-   email AirTruth sends to OAQ and is a fair template.
+1. Sign in at <https://oaq.notf.in> and generate an API key on the account
+   page, under "API & Developer Access". OAQ states 100 requests per minute
+   per key, and a key expires one year after it is generated.
+   [docs/oaq-request.md](docs/oaq-request.md) records what AirTruth found
+   about keys and acceptable use.
 2. Store the key as a Cloudflare Worker secret (`OAQ_API_KEY`). It is never
    committed and never shipped in the app.
 3. Point the app at your worker URL in its config.
